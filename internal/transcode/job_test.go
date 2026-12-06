@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	allure "github.com/allure-framework/allure-go/commons/gotest"
 )
@@ -405,6 +406,7 @@ func TestProbeAndPublish_WritesTimelineWithoutEncoding(t *testing.T) {
 		if statErr == nil {
 			t.Fatal("expected no segments to be produced during publish")
 		}
+		awaitKeyframeRefine(context.Background(), outDir, keyframeProbeTimeout+time.Second)
 	})
 }
 
@@ -440,6 +442,8 @@ func TestJobRun_PublishesValidSource(t *testing.T) {
 		if _, ok := ReadSourceMeta(outDir); !ok {
 			t.Fatal("expected source meta after Job.Run")
 		}
+		// Async keyframe refine may still rewrite meta/playlists under outDir.
+		awaitKeyframeRefine(context.Background(), outDir, keyframeProbeTimeout+time.Second)
 	})
 }
 

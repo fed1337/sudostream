@@ -225,6 +225,8 @@ func TestProbeAndPublish_PublishesEqualLengthBeforeKeyframes(t *testing.T) {
 		deadline := time.Now().Add(15 * time.Second)
 		for time.Now().Before(deadline) {
 			if frames, ok := ReadKeyframes(outDir); ok && len(frames) > 0 {
+				awaitKeyframeRefine(context.Background(), outDir, keyframeProbeTimeout+time.Second)
+
 				return
 			}
 			time.Sleep(50 * time.Millisecond)

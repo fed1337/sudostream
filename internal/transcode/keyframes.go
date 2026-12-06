@@ -15,6 +15,9 @@ import (
 
 const (
 	keyframeMarker = ".keyframes.json"
+	// keyframeRefineDoneMarker is written when refineKeyframesAsync exits (success or skip)
+	// so tests can wait before TempDir cleanup without racing playlist/meta rewrites.
+	keyframeRefineDoneMarker = ".keyframes_refine_done"
 	// keyframeProbeTimeout bounds packet-index scans. Large HEVC/MKV files can take
 	// minutes to dump every packet; equal-length segments are the documented fallback.
 	keyframeProbeTimeout = 20 * time.Second
@@ -228,6 +231,47 @@ func awaitKeyframes(ctx context.Context, outDir string, timeout time.Duration) [
 		case <-ticker.C:
 			if frames, ok := ReadKeyframes(outDir); ok {
 				return frames
+			}
+		}
+	}
+}
+
+func keyframeRefineDonePath(outDir string) string {
+	return filepath.Join(outDir, keyframeRefineDoneMarker)
+}
+
+func keyframeRefineDone(outDir string) bool {
+	_, err := os.Stat(keyframeRefineDonePath(outDir))
+
+	return err == nil
+}
+
+func markKeyframeRefineDone(outDir string) {
+	//nolint:mnd // permissions
+	_ = os.WriteFile(keyframeRefineDonePath(outDir), []byte("1"), 0o600)
+}
+
+// awaitKeyframeRefine waits until refineKeyframesAsync has finished for outDir.
+func awaitKeyframeRefine(ctx context.Context, outDir string, timeout time.Duration) {
+	if keyframeRefineDone(outDir) {
+		return
+	}
+
+	deadline := time.NewTimer(timeout)
+	defer deadline.Stop()
+
+	ticker := time.NewTicker(20 * time.Millisecond) //nolint:mnd // short poll for refine exit
+	defer ticker.Stop()
+
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-deadline.C:
+			return
+		case <-ticker.C:
+			if keyframeRefineDone(outDir) {
+				return
 			}
 		}
 	}

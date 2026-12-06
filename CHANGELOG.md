@@ -1,3 +1,13 @@
+## v0.8.0 (2026-12-06)
+
+### Feat
+
+- admin trash bulk restore/purge (#31)
+
+### Fix
+
+- full service degradation when IdP discovery fails
+
 ## v0.7.1 (2026-11-27)
 
 ### Fix

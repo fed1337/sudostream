@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"errors"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"strings"
@@ -50,6 +51,7 @@ func (h *authHandler) oidcStatus(c *gin.Context) {
 //	@Router			/api/auth/oidc/start [get]
 func (h *authHandler) oidcStart(c *gin.Context) {
 	provider := h.config.OIDC
+	baseURL := h.oidcAppBaseURL()
 	if provider == nil || !provider.Config().Enabled {
 		c.JSON(http.StatusNotFound, ErrorResponse{Error: "oidc not enabled"})
 
@@ -82,7 +84,21 @@ func (h *authHandler) oidcStart(c *gin.Context) {
 	c.SetCookie(oidcVerifierCookie, verifier, maxAge, "/", "", secure, true)
 
 	challenge := oidc.PKCEChallengeS256(verifier)
-	c.Redirect(http.StatusFound, provider.AuthCodeURL(state, nonce, challenge))
+	authURL, err := provider.AuthCodeURL(state, nonce, challenge)
+	if err != nil {
+		h.clearOIDCCookies(c)
+		slog.Warn("oidc start unavailable",
+			"issuer", provider.Config().IssuerURL,
+			"err", err,
+		)
+		c.Redirect(
+			http.StatusFound,
+			baseURL+oidcFrontendLoginPath+"?oidc_error="+url.QueryEscape(mapOIDCError(err)),
+		)
+
+		return
+	}
+	c.Redirect(http.StatusFound, authURL)
 }
 
 // OIDCCallback completes the OIDC code exchange and issues a sudoStream session.
@@ -126,6 +142,12 @@ func (h *authHandler) oidcCallback(c *gin.Context) {
 	result, err := provider.Exchange(c.Request.Context(), code, expectedState, gotState, nonce, verifier)
 	h.clearOIDCCookies(c)
 	if err != nil {
+		if errors.Is(err, oidc.ErrUnavailable) {
+			slog.Warn("oidc callback unavailable",
+				"issuer", provider.Config().IssuerURL,
+				"err", err,
+			)
+		}
 		c.Redirect(http.StatusFound, baseURL+oidcFrontendLoginPath+"?oidc_error="+url.QueryEscape(mapOIDCError(err)))
 
 		return
@@ -177,6 +199,8 @@ func (h *authHandler) oidcAppBaseURL() string {
 
 func mapOIDCError(err error) string {
 	switch {
+	case errors.Is(err, oidc.ErrUnavailable):
+		return "oidc temporarily unavailable"
 	case errors.Is(err, oidc.ErrInvalidState), errors.Is(err, oidc.ErrMissingCode):
 		return "oidc login failed"
 	case errors.Is(err, auth.ErrOIDCUnknownIdentity):

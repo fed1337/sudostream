@@ -1,14 +1,17 @@
 package httpapi
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"sudoStream/internal/auth"
 	"sudoStream/internal/auth/oidc"
 	"testing"
+	"time"
 
 	allure "github.com/allure-framework/allure-go/commons/gotest"
 	"github.com/gin-gonic/gin"
@@ -86,6 +89,68 @@ func TestOIDC_DisabledRouteMatrix(t *testing.T) {
 	}
 }
 
+func TestOIDC_StartWhenUnavailable(t *testing.T) {
+	t.Parallel()
+
+	allure.Test(t, "oidc start redirects with unavailable error when discovery is down", func(a *allure.Context) {
+		t := a.T()
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+
+		provider, err := oidc.NewProvider(ctx, oidc.Config{
+			Enabled:      true,
+			IssuerURL:    "http://127.0.0.1:1",
+			IssuerName:   "Authelia",
+			ClientID:     "sudostream",
+			ClientSecret: "secret",
+			BaseURL:      "http://localhost:8080",
+			Only:         true,
+			AutoRedirect: true,
+		})
+		if err != nil {
+			t.Fatalf("NewProvider: %v", err)
+		}
+		if provider.Ready() {
+			t.Fatal("expected provider not ready")
+		}
+
+		router := newOIDCUnitRouter(&authHandler{config: RouteConfig{OIDC: provider}})
+
+		statusReq := httptest.NewRequest(http.MethodGet, "/api/auth/oidc/status", nil)
+		statusRec := httptest.NewRecorder()
+		router.ServeHTTP(statusRec, statusReq)
+		if statusRec.Code != http.StatusOK {
+			t.Fatalf("status=%d body=%s", statusRec.Code, statusRec.Body.String())
+		}
+		var body oidc.PublicStatus
+		err = json.Unmarshal(statusRec.Body.Bytes(), &body)
+		if err != nil {
+			t.Fatalf("decode status: %v", err)
+		}
+		if !body.Enabled || !body.Only || !body.AutoRedirect || body.IssuerName != "Authelia" {
+			t.Fatalf("status flags altered while degraded: %+v", body)
+		}
+
+		startReq := httptest.NewRequest(http.MethodGet, "/api/auth/oidc/start", nil)
+		startRec := httptest.NewRecorder()
+		router.ServeHTTP(startRec, startReq)
+		if startRec.Code != http.StatusFound {
+			t.Fatalf("start status=%d want %d body=%s", startRec.Code, http.StatusFound, startRec.Body.String())
+		}
+		loc := startRec.Header().Get("Location")
+		parsed, err := url.Parse(loc)
+		if err != nil {
+			t.Fatalf("parse Location %q: %v", loc, err)
+		}
+		if parsed.Path != "/login" {
+			t.Fatalf("Location path=%q want /login (%q)", parsed.Path, loc)
+		}
+		if got := parsed.Query().Get("oidc_error"); got != "oidc temporarily unavailable" {
+			t.Fatalf("oidc_error=%q", got)
+		}
+	})
+}
+
 func TestMapOIDCError(t *testing.T) {
 	t.Parallel()
 
@@ -100,6 +165,7 @@ func TestMapOIDCError(t *testing.T) {
 		{name: "user exists", err: auth.ErrUserExists, want: "oidc email already registered"},
 		{name: "disabled", err: auth.ErrUserDisabled, want: "account disabled"},
 		{name: "tv web", err: auth.ErrTVWebAuth, want: "tv accounts cannot use web login"},
+		{name: "unavailable", err: oidc.ErrUnavailable, want: "oidc temporarily unavailable"},
 		{name: "invalid state", err: oidc.ErrInvalidState, want: "oidc login failed"},
 		{name: "missing code", err: oidc.ErrMissingCode, want: "oidc login failed"},
 		{name: "default", err: errors.New("boom"), want: "oidc login failed"},

@@ -114,6 +114,7 @@ export const API_ERROR_SLUGS: Record<string, string> = {
   "oidc login failed": "oidcLoginFailed",
   "oidc not enabled": "oidcNotEnabled",
   "oidc start failed": "oidcStartFailed",
+  "oidc temporarily unavailable": "oidcTemporarilyUnavailable",
   "path is not a supported video file": "pathIsNotASupportedVideoFile",
   "playback metadata unavailable": "playbackMetadataUnavailable",
   "provider poster not available": "providerPosterNotAvailable",

@@ -489,36 +489,17 @@ func initOIDCProvider(ctx context.Context) (*oidc.Provider, error) {
 		return nil, nil
 	}
 
-	const (
-		oidcInitAttempts = 15
-		oidcInitDelay    = 2 * time.Second
-	)
-	var provider *oidc.Provider
-	var err error
-	for attempt := 1; attempt <= oidcInitAttempts; attempt++ {
-		provider, err = oidc.NewProvider(ctx, cfg)
-		if err == nil {
-			break
-		}
-		if attempt == oidcInitAttempts {
-			return nil, fmt.Errorf("init oidc provider: %w", err)
-		}
-		slog.Warn("oidc discovery not ready, retrying",
-			"attempt", attempt,
-			"issuer", cfg.IssuerURL,
-			"err", err,
-		)
-		select {
-		case <-ctx.Done():
-			return nil, fmt.Errorf("init oidc provider: %w", ctx.Err())
-		case <-time.After(oidcInitDelay):
-		}
+	provider, err := oidc.NewProvider(ctx, cfg)
+	if err != nil {
+		return nil, fmt.Errorf("init oidc provider: %w", err)
 	}
+	provider.StartWarmup(context.WithoutCancel(ctx))
 
 	slog.Info("oidc sso enabled",
 		"issuer", cfg.IssuerURL,
 		"issuerName", cfg.IssuerName,
 		"redirectURI", cfg.RedirectURI(),
+		"ready", provider.Ready(),
 	)
 
 	return provider, nil

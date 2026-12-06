@@ -829,6 +829,7 @@
     "oidcLoginFailed": "oidc login failed",
     "oidcNotEnabled": "oidc not enabled",
     "oidcStartFailed": "oidc start failed",
+    "oidcTemporarilyUnavailable": "oidc temporarily unavailable",
     "pathIsNotASupportedVideoFile": "path is not a supported video file",
     "playbackMetadataUnavailable": "playback metadata unavailable",
     "providerPosterNotAvailable": "provider poster not available",

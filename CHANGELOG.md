@@ -3,7 +3,6 @@
 ### Fix
 
 - derive schedule enabled state from query cache
-- oidc docs url
 - hide Continue orphans without media_metadata and delete them on metadata scans
 - drop resume/start over modal; silent seek if watch state exists
 

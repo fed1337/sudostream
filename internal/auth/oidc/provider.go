@@ -9,10 +9,13 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"log/slog"
 	"maps"
 	"net/http"
 	"net/url"
 	"strings"
+	"sync"
+	"time"
 
 	"github.com/coreos/go-oidc/v3/oidc"
 	"golang.org/x/oauth2"
@@ -21,6 +24,8 @@ import (
 var (
 	// ErrDisabled is returned when OIDC is not configured/enabled.
 	ErrDisabled = errors.New("oidc disabled")
+	// ErrUnavailable is returned when OIDC is enabled but issuer discovery has not succeeded yet.
+	ErrUnavailable = errors.New("oidc temporarily unavailable")
 	// ErrInvalidState is returned when the OAuth state cookie does not match.
 	ErrInvalidState = errors.New("oidc invalid state")
 	// ErrMissingCode is returned when the callback lacks an authorization code.
@@ -32,19 +37,26 @@ var (
 )
 
 const (
-	pkceVerifierBytes = 32
-	stateNonceBytes   = 24
+	pkceVerifierBytes  = 32
+	stateNonceBytes    = 24
+	warmupInitialDelay = 2 * time.Second
+	warmupMaxDelay     = time.Minute
 )
 
 // Provider is an OIDC relying-party client (discovery + code exchange + verify).
+// Discovery may complete asynchronously via StartWarmup; SSO use fails with ErrUnavailable until ready.
 type Provider struct {
-	cfg      Config
+	cfg Config
+
+	mu       sync.RWMutex
 	provider *oidc.Provider
 	verifier *oidc.IDTokenVerifier
 	oauth    oauth2.Config
+	ready    bool
 }
 
-// NewProvider discovers the issuer and builds the RP client.
+// NewProvider validates config and builds an RP client. Issuer discovery is best-effort:
+// failure leaves the provider degraded (PublicStatus still reflects env) instead of failing construct.
 func NewProvider(ctx context.Context, cfg Config) (*Provider, error) {
 	err := cfg.Validate()
 	if err != nil {
@@ -54,29 +66,103 @@ func NewProvider(ctx context.Context, cfg Config) (*Provider, error) {
 		return nil, ErrDisabled
 	}
 
-	issuer := strings.TrimRight(strings.TrimSpace(cfg.IssuerURL), "/")
-	ctx = oidcHTTPContext(ctx, cfg.InsecureSkipVerify)
+	provider := &Provider{cfg: cfg}
+	discoverErr := provider.discover(ctx)
+	if discoverErr != nil {
+		slog.Warn("oidc discovery not ready at startup",
+			"issuer", cfg.IssuerURL,
+			"err", discoverErr,
+		)
+	}
+
+	return provider, nil
+}
+
+// Ready reports whether issuer discovery has succeeded.
+func (p *Provider) Ready() bool {
+	if p == nil {
+		return false
+	}
+	p.mu.RLock()
+	defer p.mu.RUnlock()
+
+	return p.ready
+}
+
+// StartWarmup retries issuer discovery in the background until success or ctx cancel.
+// No-op when already ready. Safe to call once after NewProvider.
+func (p *Provider) StartWarmup(ctx context.Context) {
+	if p == nil || p.Ready() {
+		return
+	}
+	go p.warmupLoop(ctx)
+}
+
+func (p *Provider) warmupLoop(ctx context.Context) {
+	delay := warmupInitialDelay
+	for attempt := 1; ; attempt++ {
+		err := p.discover(ctx)
+		if err == nil {
+			slog.Info("oidc discovery ready",
+				"issuer", p.cfg.IssuerURL,
+				"attempt", attempt,
+			)
+
+			return
+		}
+		slog.Warn("oidc discovery not ready, retrying",
+			"attempt", attempt,
+			"issuer", p.cfg.IssuerURL,
+			"err", err,
+		)
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(delay):
+		}
+		delay *= 2
+		if delay > warmupMaxDelay {
+			delay = warmupMaxDelay
+		}
+	}
+}
+
+func (p *Provider) discover(ctx context.Context) error {
+	p.mu.RLock()
+	if p.ready {
+		p.mu.RUnlock()
+
+		return nil
+	}
+	p.mu.RUnlock()
+
+	issuer := strings.TrimRight(strings.TrimSpace(p.cfg.IssuerURL), "/")
+	ctx = oidcHTTPContext(ctx, p.cfg.InsecureSkipVerify)
 	provider, err := oidc.NewProvider(ctx, issuer)
 	if err != nil {
-		return nil, fmt.Errorf("oidc discover %s: %w", issuer, err)
+		return fmt.Errorf("oidc discover %s: %w", issuer, err)
 	}
 
 	oauthCfg := oauth2.Config{
-		ClientID:     strings.TrimSpace(cfg.ClientID),
-		ClientSecret: cfg.ClientSecret,
+		ClientID:     strings.TrimSpace(p.cfg.ClientID),
+		ClientSecret: p.cfg.ClientSecret,
 		Endpoint:     provider.Endpoint(),
-		RedirectURL:  cfg.RedirectURI(),
-		Scopes:       cfg.Scopes(),
+		RedirectURL:  p.cfg.RedirectURI(),
+		Scopes:       p.cfg.Scopes(),
 	}
-
 	verifier := provider.Verifier(&oidc.Config{ClientID: oauthCfg.ClientID})
 
-	return &Provider{
-		cfg:      cfg,
-		provider: provider,
-		verifier: verifier,
-		oauth:    oauthCfg,
-	}, nil
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.ready {
+		return nil
+	}
+	p.provider = provider
+	p.verifier = verifier
+	p.oauth = oauthCfg
+	p.ready = true
+
+	return nil
 }
 
 // Config returns the loaded RP config.
@@ -98,13 +184,22 @@ func (p *Provider) PublicStatus() PublicStatus {
 }
 
 // AuthCodeURL builds the authorize URL for the given state, nonce, and PKCE challenge.
-func (p *Provider) AuthCodeURL(state, nonce, codeChallenge string) string {
+func (p *Provider) AuthCodeURL(state, nonce, codeChallenge string) (string, error) {
+	if p == nil || !p.cfg.Enabled {
+		return "", ErrDisabled
+	}
+	p.mu.RLock()
+	defer p.mu.RUnlock()
+	if !p.ready {
+		return "", ErrUnavailable
+	}
+
 	return p.oauth.AuthCodeURL(
 		state,
 		oauth2.SetAuthURLParam("nonce", nonce),
 		oauth2.SetAuthURLParam("code_challenge", codeChallenge),
 		oauth2.SetAuthURLParam("code_challenge_method", "S256"),
-	)
+	), nil
 }
 
 // ExchangeResult is the verified identity after code exchange.
@@ -119,6 +214,26 @@ type ExchangeResult struct {
 	Claims        map[string]any
 }
 
+type discoveredClient struct {
+	oauth      oauth2.Config
+	verifier   *oidc.IDTokenVerifier
+	discovered *oidc.Provider
+}
+
+func (p *Provider) snapshotClient() (discoveredClient, error) {
+	p.mu.RLock()
+	defer p.mu.RUnlock()
+	if !p.ready {
+		return discoveredClient{}, ErrUnavailable
+	}
+
+	return discoveredClient{
+		oauth:      p.oauth,
+		verifier:   p.verifier,
+		discovered: p.provider,
+	}, nil
+}
+
 // Exchange verifies state, exchanges the code with PKCE, and validates the ID token.
 func (p *Provider) Exchange(
 	ctx context.Context,
@@ -129,23 +244,15 @@ func (p *Provider) Exchange(
 		return ExchangeResult{}, err
 	}
 
+	client, err := p.snapshotClient()
+	if err != nil {
+		return ExchangeResult{}, err
+	}
+
 	ctx = oidcHTTPContext(ctx, p.cfg.InsecureSkipVerify)
-	token, err := p.oauth.Exchange(ctx, code, oauth2.SetAuthURLParam("code_verifier", codeVerifier))
+	token, idToken, rawIDToken, err := exchangeAndVerifyIDToken(ctx, client, code, codeVerifier, nonce)
 	if err != nil {
-		return ExchangeResult{}, fmt.Errorf("oidc token exchange: %w", err)
-	}
-
-	rawIDToken, ok := token.Extra("id_token").(string)
-	if !ok || rawIDToken == "" {
-		return ExchangeResult{}, ErrMissingIDToken
-	}
-
-	idToken, err := p.verifier.Verify(ctx, rawIDToken)
-	if err != nil {
-		return ExchangeResult{}, fmt.Errorf("verify id_token: %w", err)
-	}
-	if nonce != "" && idToken.Nonce != nonce {
-		return ExchangeResult{}, ErrNonceMismatch
+		return ExchangeResult{}, err
 	}
 
 	result, err := p.exchangeResultFromIDToken(idToken, rawIDToken)
@@ -154,12 +261,38 @@ func (p *Provider) Exchange(
 	}
 
 	// Authelia 4.39+ (and many IdPs) keep email/profile/groups on UserInfo, not the ID token.
-	err = p.mergeUserInfoClaims(ctx, token, &result)
+	err = p.mergeUserInfoClaims(ctx, client.discovered, token, &result)
 	if err != nil {
 		return ExchangeResult{}, err
 	}
 
 	return result, nil
+}
+
+func exchangeAndVerifyIDToken(
+	ctx context.Context,
+	client discoveredClient,
+	code, codeVerifier, nonce string,
+) (*oauth2.Token, *oidc.IDToken, string, error) {
+	token, err := client.oauth.Exchange(ctx, code, oauth2.SetAuthURLParam("code_verifier", codeVerifier))
+	if err != nil {
+		return nil, nil, "", fmt.Errorf("oidc token exchange: %w", err)
+	}
+
+	rawIDToken, ok := token.Extra("id_token").(string)
+	if !ok || rawIDToken == "" {
+		return nil, nil, "", ErrMissingIDToken
+	}
+
+	idToken, err := client.verifier.Verify(ctx, rawIDToken)
+	if err != nil {
+		return nil, nil, "", fmt.Errorf("verify id_token: %w", err)
+	}
+	if nonce != "" && idToken.Nonce != nonce {
+		return nil, nil, "", ErrNonceMismatch
+	}
+
+	return token, idToken, rawIDToken, nil
 }
 
 func (p *Provider) validateCallback(code, expectedState, gotState string) error {
@@ -202,10 +335,11 @@ func (p *Provider) exchangeResultFromIDToken(
 
 func (p *Provider) mergeUserInfoClaims(
 	ctx context.Context,
+	discovered *oidc.Provider,
 	token *oauth2.Token,
 	result *ExchangeResult,
 ) error {
-	userInfo, err := p.provider.UserInfo(ctx, oauth2.StaticTokenSource(token))
+	userInfo, err := discovered.UserInfo(ctx, oauth2.StaticTokenSource(token))
 	if err != nil {
 		// Some IdPs omit UserInfo; keep ID-token claims when already complete.
 		if result.Email != "" {
@@ -265,11 +399,20 @@ func (p *Provider) EndSessionURL(idTokenHint, postLogoutRedirectURI string) (str
 		return "", false
 	}
 
+	p.mu.RLock()
+	discovered := p.provider
+	ready := p.ready
+	clientID := p.cfg.ClientID
+	p.mu.RUnlock()
+	if !ready || discovered == nil {
+		return "", false
+	}
+
 	//nolint:tagliatelle // OIDC discovery document uses snake_case keys.
 	var discovery struct {
 		EndSessionEndpoint string `json:"end_session_endpoint"`
 	}
-	err := p.provider.Claims(&discovery)
+	err := discovered.Claims(&discovery)
 	if err != nil || discovery.EndSessionEndpoint == "" {
 		return "", false
 	}
@@ -285,8 +428,8 @@ func (p *Provider) EndSessionURL(idTokenHint, postLogoutRedirectURI string) (str
 	if postLogoutRedirectURI != "" {
 		query.Set("post_logout_redirect_uri", postLogoutRedirectURI)
 	}
-	if p.cfg.ClientID != "" {
-		query.Set("client_id", p.cfg.ClientID)
+	if clientID != "" {
+		query.Set("client_id", clientID)
 	}
 	endpoint.RawQuery = query.Encode()
 

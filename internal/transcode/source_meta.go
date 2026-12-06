@@ -229,6 +229,8 @@ func ProbeAndPublish(ctx context.Context, outDir, mediaPath string) (SourceMeta,
 // timeline + playlists. Keyframes are always cached for copy-run seeks even if the
 // segment table is left alone.
 func refineKeyframesAsync(ctx context.Context, outDir, mediaPath string, source SourceInfo) {
+	defer markKeyframeRefineDone(outDir)
+
 	packets, kfErr := ProbeVideoPackets(ctx, mediaPath)
 	if kfErr != nil {
 		slog.Warn("keyframe probe skipped",

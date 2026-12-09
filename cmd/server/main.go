@@ -90,7 +90,7 @@ type authBundle struct {
 }
 
 //	@title					sudoStream API
-//	@version				0.8.0
+//	@version				0.9.0
 //	@description			HTTP API for browsing and streaming media files.
 //	@servers.url			http://localhost:8080
 //	@servers.description	Local development server

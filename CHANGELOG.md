@@ -1,3 +1,17 @@
+## v0.9.0 (2026-12-09)
+
+### Feat
+
+- add subtitle mode preference (default, always off, always on per-user preferences with a language priority list)
+- use /trash root instead of /media/.trash
+- persist OIDC username and display name
+- redesign user profile page, sidebar and topbar
+- trash tree browsing & partial restore (#32)
+
+### Fix
+
+- flatten avatar ring and match surface bg
+
 ## v0.8.0 (2026-12-06)
 
 ### Feat

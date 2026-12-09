@@ -9,22 +9,26 @@ import (
 
 // PlaybackPreferencesResponse is returned by GET /api/me/playback-preferences.
 type PlaybackPreferencesResponse struct {
-	AudioLanguages  []string `json:"audioLanguages"`
-	AutoSkipIntro   bool     `json:"autoSkipIntro"`
-	AutoNextEpisode bool     `json:"autoNextEpisode"`
+	AudioLanguages      []string `json:"audioLanguages"`
+	AutoSkipIntro       bool     `json:"autoSkipIntro"`
+	AutoNextEpisode     bool     `json:"autoNextEpisode"`
+	AutoEnableSubtitles bool     `json:"autoEnableSubtitles"`
+	SubtitleLanguages   []string `json:"subtitleLanguages"`
 }
 
 // PatchPlaybackPreferencesRequest updates user playback preferences (partial).
 type PatchPlaybackPreferencesRequest struct {
-	AudioLanguages  *[]string `json:"audioLanguages"`
-	AutoSkipIntro   *bool     `json:"autoSkipIntro"`
-	AutoNextEpisode *bool     `json:"autoNextEpisode"`
+	AudioLanguages      *[]string `json:"audioLanguages"`
+	AutoSkipIntro       *bool     `json:"autoSkipIntro"`
+	AutoNextEpisode     *bool     `json:"autoNextEpisode"`
+	AutoEnableSubtitles *bool     `json:"autoEnableSubtitles"`
+	SubtitleLanguages   *[]string `json:"subtitleLanguages"`
 }
 
 // getPlaybackPreferences returns the current user's playback preferences.
 //
 //	@Summary		Get playback preferences
-//	@Description	Returns audio language priority (empty disables preference) and auto-skip / auto-next toggles.
+//	@Description	Returns audio/subtitle language priority, auto-skip / auto-next, and subtitle auto-enable.
 //	@Tags			me
 //	@Produce		json
 //	@Success		200	{object}	PlaybackPreferencesResponse
@@ -58,7 +62,7 @@ func (h *handler) getPlaybackPreferences(c *gin.Context) {
 // patchPlaybackPreferences updates playback preferences (partial merge).
 //
 //	@Summary		Update playback preferences
-//	@Description	Sets audio language priority and/or auto-skip intro / auto-next episode toggles.
+//	@Description	Sets audio/subtitle language priority and/or playback toggles (partial merge).
 //	@Tags			me
 //	@Accept			json
 //	@Produce		json
@@ -125,19 +129,31 @@ func mergePlaybackPreferences(
 	if body.AutoNextEpisode != nil {
 		merged.AutoNextEpisode = *body.AutoNextEpisode
 	}
+	if body.AutoEnableSubtitles != nil {
+		merged.AutoEnableSubtitles = *body.AutoEnableSubtitles
+	}
+	if body.SubtitleLanguages != nil {
+		merged.SubtitleLanguages = *body.SubtitleLanguages
+	}
 
 	return merged
 }
 
 func playbackPreferencesResponse(prefs auth.PlaybackPreferences) PlaybackPreferencesResponse {
-	langs := prefs.AudioLanguages
-	if langs == nil {
-		langs = []string{}
+	audio := prefs.AudioLanguages
+	if audio == nil {
+		audio = []string{}
+	}
+	subs := prefs.SubtitleLanguages
+	if subs == nil {
+		subs = []string{}
 	}
 
 	return PlaybackPreferencesResponse{
-		AudioLanguages:  langs,
-		AutoSkipIntro:   prefs.AutoSkipIntro,
-		AutoNextEpisode: prefs.AutoNextEpisode,
+		AudioLanguages:      audio,
+		AutoSkipIntro:       prefs.AutoSkipIntro,
+		AutoNextEpisode:     prefs.AutoNextEpisode,
+		AutoEnableSubtitles: prefs.AutoEnableSubtitles,
+		SubtitleLanguages:   subs,
 	}
 }

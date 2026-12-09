@@ -461,11 +461,21 @@ export const internal_httpapi_PatchPlaybackPreferencesRequestSchema = {
       type: 'array',
       uniqueItems: false
     },
+    autoEnableSubtitles: {
+      type: 'boolean'
+    },
     autoNextEpisode: {
       type: 'boolean'
     },
     autoSkipIntro: {
       type: 'boolean'
+    },
+    subtitleLanguages: {
+      items: {
+        type: 'string'
+      },
+      type: 'array',
+      uniqueItems: false
     }
   },
   type: 'object'
@@ -530,11 +540,21 @@ export const internal_httpapi_PlaybackPreferencesResponseSchema = {
       type: 'array',
       uniqueItems: false
     },
+    autoEnableSubtitles: {
+      type: 'boolean'
+    },
     autoNextEpisode: {
       type: 'boolean'
     },
     autoSkipIntro: {
       type: 'boolean'
+    },
+    subtitleLanguages: {
+      items: {
+        type: 'string'
+      },
+      type: 'array',
+      uniqueItems: false
     }
   },
   type: 'object'

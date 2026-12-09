@@ -7,21 +7,23 @@ import (
 )
 
 type userModel struct {
-	ID                 string         `gorm:"column:id;primaryKey;type:uuid"`
-	Email              string         `gorm:"column:email"`
-	Username           string         `gorm:"column:username"`
-	DisplayName        string         `gorm:"column:display_name"`
-	PasswordHash       string         `gorm:"column:password_hash"`
-	Role               string         `gorm:"column:role"`
-	Enabled            bool           `gorm:"column:enabled"`
-	EmailVerifiedAt    *time.Time     `gorm:"column:email_verified_at"`
-	MustChangePassword bool           `gorm:"column:must_change_password"`
-	CreatedAt          time.Time      `gorm:"column:created_at"`
-	UpdatedAt          time.Time      `gorm:"column:updated_at"`
-	LastLoginAt        *time.Time     `gorm:"column:last_login_at"`
-	AudioLanguagePrefs datatypes.JSON `gorm:"column:audio_language_prefs"`
-	AutoSkipIntro      bool           `gorm:"column:auto_skip_intro"`
-	AutoNextEpisode    bool           `gorm:"column:auto_next_episode"`
+	ID                    string         `gorm:"column:id;primaryKey;type:uuid"`
+	Email                 string         `gorm:"column:email"`
+	Username              string         `gorm:"column:username"`
+	DisplayName           string         `gorm:"column:display_name"`
+	PasswordHash          string         `gorm:"column:password_hash"`
+	Role                  string         `gorm:"column:role"`
+	Enabled               bool           `gorm:"column:enabled"`
+	EmailVerifiedAt       *time.Time     `gorm:"column:email_verified_at"`
+	MustChangePassword    bool           `gorm:"column:must_change_password"`
+	CreatedAt             time.Time      `gorm:"column:created_at"`
+	UpdatedAt             time.Time      `gorm:"column:updated_at"`
+	LastLoginAt           *time.Time     `gorm:"column:last_login_at"`
+	AudioLanguagePrefs    datatypes.JSON `gorm:"column:audio_language_prefs"`
+	AutoSkipIntro         bool           `gorm:"column:auto_skip_intro"`
+	AutoNextEpisode       bool           `gorm:"column:auto_next_episode"`
+	AutoEnableSubtitles   bool           `gorm:"column:auto_enable_subtitles"`
+	SubtitleLanguagePrefs datatypes.JSON `gorm:"column:subtitle_language_prefs"`
 }
 
 func (userModel) TableName() string {

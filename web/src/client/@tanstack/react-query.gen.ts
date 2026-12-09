@@ -1821,7 +1821,7 @@ export const getApiMePlaybackPreferencesQueryKey = (options?: Options<GetApiMePl
 /**
  * Get playback preferences
  *
- * Returns audio language priority (empty disables preference) and auto-skip / auto-next toggles.
+ * Returns audio/subtitle language priority, auto-skip / auto-next, and subtitle auto-enable.
  */
 export const getApiMePlaybackPreferencesOptions = (options?: Options<GetApiMePlaybackPreferencesData>) => queryOptions<GetApiMePlaybackPreferencesResponse, GetApiMePlaybackPreferencesError, GetApiMePlaybackPreferencesResponse, ReturnType<typeof getApiMePlaybackPreferencesQueryKey>>({
   queryFn: async ({ queryKey, signal }) => {
@@ -1839,7 +1839,7 @@ export const getApiMePlaybackPreferencesOptions = (options?: Options<GetApiMePla
 /**
  * Update playback preferences
  *
- * Sets audio language priority and/or auto-skip intro / auto-next episode toggles.
+ * Sets audio/subtitle language priority and/or playback toggles (partial merge).
  */
 export const patchApiMePlaybackPreferencesMutation = (options?: Partial<Options<PatchApiMePlaybackPreferencesData>>): UseMutationOptions<PatchApiMePlaybackPreferencesResponse, PatchApiMePlaybackPreferencesError, Options<PatchApiMePlaybackPreferencesData>> => {
   const mutationOptions: UseMutationOptions<PatchApiMePlaybackPreferencesResponse, PatchApiMePlaybackPreferencesError, Options<PatchApiMePlaybackPreferencesData>> = {

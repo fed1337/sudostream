@@ -9,17 +9,19 @@ import (
 
 var errPlaybackStoreUnavailable = errors.New("auth store unavailable")
 
-// PlaybackPreferences holds per-user playback defaults (E-28 + E-45).
+// PlaybackPreferences holds per-user playback defaults (E-28 + E-45 + subtitle prefs).
 type PlaybackPreferences struct {
-	AudioLanguages  []string `json:"audioLanguages"`
-	AutoSkipIntro   bool     `json:"autoSkipIntro"`
-	AutoNextEpisode bool     `json:"autoNextEpisode"`
+	AudioLanguages      []string `json:"audioLanguages"`
+	AutoSkipIntro       bool     `json:"autoSkipIntro"`
+	AutoNextEpisode     bool     `json:"autoNextEpisode"`
+	AutoEnableSubtitles bool     `json:"autoEnableSubtitles"`
+	SubtitleLanguages   []string `json:"subtitleLanguages"`
 }
 
 // GetPlaybackPreferences returns the current user's playback preferences.
 func (s *Service) GetPlaybackPreferences(ctx context.Context, userID string) (PlaybackPreferences, error) {
 	if s.store == nil {
-		return PlaybackPreferences{AudioLanguages: []string{}}, nil
+		return defaultPlaybackPreferences(), nil
 	}
 
 	prefs, err := s.store.GetPlaybackPreferences(ctx, userID)
@@ -27,11 +29,7 @@ func (s *Service) GetPlaybackPreferences(ctx context.Context, userID string) (Pl
 		return PlaybackPreferences{}, fmt.Errorf("get playback preferences: %w", err)
 	}
 
-	if prefs.AudioLanguages == nil {
-		prefs.AudioLanguages = []string{}
-	}
-
-	return prefs, nil
+	return NormalizePlaybackPreferences(prefs), nil
 }
 
 // PlaybackAudioLanguages returns normalized user audio language priority (may be empty).
@@ -44,7 +42,7 @@ func (s *Service) PlaybackAudioLanguages(ctx context.Context, userID string) ([]
 	return prefs.AudioLanguages, nil
 }
 
-// UpdatePlaybackPreferences stores playback preferences (audio languages + auto toggles).
+// UpdatePlaybackPreferences stores playback preferences (audio/subtitle languages + toggles).
 func (s *Service) UpdatePlaybackPreferences(
 	ctx context.Context,
 	userID string,
@@ -64,13 +62,30 @@ func (s *Service) UpdatePlaybackPreferences(
 	return normalized, nil
 }
 
+func defaultPlaybackPreferences() PlaybackPreferences {
+	return PlaybackPreferences{
+		AudioLanguages:    []string{},
+		SubtitleLanguages: []string{},
+	}
+}
+
 // NormalizePlaybackPreferences trims/lowercases codes, drops empties, and de-duplicates
-// while preserving order. An empty list disables audio-language preference.
+// while preserving order. Empty audio/subtitle lists leave file defaults for that preference.
 func NormalizePlaybackPreferences(prefs PlaybackPreferences) PlaybackPreferences {
-	langs := make([]string, 0, len(prefs.AudioLanguages))
-	seen := make(map[string]struct{}, len(prefs.AudioLanguages))
-	for _, raw := range prefs.AudioLanguages {
-		lang := strings.ToLower(strings.TrimSpace(raw))
+	return PlaybackPreferences{
+		AudioLanguages:      normalizeLanguageList(prefs.AudioLanguages),
+		AutoSkipIntro:       prefs.AutoSkipIntro,
+		AutoNextEpisode:     prefs.AutoNextEpisode,
+		AutoEnableSubtitles: prefs.AutoEnableSubtitles,
+		SubtitleLanguages:   normalizeLanguageList(prefs.SubtitleLanguages),
+	}
+}
+
+func normalizeLanguageList(raw []string) []string {
+	langs := make([]string, 0, len(raw))
+	seen := make(map[string]struct{}, len(raw))
+	for _, item := range raw {
+		lang := strings.ToLower(strings.TrimSpace(item))
 		if lang == "" {
 			continue
 		}
@@ -81,9 +96,5 @@ func NormalizePlaybackPreferences(prefs PlaybackPreferences) PlaybackPreferences
 		langs = append(langs, lang)
 	}
 
-	return PlaybackPreferences{
-		AudioLanguages:  langs,
-		AutoSkipIntro:   prefs.AutoSkipIntro,
-		AutoNextEpisode: prefs.AutoNextEpisode,
-	}
+	return langs
 }

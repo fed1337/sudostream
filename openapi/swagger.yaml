@@ -278,10 +278,17 @@ components:
             type: string
           type: array
           uniqueItems: false
+        autoEnableSubtitles:
+          type: boolean
         autoNextEpisode:
           type: boolean
         autoSkipIntro:
           type: boolean
+        subtitleLanguages:
+          items:
+            type: string
+          type: array
+          uniqueItems: false
       type: object
     internal_httpapi.PatchProviderSettingsRequest:
       properties:
@@ -323,10 +330,17 @@ components:
             type: string
           type: array
           uniqueItems: false
+        autoEnableSubtitles:
+          type: boolean
         autoNextEpisode:
           type: boolean
         autoSkipIntro:
           type: boolean
+        subtitleLanguages:
+          items:
+            type: string
+          type: array
+          uniqueItems: false
       type: object
     internal_httpapi.PlaybackResponse:
       properties:
@@ -4166,8 +4180,8 @@ paths:
       - home
   /api/me/playback-preferences:
     get:
-      description: Returns audio language priority (empty disables preference) and
-        auto-skip / auto-next toggles.
+      description: Returns audio/subtitle language priority, auto-skip / auto-next,
+        and subtitle auto-enable.
       responses:
         "200":
           content:
@@ -4191,8 +4205,8 @@ paths:
       tags:
       - me
     patch:
-      description: Sets audio language priority and/or auto-skip intro / auto-next
-        episode toggles.
+      description: Sets audio/subtitle language priority and/or playback toggles (partial
+        merge).
       requestBody:
         content:
           application/json:

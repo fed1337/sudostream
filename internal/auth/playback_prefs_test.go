@@ -14,14 +14,19 @@ func TestNormalizePlaybackPreferences(t *testing.T) {
 	allure.Test(t, "accepts more than three languages in priority order", func(a *allure.Context) {
 		t := a.T()
 		got := NormalizePlaybackPreferences(PlaybackPreferences{
-			AudioLanguages:  []string{" EN ", "ru", "jpn", "de", "fr"},
-			AutoSkipIntro:   true,
-			AutoNextEpisode: true,
+			AudioLanguages:      []string{" EN ", "ru", "jpn", "de", "fr"},
+			AutoSkipIntro:       true,
+			AutoNextEpisode:     true,
+			AutoEnableSubtitles: true,
+			SubtitleLanguages:   []string{" DE ", "en", "ru"},
 		})
 		if len(got.AudioLanguages) != 5 || got.AudioLanguages[0] != "en" || got.AudioLanguages[4] != "fr" {
-			t.Fatalf("got %+v", got.AudioLanguages)
+			t.Fatalf("got audio %+v", got.AudioLanguages)
 		}
-		if !got.AutoSkipIntro || !got.AutoNextEpisode {
+		if len(got.SubtitleLanguages) != 3 || got.SubtitleLanguages[0] != "de" {
+			t.Fatalf("got subtitle %+v", got.SubtitleLanguages)
+		}
+		if !got.AutoSkipIntro || !got.AutoNextEpisode || !got.AutoEnableSubtitles {
 			t.Fatalf("bools not preserved: %+v", got)
 		}
 	})
@@ -29,20 +34,28 @@ func TestNormalizePlaybackPreferences(t *testing.T) {
 	allure.Test(t, "deduplicates while preserving first occurrence", func(a *allure.Context) {
 		t := a.T()
 		got := NormalizePlaybackPreferences(PlaybackPreferences{
-			AudioLanguages: []string{"en", "ru", "EN", "de"},
+			AudioLanguages:    []string{"en", "ru", "EN", "de"},
+			SubtitleLanguages: []string{"ru", "RU", "en"},
 		})
 		if len(got.AudioLanguages) != 3 || got.AudioLanguages[1] != "ru" {
-			t.Fatalf("got %+v", got.AudioLanguages)
+			t.Fatalf("got audio %+v", got.AudioLanguages)
+		}
+		if len(got.SubtitleLanguages) != 2 || got.SubtitleLanguages[0] != "ru" {
+			t.Fatalf("got subtitle %+v", got.SubtitleLanguages)
 		}
 	})
 
 	allure.Test(t, "empty list normalizes to empty slice", func(a *allure.Context) {
 		t := a.T()
 		got := NormalizePlaybackPreferences(PlaybackPreferences{
-			AudioLanguages: []string{"  ", ""},
+			AudioLanguages:    []string{"  ", ""},
+			SubtitleLanguages: []string{"", " "},
 		})
 		if len(got.AudioLanguages) != 0 {
-			t.Fatalf("got %+v", got.AudioLanguages)
+			t.Fatalf("got audio %+v", got.AudioLanguages)
+		}
+		if len(got.SubtitleLanguages) != 0 {
+			t.Fatalf("got subtitle %+v", got.SubtitleLanguages)
 		}
 	})
 }
@@ -81,7 +94,10 @@ func TestPlaybackPreferences_StoreUnavailable(t *testing.T) {
 			t.Fatalf("unexpected error: %v", err)
 		}
 		if prefs.AutoSkipIntro || prefs.AutoNextEpisode || len(prefs.AudioLanguages) != 0 {
-			t.Fatalf("expected empty defaults, got %+v", prefs)
+			t.Fatalf("expected empty audio/auto defaults, got %+v", prefs)
+		}
+		if prefs.AutoEnableSubtitles || len(prefs.SubtitleLanguages) != 0 {
+			t.Fatalf("expected subtitle defaults off/empty, got %+v", prefs)
 		}
 	})
 }

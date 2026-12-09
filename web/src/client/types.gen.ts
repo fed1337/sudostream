@@ -177,8 +177,10 @@ export type InternalHttpapiPatchMaintenanceRequest = {
 
 export type InternalHttpapiPatchPlaybackPreferencesRequest = {
   audioLanguages?: Array<string>;
+  autoEnableSubtitles?: boolean;
   autoNextEpisode?: boolean;
   autoSkipIntro?: boolean;
+  subtitleLanguages?: Array<string>;
 };
 
 export type InternalHttpapiPatchProviderSettingsRequest = {
@@ -203,8 +205,10 @@ export type InternalHttpapiPlaybackNegotiateRequest = {
 
 export type InternalHttpapiPlaybackPreferencesResponse = {
   audioLanguages?: Array<string>;
+  autoEnableSubtitles?: boolean;
   autoNextEpisode?: boolean;
   autoSkipIntro?: boolean;
+  subtitleLanguages?: Array<string>;
 };
 
 export type InternalHttpapiPlaybackResponse = {

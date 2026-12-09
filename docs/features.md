@@ -27,11 +27,12 @@ Latest Video.js plus sudoStream chrome *inside* the player.
 | **Season / Episode menus** | Choose season & episode without leaving the player |
 | **Next episode** | Appears at late-timeline + end-of-file dialog |
 | **Chapters** | Timeline markers when the file has chapter atoms |
-| **Subtitles** | Provider VTT + per-user upload; size / color / outline / background knobs |
+| **Subtitles** | Provider VTT + per-user upload; size / color / outline / background knobs|
 | **Quality** | Instant-VOD HLS; Auto prefers original / high rung; manual pick stays pinned |
 | **Resume** | Continue from per-user watch progress |
 | **Chromecast** | Web sender (`?access_token=` for the receiver) |
 | **Picture-in-picture** | One-click PiP |
+| **Per-user settings**| Optional per-user [settings](#player-ux-prefs): auto next episode, language prefs, etc | 
 
 ??? tip "Stuck / low network speed"
     Pin a lower quality rung. The player prefers freezes over automatic quality changes. Auto BBR should follow connection speed.
@@ -50,13 +51,18 @@ Shared decide path for web and progressive DLNA: **Direct Play → remux → HLS
 
 ### Player UX prefs
 
-Per-user toggles under **Account → Playback** (defaults off):
+Per-user settings under **User → Playback settings**. Custom toggles and language lists **default off / empty**.
 
-| Pref | Behavior |
-|------|----------|
-| **Auto-skip intro** | Seek past a known intro once; Undo toast (~5s); keyboard `S` when Skip is visible |
-| **Auto-next episode** | On media **ended** only, play the next episode |
-| **Resume** | If Continue progress exists, silent seek|
+| Pref | Default | Behavior |
+|------|---------|----------|
+| **Auto-skip intro** | Off | Seek past a known intro once; Undo toast (~5s); keyboard `S` when Skip is visible |
+| **Auto-next episode** | Off | Play the next episode at the end of current file |
+| **Audio language priority** | Empty | Preferred audio for remux / HLS encode (not Direct Play); empty = file default |
+| **Auto-enable captions** | Off | Off → hide captions even if the file enables a track; on → apply subtitle language priority when a match exists, else leave file default |
+| **Subtitle language priority** | Empty | Separate from audio; only used when auto-enable is on |
+| **Resume** | — | If Continue progress exists, silent seek |
+
+Details and ACL context: [Users — Playback settings](admin/users.md#playback-settings).
 
 ---
 

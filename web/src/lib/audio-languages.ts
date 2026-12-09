@@ -214,3 +214,111 @@ export function audioLanguageLabel(code: string, options: readonly AudioLanguage
   const found = options.find((option) => option.code === code);
   return found?.label ?? code;
 }
+
+/**
+ * Representative ISO 3166-1 alpha-2 region for a language (flag emoji).
+ * Falls back to the language code when it coincides with a country code.
+ */
+const LANGUAGE_FLAG_REGION: Record<string, string> = {
+  aa: "DJ",
+  af: "ZA",
+  am: "ET",
+  ar: "SA",
+  as: "IN",
+  az: "AZ",
+  be: "BY",
+  bg: "BG",
+  bn: "BD",
+  bs: "BA",
+  ca: "ES",
+  cs: "CZ",
+  cy: "GB",
+  da: "DK",
+  de: "DE",
+  dv: "MV",
+  el: "GR",
+  en: "GB",
+  es: "ES",
+  et: "EE",
+  eu: "ES",
+  fa: "IR",
+  fi: "FI",
+  fil: "PH",
+  fr: "FR",
+  ga: "IE",
+  gd: "GB",
+  gl: "ES",
+  gu: "IN",
+  he: "IL",
+  hi: "IN",
+  hr: "HR",
+  hu: "HU",
+  hy: "AM",
+  id: "ID",
+  is: "IS",
+  it: "IT",
+  ja: "JP",
+  jv: "ID",
+  ka: "GE",
+  kk: "KZ",
+  km: "KH",
+  kn: "IN",
+  ko: "KR",
+  ku: "IQ",
+  ky: "KG",
+  lo: "LA",
+  lt: "LT",
+  lv: "LV",
+  mk: "MK",
+  ml: "IN",
+  mn: "MN",
+  mr: "IN",
+  ms: "MY",
+  mt: "MT",
+  my: "MM",
+  ne: "NP",
+  nl: "NL",
+  no: "NO",
+  or: "IN",
+  pa: "IN",
+  pl: "PL",
+  ps: "AF",
+  pt: "PT",
+  ro: "RO",
+  ru: "RU",
+  si: "LK",
+  sk: "SK",
+  sl: "SI",
+  sq: "AL",
+  sr: "RS",
+  sv: "SE",
+  sw: "KE",
+  ta: "IN",
+  te: "IN",
+  th: "TH",
+  tk: "TM",
+  tr: "TR",
+  uk: "UA",
+  ur: "PK",
+  uz: "UZ",
+  vi: "VN",
+  zh: "CN",
+  zu: "ZA",
+};
+
+/** Flag emoji for an ISO 639-1 language code, or a globe when unknown. */
+export function languageFlagEmoji(code: string): string {
+  const normalized = code.trim().toLowerCase();
+  if (!normalized) {
+    return "🌐";
+  }
+  const region = LANGUAGE_FLAG_REGION[normalized] ?? (normalized.length === 2 ? normalized : "");
+  if (!/^[a-z]{2}$/i.test(region)) {
+    return "🌐";
+  }
+  const upper = region.toUpperCase();
+  return String.fromCodePoint(
+    0x1f1e6 + upper.charCodeAt(0) - 65,
+    0x1f1e6 + upper.charCodeAt(1) - 65,
+  );
+}

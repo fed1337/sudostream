@@ -176,3 +176,70 @@ func TestService_TrashInfoRoundTrip(t *testing.T) {
 		}
 	})
 }
+
+func TestService_ListTrashTreeAndPartialOps(t *testing.T) {
+	t.Parallel()
+
+	allure.Test(t, "list trash tree, restore path, purge path, escape rejected", func(a *allure.Context) {
+		t := a.T()
+		root := t.TempDir()
+		service, err := mediafs.New(root)
+		if err != nil {
+			t.Fatalf("new service: %v", err)
+		}
+
+		dir := filepath.Join(root, "series", "show")
+		err = os.MkdirAll(filepath.Join(dir, "S01"), 0o750)
+		if err != nil {
+			t.Fatalf("mkdir: %v", err)
+		}
+		err = os.WriteFile(filepath.Join(dir, "S01", "e1.mkv"), []byte("ep1"), 0o600)
+		if err != nil {
+			t.Fatalf("write e1: %v", err)
+		}
+		err = os.WriteFile(filepath.Join(dir, "poster.jpg"), []byte("img"), 0o600)
+		if err != nil {
+			t.Fatalf("write poster: %v", err)
+		}
+
+		itemID := "44444444-4444-4444-4444-444444444444"
+		_, trashRel, err := service.MoveToTrash("series/show", itemID)
+		if err != nil {
+			t.Fatalf("move: %v", err)
+		}
+		err = service.WriteTrashInfo(itemID, mediafs.TrashInfo{
+			ID: itemID, OriginalRelPath: "series/show", TrashRelPath: trashRel,
+		})
+		if err != nil {
+			t.Fatalf("info: %v", err)
+		}
+
+		tree, err := service.ListTrashTree(itemID, trashRel, "")
+		if err != nil || !tree.IsDir || len(tree.Children) != 2 {
+			t.Fatalf("root tree: %+v err=%v", tree, err)
+		}
+
+		_, err = service.ListTrashTree(itemID, trashRel, "../..")
+		if !errors.Is(err, mediafs.ErrInvalidPath) {
+			t.Fatalf("escape: %v", err)
+		}
+
+		err = service.RestoreTrashPath(itemID, "series/show", trashRel, "poster.jpg")
+		if err != nil {
+			t.Fatalf("restore poster: %v", err)
+		}
+		_, err = os.Stat(filepath.Join(root, "series", "show", "poster.jpg"))
+		if err != nil {
+			t.Fatalf("poster restored: %v", err)
+		}
+
+		err = service.PurgeTrashPath(itemID, trashRel, "S01/e1.mkv")
+		if err != nil {
+			t.Fatalf("purge e1: %v", err)
+		}
+		empty, err := service.TrashItemOnlyInfoLeft(itemID)
+		if err != nil || !empty {
+			t.Fatalf("exhausted: empty=%v err=%v", empty, err)
+		}
+	})
+}

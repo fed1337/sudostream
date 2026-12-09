@@ -193,6 +193,20 @@ export const zInternalHttpapiTrashListResponse = z.object({
   items: z.array(zInternalHttpapiTrashItemView).optional()
 });
 
+export const zInternalHttpapiTrashPathFailure = z.object({
+  error: z.string().optional(),
+  path: z.string().optional()
+});
+
+export const zInternalHttpapiTrashPathsRequest = z.object({
+  paths: z.array(z.string()).optional()
+});
+
+export const zInternalHttpapiTrashPathsResponse = z.object({
+  failed: z.array(zInternalHttpapiTrashPathFailure).optional(),
+  ok: z.array(z.string()).optional()
+});
+
 export const zInternalHttpapiTrashSettingsResponse = z.object({
   enabled: z.boolean().optional(),
   retentionDays: z.int().optional()
@@ -577,6 +591,19 @@ export const zSudoStreamInternalMediafsBrowseResponse = z.object({
   offset: z.int().optional(),
   path: z.string().optional(),
   total: z.int().optional()
+});
+
+export const zSudoStreamInternalMediafsTrashTreeEntry = z.object({
+  isDir: z.boolean().optional(),
+  name: z.string().optional(),
+  relPath: z.string().optional(),
+  size: z.int().optional()
+});
+
+export const zInternalHttpapiTrashTreeResponse = z.object({
+  children: z.array(zSudoStreamInternalMediafsTrashTreeEntry).optional(),
+  isDir: z.boolean().optional(),
+  path: z.string().optional()
 });
 
 export const zSudoStreamInternalMetadataFilenameHint = z.object({
@@ -1177,6 +1204,20 @@ export const zDeleteApiAdminTrashByIdPath = z.object({
  */
 export const zDeleteApiAdminTrashByIdResponse = z.void();
 
+/**
+ * Relative paths inside the item
+ */
+export const zPostApiAdminTrashByIdPurgePathBody = zInternalHttpapiTrashPathsRequest;
+
+export const zPostApiAdminTrashByIdPurgePathPath = z.object({
+  id: z.string()
+});
+
+/**
+ * OK
+ */
+export const zPostApiAdminTrashByIdPurgePathResponse = zInternalHttpapiTrashPathsResponse;
+
 export const zPostApiAdminTrashByIdRestorePath = z.object({
   id: z.string()
 });
@@ -1185,6 +1226,33 @@ export const zPostApiAdminTrashByIdRestorePath = z.object({
  * OK
  */
 export const zPostApiAdminTrashByIdRestoreResponse = zSudoStreamInternalTrashItem;
+
+/**
+ * Relative paths inside the item
+ */
+export const zPostApiAdminTrashByIdRestorePathBody = zInternalHttpapiTrashPathsRequest;
+
+export const zPostApiAdminTrashByIdRestorePathPath = z.object({
+  id: z.string()
+});
+
+/**
+ * OK
+ */
+export const zPostApiAdminTrashByIdRestorePathResponse = zInternalHttpapiTrashPathsResponse;
+
+export const zGetApiAdminTrashByIdTreePath = z.object({
+  id: z.string()
+});
+
+export const zGetApiAdminTrashByIdTreeQuery = z.object({
+  path: z.string().optional()
+});
+
+/**
+ * OK
+ */
+export const zGetApiAdminTrashByIdTreeResponse = zInternalHttpapiTrashTreeResponse;
 
 /**
  * OK

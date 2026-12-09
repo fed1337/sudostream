@@ -327,9 +327,29 @@ export type InternalHttpapiTrashListResponse = {
   items?: Array<InternalHttpapiTrashItemView>;
 };
 
+export type InternalHttpapiTrashPathFailure = {
+  error?: string;
+  path?: string;
+};
+
+export type InternalHttpapiTrashPathsRequest = {
+  paths?: Array<string>;
+};
+
+export type InternalHttpapiTrashPathsResponse = {
+  failed?: Array<InternalHttpapiTrashPathFailure>;
+  ok?: Array<string>;
+};
+
 export type InternalHttpapiTrashSettingsResponse = {
   enabled?: boolean;
   retentionDays?: number;
+};
+
+export type InternalHttpapiTrashTreeResponse = {
+  children?: Array<SudoStreamInternalMediafsTrashTreeEntry>;
+  isDir?: boolean;
+  path?: string;
 };
 
 export type InternalHttpapiTwoFactorConfirmRequest = {
@@ -636,6 +656,13 @@ export type SudoStreamInternalMediafsItem = {
   path?: string;
   size?: number;
   watched?: boolean;
+};
+
+export type SudoStreamInternalMediafsTrashTreeEntry = {
+  isDir?: boolean;
+  name?: string;
+  relPath?: string;
+  size?: number;
 };
 
 export type SudoStreamInternalMetadataFilenameHint = {
@@ -2110,6 +2137,47 @@ export type DeleteApiAdminTrashByIdResponses = {
 
 export type DeleteApiAdminTrashByIdResponse = DeleteApiAdminTrashByIdResponses[keyof DeleteApiAdminTrashByIdResponses];
 
+export type PostApiAdminTrashByIdPurgePathData = {
+  /**
+   * Relative paths inside the item
+   */
+  body: InternalHttpapiTrashPathsRequest;
+  path: {
+    /**
+     * Trash item id
+     */
+    id: string;
+  };
+  query?: never;
+  url: '/api/admin/trash/{id}/purge-path';
+};
+
+export type PostApiAdminTrashByIdPurgePathErrors = {
+  /**
+   * Bad Request
+   */
+  400: InternalHttpapiErrorResponse;
+  /**
+   * Not Found
+   */
+  404: InternalHttpapiErrorResponse;
+  /**
+   * Service Unavailable
+   */
+  503: InternalHttpapiErrorResponse;
+};
+
+export type PostApiAdminTrashByIdPurgePathError = PostApiAdminTrashByIdPurgePathErrors[keyof PostApiAdminTrashByIdPurgePathErrors];
+
+export type PostApiAdminTrashByIdPurgePathResponses = {
+  /**
+   * OK
+   */
+  200: InternalHttpapiTrashPathsResponse;
+};
+
+export type PostApiAdminTrashByIdPurgePathResponse = PostApiAdminTrashByIdPurgePathResponses[keyof PostApiAdminTrashByIdPurgePathResponses];
+
 export type PostApiAdminTrashByIdRestoreData = {
   body?: never;
   path: {
@@ -2143,6 +2211,86 @@ export type PostApiAdminTrashByIdRestoreResponses = {
 };
 
 export type PostApiAdminTrashByIdRestoreResponse = PostApiAdminTrashByIdRestoreResponses[keyof PostApiAdminTrashByIdRestoreResponses];
+
+export type PostApiAdminTrashByIdRestorePathData = {
+  /**
+   * Relative paths inside the item
+   */
+  body: InternalHttpapiTrashPathsRequest;
+  path: {
+    /**
+     * Trash item id
+     */
+    id: string;
+  };
+  query?: never;
+  url: '/api/admin/trash/{id}/restore-path';
+};
+
+export type PostApiAdminTrashByIdRestorePathErrors = {
+  /**
+   * Bad Request
+   */
+  400: InternalHttpapiErrorResponse;
+  /**
+   * Not Found
+   */
+  404: InternalHttpapiErrorResponse;
+  /**
+   * Service Unavailable
+   */
+  503: InternalHttpapiErrorResponse;
+};
+
+export type PostApiAdminTrashByIdRestorePathError = PostApiAdminTrashByIdRestorePathErrors[keyof PostApiAdminTrashByIdRestorePathErrors];
+
+export type PostApiAdminTrashByIdRestorePathResponses = {
+  /**
+   * OK
+   */
+  200: InternalHttpapiTrashPathsResponse;
+};
+
+export type PostApiAdminTrashByIdRestorePathResponse = PostApiAdminTrashByIdRestorePathResponses[keyof PostApiAdminTrashByIdRestorePathResponses];
+
+export type GetApiAdminTrashByIdTreeData = {
+  body?: never;
+  path: {
+    /**
+     * Trash item id
+     */
+    id: string;
+  };
+  query?: {
+    /**
+     * Relative path inside the item
+     */
+    path?: string;
+  };
+  url: '/api/admin/trash/{id}/tree';
+};
+
+export type GetApiAdminTrashByIdTreeErrors = {
+  /**
+   * Not Found
+   */
+  404: InternalHttpapiErrorResponse;
+  /**
+   * Service Unavailable
+   */
+  503: InternalHttpapiErrorResponse;
+};
+
+export type GetApiAdminTrashByIdTreeError = GetApiAdminTrashByIdTreeErrors[keyof GetApiAdminTrashByIdTreeErrors];
+
+export type GetApiAdminTrashByIdTreeResponses = {
+  /**
+   * OK
+   */
+  200: InternalHttpapiTrashTreeResponse;
+};
+
+export type GetApiAdminTrashByIdTreeResponse = GetApiAdminTrashByIdTreeResponses[keyof GetApiAdminTrashByIdTreeResponses];
 
 export type GetApiAdminUsersData = {
   body?: never;

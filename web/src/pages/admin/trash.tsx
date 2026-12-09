@@ -1,19 +1,34 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { Columns3Icon, FileIcon, FolderIcon, RotateCcwIcon, Trash2Icon } from "lucide-react";
+import {
+  ChevronRightIcon,
+  Columns3Icon,
+  FileIcon,
+  FolderIcon,
+  RotateCcwIcon,
+  Trash2Icon,
+} from "lucide-react";
 import { type ColumnDef } from "@tanstack/react-table";
 
-import { getApiAdminTrashOptions } from "@/client/@tanstack/react-query.gen";
+import {
+  getApiAdminTrashByIdTreeOptions,
+  getApiAdminTrashOptions,
+} from "@/client/@tanstack/react-query.gen";
 import {
   deleteApiAdminTrash,
   deleteApiAdminTrashById,
+  postApiAdminTrashByIdPurgePath,
   postApiAdminTrashByIdRestore,
+  postApiAdminTrashByIdRestorePath,
   postApiAdminTrashPurge,
   postApiAdminTrashRestore,
   postApiAdminTrashRestoreAll,
 } from "@/client/sdk.gen";
-import type { InternalHttpapiTrashItemView } from "@/client/types.gen";
+import type {
+  InternalHttpapiTrashItemView,
+  SudoStreamInternalMediafsTrashTreeEntry,
+} from "@/client/types.gen";
 import { ConfirmActionButton } from "@/components/confirm-action-button";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -42,8 +57,17 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { extractApiErrorMessage, translateApiError } from "@/lib/api-error";
 import { formatFileSize } from "@/lib/media-item";
+import { cn } from "@/lib/utils";
 
 type TrashRow = InternalHttpapiTrashItemView & { id: string };
+
+type TreeRow = SudoStreamInternalMediafsTrashTreeEntry & { id: string };
+
+type TreeFocus = {
+  itemId: string;
+  originalRelPath: string;
+  path: string;
+};
 
 function formatDate(value?: string): string {
   if (!value) {
@@ -57,13 +81,30 @@ function selectedIds(selection: RowSelectionState): string[] {
   return Object.keys(selection).filter((id) => selection[id]);
 }
 
+function joinTrashPath(parent: string, name: string): string {
+  if (!parent) {
+    return name;
+  }
+
+  return `${parent}/${name}`;
+}
+
 export default function AdminTrashPage() {
   const { t } = useTranslation();
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
   const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({});
+  const [treeFocus, setTreeFocus] = useState<TreeFocus | null>(null);
 
   const trashQuery = useQuery({
     ...getApiAdminTrashOptions(),
+  });
+
+  const treeQuery = useQuery({
+    ...getApiAdminTrashByIdTreeOptions({
+      path: { id: treeFocus?.itemId ?? "" },
+      query: { path: treeFocus?.path || undefined },
+    }),
+    enabled: Boolean(treeFocus?.itemId),
   });
 
   const items = useMemo<TrashRow[]>(
@@ -72,8 +113,46 @@ export default function AdminTrashPage() {
     [trashQuery.data?.items],
   );
 
+  const treeRows = useMemo<TreeRow[]>(
+    () =>
+      (treeQuery.data?.children ?? []).flatMap((child) =>
+        child.relPath ? [{ ...child, id: child.relPath }] : [],
+      ),
+    [treeQuery.data?.children],
+  );
+
   const clearSelection = () => {
     setRowSelection({});
+  };
+
+  const exitTree = () => {
+    setTreeFocus(null);
+    clearSelection();
+    void trashQuery.refetch();
+  };
+
+  const openTree = (item: TrashRow, path = "") => {
+    if (!item.id) {
+      return;
+    }
+    clearSelection();
+    setTreeFocus({
+      itemId: item.id,
+      originalRelPath: item.originalRelPath ?? "",
+      path,
+    });
+  };
+
+  const refreshTree = async () => {
+    clearSelection();
+    const list = await trashQuery.refetch();
+    const stillThere = (list.data?.items ?? []).some((item) => item.id === treeFocus?.itemId);
+    if (!stillThere) {
+      setTreeFocus(null);
+
+      return;
+    }
+    await treeQuery.refetch();
   };
 
   const restoreOneMutation = useMutation({
@@ -175,7 +254,56 @@ export default function AdminTrashPage() {
     },
     onSuccess: () => {
       clearSelection();
+      setTreeFocus(null);
       void trashQuery.refetch();
+    },
+  });
+
+  const restorePathsMutation = useMutation({
+    mutationFn: async (paths: string[]) => {
+      if (!treeFocus) {
+        throw new Error(t("admin.trashRestorePathsFailed"));
+      }
+      const response = await postApiAdminTrashByIdRestorePath({
+        path: { id: treeFocus.itemId },
+        body: { paths },
+      });
+      if (response.error) {
+        throw new Error(
+          extractApiErrorMessage(response.error) ?? t("admin.trashRestorePathsFailed"),
+        );
+      }
+      const failed = response.data?.failed ?? [];
+      if (failed.length > 0) {
+        throw new Error(failed[0]?.error ?? t("admin.trashRestorePathsFailed"));
+      }
+    },
+    onSuccess: () => {
+      void refreshTree();
+    },
+  });
+
+  const purgePathsMutation = useMutation({
+    mutationFn: async (paths: string[]) => {
+      if (!treeFocus) {
+        throw new Error(t("admin.trashDeletePathsFailed"));
+      }
+      const response = await postApiAdminTrashByIdPurgePath({
+        path: { id: treeFocus.itemId },
+        body: { paths },
+      });
+      if (response.error) {
+        throw new Error(
+          extractApiErrorMessage(response.error) ?? t("admin.trashDeletePathsFailed"),
+        );
+      }
+      const failed = response.data?.failed ?? [];
+      if (failed.length > 0) {
+        throw new Error(failed[0]?.error ?? t("admin.trashDeletePathsFailed"));
+      }
+    },
+    onSuccess: () => {
+      void refreshTree();
     },
   });
 
@@ -185,9 +313,11 @@ export default function AdminTrashPage() {
     restoreManyMutation.isPending ||
     purgeManyMutation.isPending ||
     restoreAllMutation.isPending ||
-    emptyMutation.isPending;
+    emptyMutation.isPending ||
+    restorePathsMutation.isPending ||
+    purgePathsMutation.isPending;
 
-  const columns = useMemo<ColumnDef<TrashRow>[]>(
+  const rootColumns = useMemo<ColumnDef<TrashRow>[]>(
     () => [
       {
         id: "select",
@@ -221,16 +351,39 @@ export default function AdminTrashPage() {
         accessorKey: "originalRelPath",
         id: "originalRelPath",
         header: t("admin.trashPath"),
-        cell: ({ row }) => (
-          <div className="flex items-center gap-2 font-medium">
-            {row.original.isDir ? (
-              <FolderIcon data-icon="inline-start" />
-            ) : (
-              <FileIcon data-icon="inline-start" />
-            )}
-            <span className="truncate">{row.original.originalRelPath}</span>
-          </div>
-        ),
+        cell: ({ row }) => {
+          const item = row.original;
+          const label = (
+            <div className="flex min-w-0 items-center gap-2 font-medium">
+              {item.isDir ? (
+                <FolderIcon data-icon="inline-start" />
+              ) : (
+                <FileIcon data-icon="inline-start" />
+              )}
+              <span className="truncate">{item.originalRelPath}</span>
+            </div>
+          );
+          if (!item.isDir) {
+            return label;
+          }
+
+          return (
+            <button
+              type="button"
+              className={cn(
+                "flex w-full min-w-0 items-center text-left hover:underline",
+                busy && "pointer-events-none opacity-60",
+              )}
+              disabled={busy}
+              onClick={() => {
+                openTree(item);
+              }}
+              aria-label={t("admin.trashOpenFolder")}
+            >
+              {label}
+            </button>
+          );
+        },
       },
       {
         accessorKey: "size",
@@ -253,11 +406,11 @@ export default function AdminTrashPage() {
       {
         id: "actions",
         enableHiding: false,
-        header: () => <div className="text-right">{t("common.actions")}</div>,
+        header: () => <div className="w-full" />,
         cell: ({ row }) => {
           const id = row.original.id;
           return (
-            <div className="flex justify-end gap-2">
+            <div className="flex justify-end gap-1">
               <ConfirmActionButton
                 label={t("admin.trashRestore")}
                 title={t("admin.trashRestoreConfirmTitle")}
@@ -266,13 +419,14 @@ export default function AdminTrashPage() {
                 })}
                 confirmLabel={t("admin.trashRestore")}
                 variant="outline"
+                size="icon"
                 disabled={busy}
                 pending={restoreOneMutation.isPending}
                 onConfirm={() => {
                   restoreOneMutation.mutate(id);
                 }}
               >
-                <RotateCcwIcon data-icon="inline-start" />
+                <RotateCcwIcon />
               </ConfirmActionButton>
               <ConfirmActionButton
                 label={t("admin.trashDeleteForever")}
@@ -282,18 +436,149 @@ export default function AdminTrashPage() {
                 })}
                 confirmLabel={t("admin.trashDeleteForever")}
                 variant="destructive"
+                size="icon"
                 disabled={busy}
                 pending={deleteOneMutation.isPending}
                 onConfirm={() => {
                   deleteOneMutation.mutate(id);
                 }}
-              />
+              >
+                <Trash2Icon />
+              </ConfirmActionButton>
             </div>
           );
         },
       },
     ],
     [t, busy, restoreOneMutation, deleteOneMutation],
+  );
+
+  const treeColumns = useMemo<ColumnDef<TreeRow>[]>(
+    () => [
+      {
+        id: "select",
+        enableHiding: false,
+        header: ({ table }) => (
+          <Checkbox
+            checked={
+              table.getIsAllPageRowsSelected()
+                ? true
+                : table.getIsSomePageRowsSelected()
+                  ? "indeterminate"
+                  : false
+            }
+            onCheckedChange={(value) => {
+              table.toggleAllPageRowsSelected(!!value);
+            }}
+            aria-label={t("admin.trashSelectAll")}
+          />
+        ),
+        cell: ({ row }) => (
+          <Checkbox
+            checked={row.getIsSelected()}
+            onCheckedChange={(value) => {
+              row.toggleSelected(!!value);
+            }}
+            aria-label={t("admin.trashSelectRow")}
+          />
+        ),
+      },
+      {
+        accessorKey: "name",
+        id: "name",
+        header: t("admin.trashTreeName"),
+        cell: ({ row }) => {
+          const child = row.original;
+          const label = (
+            <div className="flex min-w-0 items-center gap-2 font-medium">
+              {child.isDir ? (
+                <FolderIcon data-icon="inline-start" />
+              ) : (
+                <FileIcon data-icon="inline-start" />
+              )}
+              <span className="truncate">{child.name}</span>
+            </div>
+          );
+          if (!child.isDir || !treeFocus || !child.relPath) {
+            return label;
+          }
+
+          return (
+            <button
+              type="button"
+              className={cn(
+                "flex w-full min-w-0 items-center text-left hover:underline",
+                busy && "pointer-events-none opacity-60",
+              )}
+              disabled={busy}
+              onClick={() => {
+                clearSelection();
+                setTreeFocus({ ...treeFocus, path: child.relPath ?? "" });
+              }}
+              aria-label={t("admin.trashOpenFolder")}
+            >
+              {label}
+            </button>
+          );
+        },
+      },
+      {
+        accessorKey: "size",
+        id: "size",
+        header: t("admin.trashSize"),
+        cell: ({ row }) => (row.original.isDir ? "—" : formatFileSize(row.original.size)),
+      },
+      {
+        id: "actions",
+        enableHiding: false,
+        header: () => <div className="w-full" />,
+        cell: ({ row }) => {
+          const relPath = row.original.relPath ?? "";
+          const displayPath = treeFocus
+            ? joinTrashPath(treeFocus.originalRelPath, relPath)
+            : relPath;
+          return (
+            <div className="flex justify-end gap-1">
+              <ConfirmActionButton
+                label={t("admin.trashRestore")}
+                title={t("admin.trashRestoreConfirmTitle")}
+                description={t("admin.trashRestoreConfirmDescription", {
+                  path: displayPath,
+                })}
+                confirmLabel={t("admin.trashRestore")}
+                variant="outline"
+                size="icon"
+                disabled={busy || !relPath}
+                pending={restorePathsMutation.isPending}
+                onConfirm={() => {
+                  restorePathsMutation.mutate([relPath]);
+                }}
+              >
+                <RotateCcwIcon />
+              </ConfirmActionButton>
+              <ConfirmActionButton
+                label={t("admin.trashDeleteForever")}
+                title={t("admin.trashDeleteConfirmTitle")}
+                description={t("admin.trashDeleteConfirmDescription", {
+                  path: displayPath,
+                })}
+                confirmLabel={t("admin.trashDeleteForever")}
+                variant="destructive"
+                size="icon"
+                disabled={busy || !relPath}
+                pending={purgePathsMutation.isPending}
+                onConfirm={() => {
+                  purgePathsMutation.mutate([relPath]);
+                }}
+              >
+                <Trash2Icon />
+              </ConfirmActionButton>
+            </div>
+          );
+        },
+      },
+    ],
+    [t, busy, treeFocus, restorePathsMutation, purgePathsMutation],
   );
 
   const toggleableColumns = [
@@ -320,7 +605,23 @@ export default function AdminTrashPage() {
     purgeManyMutation.error ??
     restoreAllMutation.error ??
     emptyMutation.error ??
+    restorePathsMutation.error ??
+    purgePathsMutation.error ??
+    treeQuery.error ??
     trashQuery.error;
+
+  const treeCrumbs = treeFocus
+    ? [
+        { label: treeFocus.originalRelPath || treeFocus.itemId, path: "" },
+        ...treeFocus.path
+          .split("/")
+          .filter(Boolean)
+          .map((segment, index, parts) => ({
+            label: segment,
+            path: parts.slice(0, index + 1).join("/"),
+          })),
+      ]
+    : [];
 
   return (
     <div className="flex flex-col gap-6">
@@ -330,95 +631,134 @@ export default function AdminTrashPage() {
           <p className="text-muted-foreground">{t("admin.trashDescription")}</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="outline" disabled={items.length === 0}>
-                <Columns3Icon data-icon="inline-start" />
-                {t("admin.trashColumns")}
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuLabel>{t("admin.trashColumns")}</DropdownMenuLabel>
-              <DropdownMenuSeparator />
-              {toggleableColumns.map((column) => (
-                <DropdownMenuCheckboxItem
-                  key={column.id}
-                  checked={columnVisibility[column.id] !== false}
-                  onSelect={(event) => {
-                    event.preventDefault();
-                  }}
-                  onCheckedChange={(checked) => {
-                    setColumnVisibility((prev) => ({
-                      ...prev,
-                      [column.id]: !!checked,
-                    }));
-                  }}
-                >
-                  {column.label}
-                </DropdownMenuCheckboxItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
-          <ConfirmActionButton
-            label={t("admin.trashRestoreSelected")}
-            title={t("admin.trashRestoreManyConfirmTitle")}
-            description={t("admin.trashRestoreManyConfirmDescription", {
-              count: ids.length,
-            })}
-            confirmLabel={t("admin.trashRestoreSelected")}
-            variant="outline"
-            disabled={busy || ids.length === 0}
-            pending={restoreManyMutation.isPending}
-            onConfirm={() => {
-              restoreManyMutation.mutate(ids);
-            }}
-          >
-            {restoreManyMutation.isPending ? <Spinner data-icon="inline-start" /> : null}
-          </ConfirmActionButton>
-          <ConfirmActionButton
-            label={t("admin.trashDeleteSelected")}
-            title={t("admin.trashDeleteManyConfirmTitle")}
-            description={t("admin.trashDeleteManyConfirmDescription", {
-              count: ids.length,
-            })}
-            confirmLabel={t("admin.trashDeleteSelected")}
-            variant="destructive"
-            disabled={busy || ids.length === 0}
-            pending={purgeManyMutation.isPending}
-            onConfirm={() => {
-              purgeManyMutation.mutate(ids);
-            }}
-          >
-            {purgeManyMutation.isPending ? <Spinner data-icon="inline-start" /> : null}
-          </ConfirmActionButton>
-          <ConfirmActionButton
-            label={t("admin.trashRestoreAll")}
-            title={t("admin.trashRestoreAllConfirmTitle")}
-            description={t("admin.trashRestoreAllConfirmDescription")}
-            confirmLabel={t("admin.trashRestoreAll")}
-            variant="outline"
-            disabled={busy || items.length === 0}
-            pending={restoreAllMutation.isPending}
-            onConfirm={() => {
-              restoreAllMutation.mutate();
-            }}
-          >
-            {restoreAllMutation.isPending ? <Spinner data-icon="inline-start" /> : null}
-          </ConfirmActionButton>
-          <ConfirmActionButton
-            label={t("admin.trashEmpty")}
-            title={t("admin.trashEmptyConfirmTitle")}
-            description={t("admin.trashEmptyConfirmDescription")}
-            confirmLabel={t("admin.trashEmpty")}
-            variant="destructive"
-            disabled={busy || items.length === 0}
-            pending={emptyMutation.isPending}
-            onConfirm={() => {
-              emptyMutation.mutate();
-            }}
-          >
-            {emptyMutation.isPending ? <Spinner data-icon="inline-start" /> : null}
-          </ConfirmActionButton>
+          {!treeFocus ? (
+            <>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="outline" disabled={items.length === 0}>
+                    <Columns3Icon data-icon="inline-start" />
+                    {t("admin.trashColumns")}
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuLabel>{t("admin.trashColumns")}</DropdownMenuLabel>
+                  <DropdownMenuSeparator />
+                  {toggleableColumns.map((column) => (
+                    <DropdownMenuCheckboxItem
+                      key={column.id}
+                      checked={columnVisibility[column.id] !== false}
+                      onSelect={(event) => {
+                        event.preventDefault();
+                      }}
+                      onCheckedChange={(checked) => {
+                        setColumnVisibility((prev) => ({
+                          ...prev,
+                          [column.id]: !!checked,
+                        }));
+                      }}
+                    >
+                      {column.label}
+                    </DropdownMenuCheckboxItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+              <ConfirmActionButton
+                label={t("admin.trashRestoreSelected")}
+                title={t("admin.trashRestoreManyConfirmTitle")}
+                description={t("admin.trashRestoreManyConfirmDescription", {
+                  count: ids.length,
+                })}
+                confirmLabel={t("admin.trashRestoreSelected")}
+                variant="outline"
+                disabled={busy || ids.length === 0}
+                pending={restoreManyMutation.isPending}
+                onConfirm={() => {
+                  restoreManyMutation.mutate(ids);
+                }}
+              >
+                {restoreManyMutation.isPending ? <Spinner data-icon="inline-start" /> : null}
+              </ConfirmActionButton>
+              <ConfirmActionButton
+                label={t("admin.trashDeleteSelected")}
+                title={t("admin.trashDeleteManyConfirmTitle")}
+                description={t("admin.trashDeleteManyConfirmDescription", {
+                  count: ids.length,
+                })}
+                confirmLabel={t("admin.trashDeleteSelected")}
+                variant="destructive"
+                disabled={busy || ids.length === 0}
+                pending={purgeManyMutation.isPending}
+                onConfirm={() => {
+                  purgeManyMutation.mutate(ids);
+                }}
+              >
+                {purgeManyMutation.isPending ? <Spinner data-icon="inline-start" /> : null}
+              </ConfirmActionButton>
+              <ConfirmActionButton
+                label={t("admin.trashRestoreAll")}
+                title={t("admin.trashRestoreAllConfirmTitle")}
+                description={t("admin.trashRestoreAllConfirmDescription")}
+                confirmLabel={t("admin.trashRestoreAll")}
+                variant="outline"
+                disabled={busy || items.length === 0}
+                pending={restoreAllMutation.isPending}
+                onConfirm={() => {
+                  restoreAllMutation.mutate();
+                }}
+              >
+                {restoreAllMutation.isPending ? <Spinner data-icon="inline-start" /> : null}
+              </ConfirmActionButton>
+              <ConfirmActionButton
+                label={t("admin.trashEmpty")}
+                title={t("admin.trashEmptyConfirmTitle")}
+                description={t("admin.trashEmptyConfirmDescription")}
+                confirmLabel={t("admin.trashEmpty")}
+                variant="destructive"
+                disabled={busy || items.length === 0}
+                pending={emptyMutation.isPending}
+                onConfirm={() => {
+                  emptyMutation.mutate();
+                }}
+              >
+                {emptyMutation.isPending ? <Spinner data-icon="inline-start" /> : null}
+              </ConfirmActionButton>
+            </>
+          ) : (
+            <>
+              <ConfirmActionButton
+                label={t("admin.trashRestoreSelected")}
+                title={t("admin.trashRestoreManyConfirmTitle")}
+                description={t("admin.trashRestoreManyConfirmDescription", {
+                  count: ids.length,
+                })}
+                confirmLabel={t("admin.trashRestoreSelected")}
+                variant="outline"
+                disabled={busy || ids.length === 0}
+                pending={restorePathsMutation.isPending}
+                onConfirm={() => {
+                  restorePathsMutation.mutate(ids);
+                }}
+              >
+                {restorePathsMutation.isPending ? <Spinner data-icon="inline-start" /> : null}
+              </ConfirmActionButton>
+              <ConfirmActionButton
+                label={t("admin.trashDeleteSelected")}
+                title={t("admin.trashDeleteManyConfirmTitle")}
+                description={t("admin.trashDeleteManyConfirmDescription", {
+                  count: ids.length,
+                })}
+                confirmLabel={t("admin.trashDeleteSelected")}
+                variant="destructive"
+                disabled={busy || ids.length === 0}
+                pending={purgePathsMutation.isPending}
+                onConfirm={() => {
+                  purgePathsMutation.mutate(ids);
+                }}
+              >
+                {purgePathsMutation.isPending ? <Spinner data-icon="inline-start" /> : null}
+              </ConfirmActionButton>
+            </>
+          )}
         </div>
       </div>
 
@@ -431,7 +771,67 @@ export default function AdminTrashPage() {
         </Alert>
       ) : null}
 
-      {items.length === 0 ? (
+      {treeFocus ? (
+        <div className="flex flex-col gap-3">
+          <nav className="flex flex-wrap items-center gap-1 text-sm text-muted-foreground">
+            <Button
+              type="button"
+              variant="ghost"
+              className="h-auto px-1 py-0 text-sm"
+              disabled={busy}
+              onClick={exitTree}
+            >
+              {t("admin.trashBackToRoots")}
+            </Button>
+            {treeCrumbs.map((crumb) => (
+              <span key={crumb.path || "root"} className="flex items-center gap-1">
+                <ChevronRightIcon className="size-3.5" />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="h-auto px-1 py-0 text-sm"
+                  disabled={busy || crumb.path === treeFocus.path}
+                  onClick={() => {
+                    clearSelection();
+                    setTreeFocus({ ...treeFocus, path: crumb.path });
+                  }}
+                >
+                  {crumb.label}
+                </Button>
+              </span>
+            ))}
+          </nav>
+
+          {treeQuery.isLoading ? (
+            <Skeleton className="h-48 w-full rounded-xl" />
+          ) : treeRows.length === 0 ? (
+            <Empty>
+              <EmptyHeader>
+                <EmptyMedia variant="icon">
+                  <FolderIcon />
+                </EmptyMedia>
+                <EmptyTitle>{t("admin.trashTreeEmptyTitle")}</EmptyTitle>
+                <EmptyDescription>{t("admin.trashTreeEmptyDescription")}</EmptyDescription>
+              </EmptyHeader>
+            </Empty>
+          ) : (
+            <>
+              {ids.length > 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  {t("admin.trashSelectedCount", { count: ids.length })}
+                </p>
+              ) : null}
+              <DataTable
+                columns={treeColumns}
+                data={treeRows}
+                rowSelection={rowSelection}
+                onRowSelectionChange={setRowSelection}
+                getRowId={(row) => row.id}
+              />
+            </>
+          )}
+        </div>
+      ) : items.length === 0 ? (
         <Empty>
           <EmptyHeader>
             <EmptyMedia variant="icon">
@@ -449,7 +849,7 @@ export default function AdminTrashPage() {
             </p>
           ) : null}
           <DataTable
-            columns={columns}
+            columns={rootColumns}
             data={items}
             rowSelection={rowSelection}
             onRowSelectionChange={setRowSelection}

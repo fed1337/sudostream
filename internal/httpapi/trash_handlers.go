@@ -67,6 +67,30 @@ type TrashBulkResponse struct {
 	Failed []TrashBulkFailure `json:"failed"`
 }
 
+// TrashPathsRequest is POST /api/admin/trash/{id}/restore-path|purge-path.
+type TrashPathsRequest struct {
+	Paths []string `json:"paths"`
+}
+
+// TrashPathFailure is one failed relative path in a partial response.
+type TrashPathFailure struct {
+	Path  string `json:"path"`
+	Error string `json:"error"`
+}
+
+// TrashPathsResponse is the partial-success payload for path restore/purge.
+type TrashPathsResponse struct {
+	OK     []string           `json:"ok"`
+	Failed []TrashPathFailure `json:"failed"`
+}
+
+// TrashTreeResponse is GET /api/admin/trash/{id}/tree.
+type TrashTreeResponse struct {
+	Path     string                   `json:"path"`
+	IsDir    bool                     `json:"isDir"`
+	Children []mediafs.TrashTreeEntry `json:"children"`
+}
+
 type trashCleanup struct {
 	media     *mediafs.Service
 	metadata  *metadata.Service
@@ -179,6 +203,122 @@ func (h *adminHandler) listTrash(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, TrashListResponse{Items: views})
+}
+
+// BrowseTrashTree lists children inside a deleted item (admin only).
+//
+//	@Summary	Browse inside a trash item
+//	@Tags		admin
+//	@Produce	json
+//	@Param		id		path		string	true	"Trash item id"
+//	@Param		path	query		string	false	"Relative path inside the item"
+//	@Success	200		{object}	TrashTreeResponse
+//	@Failure	404		{object}	ErrorResponse
+//	@Failure	503		{object}	ErrorResponse
+//	@Router		/api/admin/trash/{id}/tree [get]
+func (h *adminHandler) browseTrashTree(c *gin.Context) {
+	if h.trash == nil {
+		c.JSON(http.StatusServiceUnavailable, ErrorResponse{Error: errTrashUnavailableMsg})
+
+		return
+	}
+
+	tree, err := h.trash.Browse(c.Request.Context(), c.Param("id"), c.Query("path"))
+	if err != nil {
+		h.writeTrashError(c, err)
+
+		return
+	}
+
+	c.JSON(http.StatusOK, TrashTreeResponse{
+		Path:     tree.Path,
+		IsDir:    tree.IsDir,
+		Children: tree.Children,
+	})
+}
+
+// RestoreTrashPaths restores selected paths inside one trash item (admin only).
+//
+//	@Summary	Restore paths inside a trash item
+//	@Tags		admin
+//	@Accept		json
+//	@Produce	json
+//	@Param		id		path		string				true	"Trash item id"
+//	@Param		body	body		TrashPathsRequest	true	"Relative paths inside the item"
+//	@Success	200		{object}	TrashPathsResponse
+//	@Failure	400		{object}	ErrorResponse
+//	@Failure	404		{object}	ErrorResponse
+//	@Failure	503		{object}	ErrorResponse
+//	@Router		/api/admin/trash/{id}/restore-path [post]
+func (h *adminHandler) restoreTrashPaths(c *gin.Context) {
+	if h.trash == nil {
+		c.JSON(http.StatusServiceUnavailable, ErrorResponse{Error: errTrashUnavailableMsg})
+
+		return
+	}
+
+	paths, ok := h.readTrashPaths(c)
+	if !ok {
+		return
+	}
+
+	result, err := h.trash.RestorePaths(c.Request.Context(), c.Param("id"), paths)
+	if err != nil {
+		h.writeTrashError(c, err)
+
+		return
+	}
+
+	observability.LogAction(
+		c,
+		"trash.restore_paths",
+		slog.String("id", c.Param("id")),
+		slog.Int("ok", len(result.OK)),
+		slog.Int("failed", len(result.Failed)),
+	)
+	c.JSON(http.StatusOK, toTrashPathsResponse(result))
+}
+
+// PurgeTrashPaths permanently deletes selected paths inside one trash item (admin only).
+//
+//	@Summary	Delete paths inside a trash item forever
+//	@Tags		admin
+//	@Accept		json
+//	@Produce	json
+//	@Param		id		path		string				true	"Trash item id"
+//	@Param		body	body		TrashPathsRequest	true	"Relative paths inside the item"
+//	@Success	200		{object}	TrashPathsResponse
+//	@Failure	400		{object}	ErrorResponse
+//	@Failure	404		{object}	ErrorResponse
+//	@Failure	503		{object}	ErrorResponse
+//	@Router		/api/admin/trash/{id}/purge-path [post]
+func (h *adminHandler) purgeTrashPaths(c *gin.Context) {
+	if h.trash == nil {
+		c.JSON(http.StatusServiceUnavailable, ErrorResponse{Error: errTrashUnavailableMsg})
+
+		return
+	}
+
+	paths, ok := h.readTrashPaths(c)
+	if !ok {
+		return
+	}
+
+	result, err := h.trash.PurgePaths(c.Request.Context(), c.Param("id"), paths)
+	if err != nil {
+		h.writeTrashError(c, err)
+
+		return
+	}
+
+	observability.LogAction(
+		c,
+		"trash.purge_paths",
+		slog.String("id", c.Param("id")),
+		slog.Int("ok", len(result.OK)),
+		slog.Int("failed", len(result.Failed)),
+	)
+	c.JSON(http.StatusOK, toTrashPathsResponse(result))
 }
 
 // RestoreTrash restores a deleted item to its original path (admin only).
@@ -464,6 +604,28 @@ func (h *adminHandler) readTrashBulkIDs(c *gin.Context) ([]string, bool) {
 	return body.IDs, true
 }
 
+func (h *adminHandler) readTrashPaths(c *gin.Context) ([]string, bool) {
+	var body TrashPathsRequest
+	err := c.ShouldBindJSON(&body)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, ErrorResponse{Error: invalidRequestBody})
+
+		return nil, false
+	}
+	if len(body.Paths) == 0 {
+		c.JSON(http.StatusBadRequest, ErrorResponse{Error: "paths required"})
+
+		return nil, false
+	}
+	if len(body.Paths) > maxTrashBulkIDs {
+		c.JSON(http.StatusBadRequest, ErrorResponse{Error: "too many paths"})
+
+		return nil, false
+	}
+
+	return body.Paths, true
+}
+
 func (h *adminHandler) toTrashItemView(item trash.Item, email string) TrashItemView {
 	view := TrashItemView{
 		ID:              item.ID,
@@ -545,6 +707,22 @@ func toTrashBulkResponse(result trash.BatchResult) TrashBulkResponse {
 	return TrashBulkResponse{OK: ok, Failed: failed}
 }
 
+func toTrashPathsResponse(result trash.PathBatchResult) TrashPathsResponse {
+	failed := make([]TrashPathFailure, 0, len(result.Failed))
+	for _, failure := range result.Failed {
+		failed = append(failed, TrashPathFailure{
+			Path:  failure.Path,
+			Error: trashErrorMessage(failure.Err),
+		})
+	}
+	ok := result.OK
+	if ok == nil {
+		ok = []string{}
+	}
+
+	return TrashPathsResponse{OK: ok, Failed: failed}
+}
+
 func trashErrorMessage(err error) string {
 	switch {
 	case errors.Is(err, trash.ErrNotFound), errors.Is(err, mediafs.ErrTrashItemMissing):
@@ -553,6 +731,14 @@ func trashErrorMessage(err error) string {
 		return "restore destination exists"
 	case errors.Is(err, mediafs.ErrDeleteReadOnly):
 		return "media volume is not writable"
+	case errors.Is(err, trash.ErrPathsRequired):
+		return "paths required"
+	case errors.Is(err, trash.ErrTooManyPaths):
+		return "too many paths"
+	case errors.Is(err, trash.ErrOverlappingPaths):
+		return "overlapping paths"
+	case errors.Is(err, mediafs.ErrInvalidPath), errors.Is(err, mediafs.ErrPathOutsideRoot):
+		return "invalid path"
 	default:
 		return "trash operation failed"
 	}
@@ -567,6 +753,8 @@ func (h *adminHandler) writeTrashError(c *gin.Context, err error) {
 		c.JSON(http.StatusConflict, ErrorResponse{Error: msg})
 	case "media volume is not writable":
 		c.JSON(http.StatusForbidden, ErrorResponse{Error: msg})
+	case "paths required", "too many paths", "overlapping paths", "invalid path":
+		c.JSON(http.StatusBadRequest, ErrorResponse{Error: msg})
 	default:
 		c.JSON(http.StatusInternalServerError, ErrorResponse{Error: msg})
 	}

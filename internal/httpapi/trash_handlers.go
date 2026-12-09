@@ -157,7 +157,7 @@ func (c trashCleanup) removeCaches(item trash.Item) {
 		return
 	}
 
-	trashAbs, err := c.media.FilePath(item.TrashRelPath)
+	trashAbs, err := c.media.TrashFilePath(item.TrashRelPath)
 	if err != nil {
 		return
 	}
@@ -642,7 +642,7 @@ func (h *adminHandler) toTrashItemView(item trash.Item, email string) TrashItemV
 		return view
 	}
 
-	fileAbs, err := h.media.FilePath(item.TrashRelPath)
+	fileAbs, err := h.media.TrashFilePath(item.TrashRelPath)
 	if err == nil {
 		info, statErr := os.Stat(fileAbs)
 		if statErr == nil {
@@ -651,7 +651,7 @@ func (h *adminHandler) toTrashItemView(item trash.Item, email string) TrashItemV
 
 		return view
 	}
-	_, err = h.media.DirPath(item.TrashRelPath)
+	_, err = h.media.TrashDirPath(item.TrashRelPath)
 	if err == nil {
 		view.IsDir = true
 	}

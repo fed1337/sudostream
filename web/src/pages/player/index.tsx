@@ -78,6 +78,8 @@ export default function PlayerPage() {
   });
   const autoSkipIntro = Boolean(playbackPrefsQuery.data?.autoSkipIntro);
   const autoNextEpisode = Boolean(playbackPrefsQuery.data?.autoNextEpisode);
+  const subtitleMode = playbackPrefsQuery.data?.subtitleMode ?? "off";
+  const subtitleLanguages = playbackPrefsQuery.data?.subtitleLanguages ?? [];
   const markWatched = useMutation({
     mutationFn: () => patchWatchState(mediaPath!, true),
     onSuccess: () => {
@@ -421,6 +423,8 @@ export default function PlayerPage() {
           skipIntro={playback?.skipIntro}
           autoSkipIntro={autoSkipIntro}
           autoNextEpisode={autoNextEpisode}
+          subtitleMode={subtitleMode}
+          subtitleLanguages={subtitleLanguages}
           autoPlay={effectiveAutoPlay}
           seriesChrome={seriesChrome}
           onUploadSubtitle={async (file) => {

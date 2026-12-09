@@ -27,11 +27,12 @@ Latest Video.js plus sudoStream chrome *inside* the player.
 | **Season / Episode menus** | Choose season & episode without leaving the player |
 | **Next episode** | Appears at late-timeline + end-of-file dialog |
 | **Chapters** | Timeline markers when the file has chapter atoms |
-| **Subtitles** | Provider VTT + per-user upload; size / color / outline / background knobs |
+| **Subtitles** | Provider VTT + per-user upload; size / color / outline / background knobs|
 | **Quality** | Instant-VOD HLS; Auto prefers original / high rung; manual pick stays pinned |
 | **Resume** | Continue from per-user watch progress |
 | **Chromecast** | Web sender (`?access_token=` for the receiver) |
 | **Picture-in-picture** | One-click PiP |
+| **Per-user settings**| Optional per-user [settings](#player-ux-prefs): auto next episode, language prefs, etc | 
 
 ??? tip "Stuck / low network speed"
     Pin a lower quality rung. The player prefers freezes over automatic quality changes. Auto BBR should follow connection speed.
@@ -50,13 +51,18 @@ Shared decide path for web and progressive DLNA: **Direct Play → remux → HLS
 
 ### Player UX prefs
 
-Per-user toggles under **Account → Playback** (defaults off):
+Per-user settings under **User → Playback settings**. Custom toggles and language lists **default off / empty**.
 
-| Pref | Behavior |
-|------|----------|
-| **Auto-skip intro** | Seek past a known intro once; Undo toast (~5s); keyboard `S` when Skip is visible |
-| **Auto-next episode** | On media **ended** only, play the next episode |
-| **Resume** | If Continue progress exists, silent seek|
+| Pref | Default | Behavior |
+|------|---------|----------|
+| **Auto-skip intro** | Off | Seek past a known intro once; Undo toast (~5s); keyboard `S` when Skip is visible |
+| **Auto-next episode** | Off | Play the next episode at the end of current file |
+| **Audio language priority** | Empty | Preferred audio for remux / HLS encode (not Direct Play); empty = file default |
+| **Caption mode** | Off | File default / Always Hide / Enable user preferred language from list with file fallback |
+| **Subtitle language priority** | Empty | Separate from audio; only used when caption mode is **prefer** |
+| **Resume** | — | If Continue progress exists, silent seek |
+
+Details and ACL context: [Users — Playback settings](admin/users.md#playback-settings).
 
 ---
 
@@ -77,7 +83,7 @@ Mapped folders become permissioned collections; the on-disk tree stays visible i
 | **Root** | Path relative to `/media`; exclusive — no overlapping ownership |
 | **Unassigned** | On disk but hidden from browse/search until attached |
 
-Non-admins get per-library **create / read / update / delete** access. Admins bypass. Soft-delete goes to `/media/.trash` with path preserved.
+Non-admins get per-library **create / read / update / delete** access. Admins bypass. Soft-delete goes to `/trash` with path preserved.
 
 ### Library Types
 
@@ -211,5 +217,5 @@ ContentDirectory lists catalog + files the TV user can read. Streams are signed 
 | **Tone mapping** | HDR/wide → SDR for the 8-bit HLS ladder |
 | **Downmix** | Surround → stereo on remux/encode AAC only |
 | **Continue / watch state** | Per-user per-file playback position|
-| **Trash** | Soft-delete under `/media/.trash` with path preserved |
+| **Trash** | Soft-delete under `/trash` with path preserved |
 | **Scheduled jobs** | Scheduled or Run now jobs|

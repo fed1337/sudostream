@@ -16,6 +16,8 @@ func sessionClaims(data any) jwt.MapClaims {
 		auth.ClaimSessionID:      identity.SessionID,
 		auth.ClaimUserID:         identity.UserID,
 		auth.ClaimEmail:          identity.User.Email,
+		auth.ClaimUsername:       identity.User.Username,
+		auth.ClaimDisplayName:    identity.User.DisplayName,
 		auth.ClaimRole:           identity.User.Role,
 		auth.ClaimMustChangePass: identity.User.MustChangePassword,
 	}

@@ -1821,7 +1821,7 @@ export const getApiMePlaybackPreferencesQueryKey = (options?: Options<GetApiMePl
 /**
  * Get playback preferences
  *
- * Returns audio language priority (max 3) and auto-skip / auto-next toggles.
+ * Returns audio/subtitle language priority, auto-skip / auto-next, and subtitle mode.
  */
 export const getApiMePlaybackPreferencesOptions = (options?: Options<GetApiMePlaybackPreferencesData>) => queryOptions<GetApiMePlaybackPreferencesResponse, GetApiMePlaybackPreferencesError, GetApiMePlaybackPreferencesResponse, ReturnType<typeof getApiMePlaybackPreferencesQueryKey>>({
   queryFn: async ({ queryKey, signal }) => {
@@ -1839,7 +1839,7 @@ export const getApiMePlaybackPreferencesOptions = (options?: Options<GetApiMePla
 /**
  * Update playback preferences
  *
- * Sets audio language priority and/or auto-skip intro / auto-next episode toggles.
+ * Sets audio/subtitle language priority and/or playback toggles (partial merge).
  */
 export const patchApiMePlaybackPreferencesMutation = (options?: Partial<Options<PatchApiMePlaybackPreferencesData>>): UseMutationOptions<PatchApiMePlaybackPreferencesResponse, PatchApiMePlaybackPreferencesError, Options<PatchApiMePlaybackPreferencesData>> => {
   const mutationOptions: UseMutationOptions<PatchApiMePlaybackPreferencesResponse, PatchApiMePlaybackPreferencesError, Options<PatchApiMePlaybackPreferencesData>> = {
@@ -1972,7 +1972,7 @@ export const getApiMeWatchedInfiniteOptions = (options?: Options<GetApiMeWatched
 /**
  * Delete media file or folder
  *
- * Moves a media path into /media/.trash; directories are always recursive
+ * Moves a media path into the trash root; directories are always recursive
  */
 export const deleteApiMediaByPathMutation = (options?: Partial<Options<DeleteApiMediaByPathData>>): UseMutationOptions<DeleteApiMediaByPathResponse, DeleteApiMediaByPathError, Options<DeleteApiMediaByPathData>> => {
   const mutationOptions: UseMutationOptions<DeleteApiMediaByPathResponse, DeleteApiMediaByPathError, Options<DeleteApiMediaByPathData>> = {

@@ -11,44 +11,73 @@ import (
 func TestNormalizePlaybackPreferences(t *testing.T) {
 	t.Parallel()
 
-	allure.Test(t, "accepts up to three languages", func(a *allure.Context) {
+	allure.Test(t, "accepts more than three languages in priority order", func(a *allure.Context) {
 		t := a.T()
-		got, err := NormalizePlaybackPreferences(PlaybackPreferences{
-			AudioLanguages:  []string{" EN ", "ru", "jpn"},
-			AutoSkipIntro:   true,
-			AutoNextEpisode: true,
+		got := NormalizePlaybackPreferences(PlaybackPreferences{
+			AudioLanguages:    []string{" EN ", "ru", "jpn", "de", "fr"},
+			AutoSkipIntro:     true,
+			AutoNextEpisode:   true,
+			SubtitleMode:      SubtitleModePrefer,
+			SubtitleLanguages: []string{" DE ", "en", "ru"},
 		})
-		if err != nil {
-			t.Fatalf("normalize: %v", err)
+		if len(got.AudioLanguages) != 5 || got.AudioLanguages[0] != "en" || got.AudioLanguages[4] != "fr" {
+			t.Fatalf("got audio %+v", got.AudioLanguages)
 		}
-		if len(got.AudioLanguages) != 3 || got.AudioLanguages[0] != "en" {
-			t.Fatalf("got %+v", got.AudioLanguages)
+		if len(got.SubtitleLanguages) != 3 || got.SubtitleLanguages[0] != "de" {
+			t.Fatalf("got subtitle %+v", got.SubtitleLanguages)
 		}
-		if !got.AutoSkipIntro || !got.AutoNextEpisode {
-			t.Fatalf("bools not preserved: %+v", got)
+		if !got.AutoSkipIntro || !got.AutoNextEpisode || got.SubtitleMode != SubtitleModePrefer {
+			t.Fatalf("bools/mode not preserved: %+v", got)
 		}
 	})
 
-	allure.Test(t, "rejects more than three languages", func(a *allure.Context) {
+	allure.Test(t, "deduplicates while preserving first occurrence", func(a *allure.Context) {
 		t := a.T()
-		_, err := NormalizePlaybackPreferences(PlaybackPreferences{
-			AudioLanguages: []string{"en", "ru", "de", "fr"},
+		got := NormalizePlaybackPreferences(PlaybackPreferences{
+			AudioLanguages:    []string{"en", "ru", "EN", "de"},
+			SubtitleLanguages: []string{"ru", "RU", "en"},
 		})
-		if err == nil {
-			t.Fatal("expected error")
+		if len(got.AudioLanguages) != 3 || got.AudioLanguages[1] != "ru" {
+			t.Fatalf("got audio %+v", got.AudioLanguages)
+		}
+		if len(got.SubtitleLanguages) != 2 || got.SubtitleLanguages[0] != "ru" {
+			t.Fatalf("got subtitle %+v", got.SubtitleLanguages)
 		}
 	})
 
 	allure.Test(t, "empty list normalizes to empty slice", func(a *allure.Context) {
 		t := a.T()
-		got, err := NormalizePlaybackPreferences(PlaybackPreferences{
-			AudioLanguages: []string{"  ", ""},
+		got := NormalizePlaybackPreferences(PlaybackPreferences{
+			AudioLanguages:    []string{"  ", ""},
+			SubtitleLanguages: []string{"", " "},
+			SubtitleMode:      SubtitleMode("nope"),
 		})
-		if err != nil {
-			t.Fatalf("normalize: %v", err)
-		}
 		if len(got.AudioLanguages) != 0 {
-			t.Fatalf("got %+v", got.AudioLanguages)
+			t.Fatalf("got audio %+v", got.AudioLanguages)
+		}
+		if len(got.SubtitleLanguages) != 0 {
+			t.Fatalf("got subtitle %+v", got.SubtitleLanguages)
+		}
+		if got.SubtitleMode != SubtitleModeOff {
+			t.Fatalf("invalid mode should become off, got %q", got.SubtitleMode)
+		}
+	})
+
+	allure.Test(t, "normalizes known subtitle modes", func(a *allure.Context) {
+		t := a.T()
+		for _, tc := range []struct {
+			in   SubtitleMode
+			want SubtitleMode
+		}{
+			{in: SubtitleModeOff, want: SubtitleModeOff},
+			{in: SubtitleModeForceOff, want: SubtitleModeForceOff},
+			{in: SubtitleModePrefer, want: SubtitleModePrefer},
+			{in: "", want: SubtitleModeOff},
+		} {
+			got := NormalizePlaybackPreferences(PlaybackPreferences{SubtitleMode: tc.in})
+			if got.SubtitleMode != tc.want {
+				t.Fatalf("%q → %q, want %q", tc.in, got.SubtitleMode, tc.want)
+			}
 		}
 	})
 }
@@ -87,7 +116,10 @@ func TestPlaybackPreferences_StoreUnavailable(t *testing.T) {
 			t.Fatalf("unexpected error: %v", err)
 		}
 		if prefs.AutoSkipIntro || prefs.AutoNextEpisode || len(prefs.AudioLanguages) != 0 {
-			t.Fatalf("expected empty defaults, got %+v", prefs)
+			t.Fatalf("expected empty audio/auto defaults, got %+v", prefs)
+		}
+		if prefs.SubtitleMode != SubtitleModeOff || len(prefs.SubtitleLanguages) != 0 {
+			t.Fatalf("expected subtitle defaults off/empty, got %+v", prefs)
 		}
 	})
 }

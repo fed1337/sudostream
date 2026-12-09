@@ -76,12 +76,16 @@ func (s *Store) CountAdmins(ctx context.Context) (int, error) {
 // CreateUser inserts a new user with the given password hash.
 func (s *Store) CreateUser(ctx context.Context, user auth.User, passwordHash string) error {
 	model := userModel{
-		Email:              user.Email,
-		PasswordHash:       passwordHash,
-		Role:               user.Role,
-		Enabled:            user.Enabled,
-		MustChangePassword: user.MustChangePassword,
-		AudioLanguagePrefs: datatypes.JSON("[]"),
+		Email:                 user.Email,
+		Username:              user.Username,
+		DisplayName:           user.DisplayName,
+		PasswordHash:          passwordHash,
+		Role:                  user.Role,
+		Enabled:               user.Enabled,
+		MustChangePassword:    user.MustChangePassword,
+		AudioLanguagePrefs:    datatypes.JSON("[]"),
+		SubtitleMode:          string(auth.SubtitleModeOff),
+		SubtitleLanguagePrefs: datatypes.JSON("[]"),
 	}
 
 	err := s.db.WithContext(ctx).
@@ -903,18 +907,26 @@ func (s *Store) ConsumeBackupCode(ctx context.Context, userID string, index int)
 func (s *Store) GetPlaybackPreferences(ctx context.Context, userID string) (auth.PlaybackPreferences, error) {
 	var model userModel
 	err := s.db.WithContext(ctx).
-		Select("audio_language_prefs", "auto_skip_intro", "auto_next_episode").
+		Select(
+			"audio_language_prefs",
+			"auto_skip_intro",
+			"auto_next_episode",
+			"subtitle_mode",
+			"subtitle_language_prefs",
+		).
 		Where("id = ?", userID).
 		First(&model).Error
 	if err != nil {
 		return auth.PlaybackPreferences{}, fmt.Errorf("get playback preferences: %w", err)
 	}
 
-	prefs := playbackPrefsFromJSON(model.AudioLanguagePrefs)
-	prefs.AutoSkipIntro = model.AutoSkipIntro
-	prefs.AutoNextEpisode = model.AutoNextEpisode
-
-	return prefs, nil
+	return auth.PlaybackPreferences{
+		AudioLanguages:    languagePrefsFromJSON(model.AudioLanguagePrefs),
+		AutoSkipIntro:     model.AutoSkipIntro,
+		AutoNextEpisode:   model.AutoNextEpisode,
+		SubtitleMode:      auth.SubtitleMode(model.SubtitleMode),
+		SubtitleLanguages: languagePrefsFromJSON(model.SubtitleLanguagePrefs),
+	}, nil
 }
 
 // SavePlaybackPreferences stores playback preferences for a user.
@@ -923,19 +935,25 @@ func (s *Store) SavePlaybackPreferences(
 	userID string,
 	prefs auth.PlaybackPreferences,
 ) error {
-	raw, err := json.Marshal(prefs.AudioLanguages)
+	audioRaw, err := json.Marshal(prefs.AudioLanguages)
 	if err != nil {
-		return fmt.Errorf("encode playback preferences: %w", err)
+		return fmt.Errorf("encode audio language preferences: %w", err)
+	}
+	subtitleRaw, err := json.Marshal(prefs.SubtitleLanguages)
+	if err != nil {
+		return fmt.Errorf("encode subtitle language preferences: %w", err)
 	}
 
 	result := s.db.WithContext(ctx).
 		Model(&userModel{}).
 		Where("id = ?", userID).
 		Updates(map[string]any{
-			"audio_language_prefs": datatypes.JSON(raw),
-			"auto_skip_intro":      prefs.AutoSkipIntro,
-			"auto_next_episode":    prefs.AutoNextEpisode,
-			columnUpdatedAt:        time.Now().UTC(),
+			"audio_language_prefs":    datatypes.JSON(audioRaw),
+			"auto_skip_intro":         prefs.AutoSkipIntro,
+			"auto_next_episode":       prefs.AutoNextEpisode,
+			"subtitle_mode":           string(prefs.SubtitleMode),
+			"subtitle_language_prefs": datatypes.JSON(subtitleRaw),
+			columnUpdatedAt:           time.Now().UTC(),
 		})
 	if result.Error != nil {
 		return fmt.Errorf("save playback preferences: %w", result.Error)
@@ -944,24 +962,49 @@ func (s *Store) SavePlaybackPreferences(
 	return nil
 }
 
-func playbackPrefsFromJSON(raw datatypes.JSON) auth.PlaybackPreferences {
+func languagePrefsFromJSON(raw datatypes.JSON) []string {
 	if len(raw) == 0 {
-		return auth.PlaybackPreferences{AudioLanguages: []string{}}
+		return []string{}
 	}
 
 	var langs []string
 	err := json.Unmarshal(raw, &langs)
 	if err != nil {
-		return auth.PlaybackPreferences{AudioLanguages: []string{}}
+		return []string{}
 	}
 
-	return auth.PlaybackPreferences{AudioLanguages: langs}
+	return langs
+}
+
+// UpdateUserProfileNames stores IdP username / display name on the local user.
+func (s *Store) UpdateUserProfileNames(
+	ctx context.Context,
+	userID, username, displayName string,
+) error {
+	result := s.db.WithContext(ctx).
+		Model(&userModel{}).
+		Where("id = ?", userID).
+		Updates(map[string]any{
+			"username":      username,
+			"display_name":  displayName,
+			columnUpdatedAt: gorm.Expr("NOW()"),
+		})
+	if result.Error != nil {
+		return fmt.Errorf("update user profile names: %w", result.Error)
+	}
+	if result.RowsAffected == 0 {
+		return auth.ErrManagedUserNotFound
+	}
+
+	return nil
 }
 
 func userFromModel(model userModel) *auth.User {
 	return &auth.User{
 		ID:                 model.ID,
 		Email:              model.Email,
+		Username:           model.Username,
+		DisplayName:        model.DisplayName,
 		Role:               model.Role,
 		Enabled:            model.Enabled,
 		EmailVerifiedAt:    model.EmailVerifiedAt,

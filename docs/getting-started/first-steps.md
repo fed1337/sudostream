@@ -87,4 +87,4 @@ Until that finishes, catalog shelves may look empty even though **browse** view 
 - [ ] Non-admin grants set (if you have other users)
 - [ ] Metadata scan completed once
 - [ ] Media mount `:rw` if you need soft-delete or “save tags to file”
-    * [ ] `/media/.trash` exist for soft-delete support
+    * [ ] `/trash` exists and is writable for soft-delete support

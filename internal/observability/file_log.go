@@ -14,7 +14,7 @@ const (
 
 	defaultLogFileName = "sudostream.log"
 	logDirPerm         = 0o750
-	logFilePerm        = 0o640
+	logFilePerm        = 0o600
 )
 
 // logDirOverride is set only in tests.

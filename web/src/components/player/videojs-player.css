@@ -31,8 +31,8 @@
 }
 
 /*
- * Video.js ships a second container edge at 24rem. Fold it into the global 672px BP
- * by always using the wider feedback layout (42rem / 672px remains the only jump).
+ * Video.js ships a second container edge at 24rem. Fold it into the shell 688px BP
+ * by always using the wider feedback layout (43rem / 688px remains the only jump).
  */
 .sudostream-video-player .media-default-skin .media-input-feedback {
   bottom: 0;

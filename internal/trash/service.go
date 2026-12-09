@@ -1,4 +1,4 @@
-// Package trash implements the /media/.trash recycle bin.
+// Package trash implements the recycle-bin soft-delete flow.
 package trash
 
 import (
@@ -17,7 +17,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// Service moves media into /media/.trash and restores or purges it.
+// Service moves media into the trash root and restores or purges it.
 type Service struct {
 	media   *mediafs.Service
 	store   Store

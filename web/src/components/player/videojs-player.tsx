@@ -19,6 +19,13 @@ import { chaptersToWebVTT } from "@/lib/chapters-vtt";
 import { withAccessToken } from "@/lib/media-urls";
 import type { SeriesEpisodeOption } from "@/lib/series-nav";
 import type { SkipIntroSegment } from "@/lib/skip-intro";
+import {
+  applySubtitlePreferenceToTracks,
+  isSubtitleKind,
+  normalizeSubtitleMode,
+  resolveSubtitlePreference,
+  type SubtitleMode,
+} from "@/lib/subtitle-preferences";
 import { cn } from "@/lib/utils";
 
 import "./videojs-player.css";
@@ -64,6 +71,10 @@ type VideoJSPlayerProps = {
   skipIntro?: SkipIntroSegment | null;
   autoSkipIntro?: boolean;
   autoNextEpisode?: boolean;
+  /** off = file default; forceOff = hide captions; prefer = language priority with file fallback. */
+  subtitleMode?: SubtitleMode;
+  /** Preferred subtitle languages (priority order); used when subtitleMode is prefer. */
+  subtitleLanguages?: string[];
   seriesChrome?: SeriesChrome | null;
   onUploadSubtitle?: (file: File) => Promise<void>;
   uploadBusy?: boolean;
@@ -89,6 +100,8 @@ export function VideoJSPlayer({
   skipIntro,
   autoSkipIntro = false,
   autoNextEpisode = false,
+  subtitleMode = "off",
+  subtitleLanguages = [],
   seriesChrome,
   onUploadSubtitle,
   uploadBusy,
@@ -97,6 +110,11 @@ export function VideoJSPlayer({
   const [videoEl, setVideoEl] = useState<HTMLVideoElement | null>(null);
   const [startPosition] = useState(resumeAtSeconds);
   const isDirect = playbackMode === "direct";
+  const resolvedSubtitleMode = normalizeSubtitleMode(subtitleMode);
+  const preferredSubtitleLanguages = useMemo(
+    () => subtitleLanguages.map((code) => code.trim().toLowerCase()).filter(Boolean),
+    [subtitleLanguages],
+  );
 
   const handleError = useCallback(() => onError?.(), [onError]);
 
@@ -139,25 +157,23 @@ export function VideoJSPlayer({
     }
 
     const created: HTMLTrackElement[] = [];
-    const attach = (track: { lang: string; label: string; url: string }, isDefault: boolean) => {
+    const attach = (track: { lang: string; label: string; url: string }) => {
       const el = document.createElement("track");
       el.kind = "subtitles";
       el.label = track.label || track.lang;
       el.srclang = track.lang;
       el.src = withAccessToken(track.url);
-      el.default = isDefault;
+      // Selection is applied by subtitle preference effect (not HTML default).
+      el.default = false;
       videoEl.appendChild(el);
       created.push(el);
     };
 
-    let defaultSet = false;
     if (userSubtitleTrack) {
-      attach(userSubtitleTrack, true);
-      defaultSet = true;
+      attach(userSubtitleTrack);
     }
     for (const track of providerSubtitleTracks ?? []) {
-      attach(track, !defaultSet);
-      defaultSet = true;
+      attach(track);
     }
 
     return () => {
@@ -166,6 +182,41 @@ export function VideoJSPlayer({
       }
     };
   }, [videoEl, providerSubtitleTracks, userSubtitleTrack]);
+
+  useEffect(() => {
+    if (!videoEl) {
+      return;
+    }
+
+    const apply = () => {
+      const trackLanguages: string[] = [];
+      for (let index = 0; index < videoEl.textTracks.length; index += 1) {
+        const track = videoEl.textTracks[index];
+        if (track && isSubtitleKind(track.kind)) {
+          trackLanguages.push(track.language);
+        }
+      }
+      const decision = resolveSubtitlePreference({
+        mode: resolvedSubtitleMode,
+        preferredLanguages: preferredSubtitleLanguages,
+        trackLanguages,
+      });
+      applySubtitlePreferenceToTracks(videoEl.textTracks, decision);
+    };
+
+    apply();
+    videoEl.textTracks.addEventListener("addtrack", apply);
+
+    return () => {
+      videoEl.textTracks.removeEventListener("addtrack", apply);
+    };
+  }, [
+    videoEl,
+    resolvedSubtitleMode,
+    preferredSubtitleLanguages,
+    providerSubtitleTracks,
+    userSubtitleTrack,
+  ]);
 
   useEffect(() => {
     if (!videoEl || !chapters?.length) {

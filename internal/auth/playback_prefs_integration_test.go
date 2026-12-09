@@ -2,7 +2,6 @@ package auth_test
 
 import (
 	"context"
-	"errors"
 	"sudoStream/internal/auth"
 	"testing"
 
@@ -25,9 +24,11 @@ func TestService_PlaybackPreferences(t *testing.T) {
 		}
 
 		saved, err := service.UpdatePlaybackPreferences(ctx, admin.ID, auth.PlaybackPreferences{
-			AudioLanguages:  []string{" EN ", "ru"},
-			AutoSkipIntro:   true,
-			AutoNextEpisode: true,
+			AudioLanguages:    []string{" EN ", "ru"},
+			AutoSkipIntro:     true,
+			AutoNextEpisode:   true,
+			SubtitleMode:      auth.SubtitleModePrefer,
+			SubtitleLanguages: []string{" DE ", "en"},
 		})
 		if err != nil {
 			t.Fatalf("update: %v", err)
@@ -37,6 +38,11 @@ func TestService_PlaybackPreferences(t *testing.T) {
 		}
 		if !saved.AutoSkipIntro || !saved.AutoNextEpisode {
 			t.Fatalf("saved toggles: %+v", saved)
+		}
+		if saved.SubtitleMode != auth.SubtitleModePrefer ||
+			len(saved.SubtitleLanguages) != 2 ||
+			saved.SubtitleLanguages[0] != "de" {
+			t.Fatalf("saved subtitle prefs: %+v", saved)
 		}
 
 		langs, err := service.PlaybackAudioLanguages(ctx, admin.ID)
@@ -54,12 +60,22 @@ func TestService_PlaybackPreferences(t *testing.T) {
 		if !prefs.AutoSkipIntro || !prefs.AutoNextEpisode {
 			t.Fatalf("reloaded toggles: %+v", prefs)
 		}
+		if prefs.SubtitleMode != auth.SubtitleModePrefer || len(prefs.SubtitleLanguages) != 2 {
+			t.Fatalf("reloaded subtitle prefs: %+v", prefs)
+		}
 
-		_, err = service.UpdatePlaybackPreferences(ctx, admin.ID, auth.PlaybackPreferences{
-			AudioLanguages: []string{"en", "ru", "de", "fr"},
+		savedMany, err := service.UpdatePlaybackPreferences(ctx, admin.ID, auth.PlaybackPreferences{
+			AudioLanguages:    []string{"en", "ru", "de", "fr"},
+			SubtitleMode:      prefs.SubtitleMode,
+			SubtitleLanguages: prefs.SubtitleLanguages,
+			AutoSkipIntro:     prefs.AutoSkipIntro,
+			AutoNextEpisode:   prefs.AutoNextEpisode,
 		})
-		if !errors.Is(err, auth.ErrInvalidAudioLanguagePrefs) {
-			t.Fatalf("expected ErrInvalidAudioLanguagePrefs, got %v", err)
+		if err != nil {
+			t.Fatalf("save many langs: %v", err)
+		}
+		if len(savedMany.AudioLanguages) != 4 {
+			t.Fatalf("expected 4 langs, got %+v", savedMany.AudioLanguages)
 		}
 
 		_, err = service.PlaybackAudioLanguages(ctx, "00000000-0000-0000-0000-000000000099")

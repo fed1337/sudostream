@@ -282,6 +282,13 @@ components:
           type: boolean
         autoSkipIntro:
           type: boolean
+        subtitleLanguages:
+          items:
+            type: string
+          type: array
+          uniqueItems: false
+        subtitleMode:
+          $ref: '#/components/schemas/sudoStream_internal_auth.SubtitleMode'
       type: object
     internal_httpapi.PatchProviderSettingsRequest:
       properties:
@@ -327,6 +334,13 @@ components:
           type: boolean
         autoSkipIntro:
           type: boolean
+        subtitleLanguages:
+          items:
+            type: string
+          type: array
+          uniqueItems: false
+        subtitleMode:
+          $ref: '#/components/schemas/sudoStream_internal_auth.SubtitleMode'
       type: object
     internal_httpapi.PlaybackResponse:
       properties:
@@ -758,6 +772,8 @@ components:
       type: object
     sudoStream_internal_auth.PublicUser:
       properties:
+        displayName:
+          type: string
         email:
           type: string
         has2FA:
@@ -767,6 +783,8 @@ components:
         mustChangePassword:
           type: boolean
         role:
+          type: string
+        username:
           type: string
       type: object
     sudoStream_internal_auth.SessionView:
@@ -791,6 +809,16 @@ components:
         twoFactorRequired:
           type: boolean
       type: object
+    sudoStream_internal_auth.SubtitleMode:
+      enum:
+      - "off"
+      - forceOff
+      - prefer
+      type: string
+      x-enum-varnames:
+      - SubtitleModeOff
+      - SubtitleModeForceOff
+      - SubtitleModePrefer
     sudoStream_internal_auth.TwoFactorConfirmResult:
       properties:
         backupCodes:
@@ -4162,8 +4190,8 @@ paths:
       - home
   /api/me/playback-preferences:
     get:
-      description: Returns audio language priority (max 3) and auto-skip / auto-next
-        toggles.
+      description: Returns audio/subtitle language priority, auto-skip / auto-next,
+        and subtitle mode.
       responses:
         "200":
           content:
@@ -4187,8 +4215,8 @@ paths:
       tags:
       - me
     patch:
-      description: Sets audio language priority and/or auto-skip intro / auto-next
-        episode toggles.
+      description: Sets audio/subtitle language priority and/or playback toggles (partial
+        merge).
       requestBody:
         content:
           application/json:
@@ -4322,7 +4350,8 @@ paths:
       - home
   /api/media/{path}:
     delete:
-      description: Moves a media path into /media/.trash; directories are always recursive
+      description: Moves a media path into the trash root; directories are always
+        recursive
       parameters:
       - description: Path under media root
         in: path

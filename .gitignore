@@ -10,6 +10,7 @@ plans/
 cache/
 logs/
 media/
+trash/
 CLAUDE.md
 AGENTS.md
 .venv/

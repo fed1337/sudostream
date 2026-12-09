@@ -739,14 +739,14 @@ export const getApiMeFavorites = <ThrowOnError extends boolean = false>(options?
 /**
  * Get playback preferences
  *
- * Returns audio language priority (max 3) and auto-skip / auto-next toggles.
+ * Returns audio/subtitle language priority, auto-skip / auto-next, and subtitle mode.
  */
 export const getApiMePlaybackPreferences = <ThrowOnError extends boolean = false>(options?: Options<GetApiMePlaybackPreferencesData, ThrowOnError>): RequestResult<GetApiMePlaybackPreferencesResponses, GetApiMePlaybackPreferencesErrors, ThrowOnError> => (options?.client ?? client).get<GetApiMePlaybackPreferencesResponses, GetApiMePlaybackPreferencesErrors, ThrowOnError>({ url: '/api/me/playback-preferences', ...options });
 
 /**
  * Update playback preferences
  *
- * Sets audio language priority and/or auto-skip intro / auto-next episode toggles.
+ * Sets audio/subtitle language priority and/or playback toggles (partial merge).
  */
 export const patchApiMePlaybackPreferences = <ThrowOnError extends boolean = false>(options: Options<PatchApiMePlaybackPreferencesData, ThrowOnError>): RequestResult<PatchApiMePlaybackPreferencesResponses, PatchApiMePlaybackPreferencesErrors, ThrowOnError> => (options.client ?? client).patch<PatchApiMePlaybackPreferencesResponses, PatchApiMePlaybackPreferencesErrors, ThrowOnError>({
   url: '/api/me/playback-preferences',
@@ -775,7 +775,7 @@ export const getApiMeWatched = <ThrowOnError extends boolean = false>(options?: 
 /**
  * Delete media file or folder
  *
- * Moves a media path into /media/.trash; directories are always recursive
+ * Moves a media path into the trash root; directories are always recursive
  */
 export const deleteApiMediaByPath = <ThrowOnError extends boolean = false>(options: Options<DeleteApiMediaByPathData, ThrowOnError>): RequestResult<DeleteApiMediaByPathResponses, DeleteApiMediaByPathErrors, ThrowOnError> => (options.client ?? client).delete<DeleteApiMediaByPathResponses, DeleteApiMediaByPathErrors, ThrowOnError>({ url: '/api/media/{path}', ...options });
 

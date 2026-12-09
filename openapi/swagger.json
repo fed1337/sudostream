@@ -433,6 +433,16 @@
                     },
                     "autoSkipIntro": {
                         "type": "boolean"
+                    },
+                    "subtitleLanguages": {
+                        "items": {
+                            "type": "string"
+                        },
+                        "type": "array",
+                        "uniqueItems": false
+                    },
+                    "subtitleMode": {
+                        "$ref": "#/components/schemas/sudoStream_internal_auth.SubtitleMode"
                     }
                 },
                 "type": "object"
@@ -499,6 +509,16 @@
                     },
                     "autoSkipIntro": {
                         "type": "boolean"
+                    },
+                    "subtitleLanguages": {
+                        "items": {
+                            "type": "string"
+                        },
+                        "type": "array",
+                        "uniqueItems": false
+                    },
+                    "subtitleMode": {
+                        "$ref": "#/components/schemas/sudoStream_internal_auth.SubtitleMode"
                     }
                 },
                 "type": "object"
@@ -1143,6 +1163,9 @@
             },
             "sudoStream_internal_auth.PublicUser": {
                 "properties": {
+                    "displayName": {
+                        "type": "string"
+                    },
                     "email": {
                         "type": "string"
                     },
@@ -1156,6 +1179,9 @@
                         "type": "boolean"
                     },
                     "role": {
+                        "type": "string"
+                    },
+                    "username": {
                         "type": "string"
                     }
                 },
@@ -1194,6 +1220,19 @@
                     }
                 },
                 "type": "object"
+            },
+            "sudoStream_internal_auth.SubtitleMode": {
+                "enum": [
+                    "off",
+                    "forceOff",
+                    "prefer"
+                ],
+                "type": "string",
+                "x-enum-varnames": [
+                    "SubtitleModeOff",
+                    "SubtitleModeForceOff",
+                    "SubtitleModePrefer"
+                ]
             },
             "sudoStream_internal_auth.TwoFactorConfirmResult": {
                 "properties": {
@@ -6529,7 +6568,7 @@
         },
         "/api/me/playback-preferences": {
             "get": {
-                "description": "Returns audio language priority (max 3) and auto-skip / auto-next toggles.",
+                "description": "Returns audio/subtitle language priority, auto-skip / auto-next, and subtitle mode.",
                 "responses": {
                     "200": {
                         "content": {
@@ -6568,7 +6607,7 @@
                 ]
             },
             "patch": {
-                "description": "Sets audio language priority and/or auto-skip intro / auto-next episode toggles.",
+                "description": "Sets audio/subtitle language priority and/or playback toggles (partial merge).",
                 "requestBody": {
                     "content": {
                         "application/json": {
@@ -6788,7 +6827,7 @@
         },
         "/api/media/{path}": {
             "delete": {
-                "description": "Moves a media path into /media/.trash; directories are always recursive",
+                "description": "Moves a media path into the trash root; directories are always recursive",
                 "parameters": [
                     {
                         "description": "Path under media root",

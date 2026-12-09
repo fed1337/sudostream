@@ -466,6 +466,16 @@ export const internal_httpapi_PatchPlaybackPreferencesRequestSchema = {
     },
     autoSkipIntro: {
       type: 'boolean'
+    },
+    subtitleLanguages: {
+      items: {
+        type: 'string'
+      },
+      type: 'array',
+      uniqueItems: false
+    },
+    subtitleMode: {
+      $ref: '#/components/schemas/sudoStream_internal_auth.SubtitleMode'
     }
   },
   type: 'object'
@@ -535,6 +545,16 @@ export const internal_httpapi_PlaybackPreferencesResponseSchema = {
     },
     autoSkipIntro: {
       type: 'boolean'
+    },
+    subtitleLanguages: {
+      items: {
+        type: 'string'
+      },
+      type: 'array',
+      uniqueItems: false
+    },
+    subtitleMode: {
+      $ref: '#/components/schemas/sudoStream_internal_auth.SubtitleMode'
     }
   },
   type: 'object'
@@ -1218,6 +1238,9 @@ export const sudoStream_internal_auth_InviteViewSchema = {
 
 export const sudoStream_internal_auth_PublicUserSchema = {
   properties: {
+    displayName: {
+      type: 'string'
+    },
     email: {
       type: 'string'
     },
@@ -1231,6 +1254,9 @@ export const sudoStream_internal_auth_PublicUserSchema = {
       type: 'boolean'
     },
     role: {
+      type: 'string'
+    },
+    username: {
       type: 'string'
     }
   },
@@ -1271,6 +1297,20 @@ export const sudoStream_internal_auth_SettingsSchema = {
     }
   },
   type: 'object'
+} as const;
+
+export const sudoStream_internal_auth_SubtitleModeSchema = {
+  enum: [
+    'off',
+    'forceOff',
+    'prefer'
+  ],
+  type: 'string',
+  'x-enum-varnames': [
+    'SubtitleModeOff',
+    'SubtitleModeForceOff',
+    'SubtitleModePrefer'
+  ]
 } as const;
 
 export const sudoStream_internal_auth_TwoFactorConfirmResultSchema = {

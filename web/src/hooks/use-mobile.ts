@@ -1,12 +1,12 @@
 import * as React from "react";
 
 /**
- * Single UI breakpoint — keep in sync with `--breakpoint-*` / `--container-*` in `src/index.css`
- * and Video.js `@container media-root (width > 42rem)` (672px at 16px root).
+ * Shell UI breakpoint — keep in sync with `--breakpoint-sm/md` in `src/index.css`
+ * (688px = 43rem at 16px root). Card multi-column uses `--breakpoint-lg` (848px).
  *
- * Mobile: `default` controls. Desktop/TV (≥672px): `lg` controls.
+ * Mobile: `default` controls. Desktop/TV (≥688px): `lg` controls.
  */
-export const MOBILE_BREAKPOINT_PX = 672;
+export const MOBILE_BREAKPOINT_PX = 688;
 
 function matchesMobile() {
   return window.matchMedia(`(max-width: ${MOBILE_BREAKPOINT_PX - 1}px)`).matches;

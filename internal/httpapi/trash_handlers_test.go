@@ -236,7 +236,7 @@ func TestAdminTrash_EmptyPatchUnavailableAndErrors(t *testing.T) {
 			}
 			err = cleanup.OnPermanentDelete(context.Background(), trash.Item{
 				OriginalRelPath: "movies/clip.mp4",
-				TrashRelPath:    ".trash/id/movies/clip.mp4",
+				TrashRelPath:    "11111111-1111-1111-1111-111111111111/movies/clip.mp4",
 			})
 			if err != nil {
 				t.Fatalf("cleanup: %v", err)

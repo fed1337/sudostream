@@ -42,7 +42,7 @@ func TestHealth_StatusMatrix(t *testing.T) {
 				t.Helper()
 
 				root := t.TempDir()
-				media, err := mediafs.New(root)
+				media, err := mediafs.NewWithTrash(root, t.TempDir())
 				if err != nil {
 					t.Fatalf("new media service: %v", err)
 				}

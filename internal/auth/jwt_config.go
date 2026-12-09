@@ -15,6 +15,10 @@ const (
 	ClaimUserID = "userID"
 	// ClaimEmail is the JWT claim holding the user email.
 	ClaimEmail = "email"
+	// ClaimUsername is the JWT claim holding the login username.
+	ClaimUsername = "username"
+	// ClaimDisplayName is the JWT claim holding the display name.
+	ClaimDisplayName = "displayName"
 	// ClaimRole is the JWT claim holding the user role.
 	ClaimRole = "role"
 	// ClaimMustChangePass is the JWT claim for forced password changes.

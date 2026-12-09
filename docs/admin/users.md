@@ -59,25 +59,48 @@ User's personal page (details):
 
 ## User preferences
 
-These are **per-user**, not admin transcoding settings. Users edit them under avatar menu.
+These are **per-user**, not admin transcoding settings. Users edit them under the avatar menu → **User**.
 
-Currently allows to (and remembers last option): change theme, UI language, collapse/expand sidebars.
+Client chrome (theme, UI language, sidebar collapse) is remembered locally in the browser.
 
-### Playback preferences
+### Account page layout
 
-**Account → Playback**
+| Card | Contents |
+|------|----------|
+| **Profile** \| **Change email** | Display name / username / email / role; change email |
+| **Change password** \| **Setup TOTP** | Password + optional authenticator |
+| **Playback settings** | Player features, audio language priority, subtitle preferences (one save) |
+| **Sessions** | List / revoke signed-in devices |
 
-| Setting | Description |
-|---------|-------------|
-| **Auto-skip intro** | When a known intro window is entered, seek past it once (opt-in; Undo toast + keyboard `S`) |
-| **Auto-next episode** | When the **file ends**, navigate to the next episode if present — not near-end / credits |
-| **Audio language 1–3** | Up to three language codes in priority order (e.g. `en`, `ru`, `gr`) |
+Custom playback toggles and language lists **default off / empty** until the user opts in.
 
-Audio languages are used when choosing the **default audio track for remux / HLS encode** (and the DEFAULT flag on the HLS master playlist).
-**Direct Play** does not re-pick tracks for the user — the client plays the file as-is.
+### Playback settings
+
+**Account → Playback settings**
+
+#### Player features
+
+| Setting | Default | Description |
+|---------|---------|-------------|
+| **Auto-skip intro** | Off | When a known intro window is entered, seek past it once (Undo toast + keyboard `S`) |
+| **Auto-next episode** | Off | When the **file ends**, navigate to the next episode if present — not near-end / credits |
+
+#### Audio language priority
+
+Ordered ISO language codes (e.g. `en`, `ru`, `ja`). Used when choosing the **default audio track for remux / HLS encode** (and the DEFAULT flag on the HLS master playlist). **Direct Play** does not re-pick tracks — the client plays the file as-is.
 
 | Behavior | Detail |
 |----------|--------|
-| Empty list | File’s default / first suitable track |
-| Match | commentary / descriptive tracks are skipped when a non-commentary alternative exists |
-| Codes | Case-insensitive; short codes can match longer tags (e.g. `en` ↔ `eng`) |
+| Empty list (default) | Preference off — file’s default / first suitable track |
+| Match | Commentary / descriptive tracks are skipped when a non-commentary alternative exists |
+| Codes | Case-insensitive; short codes can match longer tags (e.g. `en` ↔ `eng`); no hard cap on list length |
+
+#### Subtitle preferences
+
+Three-state **caption mode** (default **off**):
+
+| Mode | Behavior |
+|------|----------|
+| **Off (file default)** | Do not override file defaults |
+| **Always hide captions** | Force captions off even when the file enables a track |
+| **Prefer languages** | Enable the first matching language from the priority list; if none match or the list is empty, keep the file default |

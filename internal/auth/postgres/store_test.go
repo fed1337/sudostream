@@ -235,11 +235,16 @@ func TestStore_PlaybackPreferences(t *testing.T) {
 		if empty.AutoSkipIntro || empty.AutoNextEpisode {
 			t.Fatalf("expected auto toggles false, got %+v", empty)
 		}
+		if empty.SubtitleMode != auth.SubtitleModeOff || len(empty.SubtitleLanguages) != 0 {
+			t.Fatalf("expected subtitle defaults off/empty, got %+v", empty)
+		}
 
 		want := auth.PlaybackPreferences{
-			AudioLanguages:  []string{"en", "ru"},
-			AutoSkipIntro:   true,
-			AutoNextEpisode: true,
+			AudioLanguages:    []string{"en", "ru"},
+			AutoSkipIntro:     true,
+			AutoNextEpisode:   true,
+			SubtitleMode:      auth.SubtitleModePrefer,
+			SubtitleLanguages: []string{"de", "en"},
 		}
 		err = store.SavePlaybackPreferences(ctx, user.ID, want)
 		if err != nil {
@@ -255,6 +260,11 @@ func TestStore_PlaybackPreferences(t *testing.T) {
 		}
 		if !got.AutoSkipIntro || !got.AutoNextEpisode {
 			t.Fatalf("got toggles %+v", got)
+		}
+		if got.SubtitleMode != auth.SubtitleModePrefer ||
+			len(got.SubtitleLanguages) != 2 ||
+			got.SubtitleLanguages[0] != "de" {
+			t.Fatalf("got subtitle prefs %+v", got)
 		}
 
 		_, err = database.SQLDB().ExecContext(

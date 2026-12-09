@@ -173,6 +173,14 @@ func (h *authHandler) me(c *gin.Context) {
 		return
 	}
 
+	// Prefer DB profile so username/displayName stay fresh after OIDC sync.
+	if h.auth != nil {
+		loaded, loadErr := h.auth.PublicUserByID(c.Request.Context(), user.ID)
+		if loadErr == nil {
+			user = loaded
+		}
+	}
+
 	has2FA, err := h.auth.UserHas2FA(c.Request.Context(), user.ID)
 	if err == nil {
 		user.Has2FA = has2FA

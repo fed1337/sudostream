@@ -160,6 +160,7 @@ func (h *authHandler) oidcCallback(c *gin.Context) {
 		Email:                    result.Email,
 		EmailVerified:            result.EmailVerified,
 		Username:                 result.Username,
+		DisplayName:              result.DisplayName,
 		Groups:                   result.Groups,
 		RawIDToken:               result.RawIDToken,
 		AdminGroup:               cfg.AdminGroup,

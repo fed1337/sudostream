@@ -179,6 +179,8 @@ export type InternalHttpapiPatchPlaybackPreferencesRequest = {
   audioLanguages?: Array<string>;
   autoNextEpisode?: boolean;
   autoSkipIntro?: boolean;
+  subtitleLanguages?: Array<string>;
+  subtitleMode?: SudoStreamInternalAuthSubtitleMode;
 };
 
 export type InternalHttpapiPatchProviderSettingsRequest = {
@@ -205,6 +207,8 @@ export type InternalHttpapiPlaybackPreferencesResponse = {
   audioLanguages?: Array<string>;
   autoNextEpisode?: boolean;
   autoSkipIntro?: boolean;
+  subtitleLanguages?: Array<string>;
+  subtitleMode?: SudoStreamInternalAuthSubtitleMode;
 };
 
 export type InternalHttpapiPlaybackResponse = {
@@ -449,11 +453,13 @@ export type SudoStreamInternalAuthInviteView = {
 };
 
 export type SudoStreamInternalAuthPublicUser = {
+  displayName?: string;
   email?: string;
   has2FA?: boolean;
   id?: string;
   mustChangePassword?: boolean;
   role?: string;
+  username?: string;
 };
 
 export type SudoStreamInternalAuthSessionView = {
@@ -469,6 +475,8 @@ export type SudoStreamInternalAuthSettings = {
   emailConfirmationRequired?: boolean;
   twoFactorRequired?: boolean;
 };
+
+export type SudoStreamInternalAuthSubtitleMode = 'off' | 'forceOff' | 'prefer';
 
 export type SudoStreamInternalAuthTwoFactorConfirmResult = {
   backupCodes?: Array<string>;

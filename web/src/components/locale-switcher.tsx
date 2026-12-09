@@ -23,17 +23,8 @@ export function LocaleSwitcher() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button
-          variant="ghost"
-          size="default"
-          className="gap-2 px-2"
-          aria-label={t("locale.choose")}
-        >
-          <span className="text-base leading-none" aria-hidden>
-            {active.flag}
-          </span>
-          <span className="hidden md:inline">{active.label}</span>
-          <LanguagesIcon className="md:hidden" />
+        <Button variant="ghost" size="icon" aria-label={t("locale.choose")} title={active.label}>
+          <LanguagesIcon />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-40">

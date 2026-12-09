@@ -14,7 +14,7 @@ export function NavMain() {
 
   return (
     <SidebarGroup>
-      <SidebarGroupLabel>{t("nav.mainMenu")}</SidebarGroupLabel>
+      <SidebarGroupLabel>{t("nav.videoMenu")}</SidebarGroupLabel>
       <SidebarMenu>
         {items.map((item) => (
           <SidebarNavItem key={item.url} item={item} />

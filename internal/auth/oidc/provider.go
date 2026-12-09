@@ -209,6 +209,7 @@ type ExchangeResult struct {
 	Email         string
 	EmailVerified bool
 	Username      string
+	DisplayName   string
 	Groups        []string
 	RawIDToken    string
 	Claims        map[string]any
@@ -327,6 +328,7 @@ func (p *Provider) exchangeResultFromIDToken(
 		Email:         strings.TrimSpace(strings.ToLower(email)),
 		EmailVerified: claimBool(claims, "email_verified"),
 		Username:      resolveUsername(claims, p.cfg.UsernameClaimName(), email, idToken.Subject),
+		DisplayName:   resolveDisplayName(claims),
 		Groups:        claimStringSlice(claims, "groups"),
 		RawIDToken:    rawIDToken,
 		Claims:        claims,
@@ -374,6 +376,9 @@ func (p *Provider) mergeUserInfoClaims(
 		result.Email,
 		result.Subject,
 	)
+	if displayName := resolveDisplayName(result.Claims); displayName != "" {
+		result.DisplayName = displayName
+	}
 
 	return nil
 }
@@ -391,6 +396,16 @@ func resolveUsername(claims map[string]any, usernameClaim, email, subject string
 	}
 
 	return username
+}
+
+// resolveDisplayName prefers the OIDC profile "name" claim (Authelia displayname).
+func resolveDisplayName(claims map[string]any) string {
+	name := strings.TrimSpace(claimString(claims, "name"))
+	if name != "" {
+		return name
+	}
+
+	return strings.TrimSpace(claimString(claims, "given_name"))
 }
 
 // EndSessionURL builds an RP-initiated logout URL when the IdP advertises one.

@@ -877,6 +877,51 @@ export const internal_httpapi_TrashListResponseSchema = {
   type: 'object'
 } as const;
 
+export const internal_httpapi_TrashPathFailureSchema = {
+  properties: {
+    error: {
+      type: 'string'
+    },
+    path: {
+      type: 'string'
+    }
+  },
+  type: 'object'
+} as const;
+
+export const internal_httpapi_TrashPathsRequestSchema = {
+  properties: {
+    paths: {
+      items: {
+        type: 'string'
+      },
+      type: 'array',
+      uniqueItems: false
+    }
+  },
+  type: 'object'
+} as const;
+
+export const internal_httpapi_TrashPathsResponseSchema = {
+  properties: {
+    failed: {
+      items: {
+        $ref: '#/components/schemas/internal_httpapi.TrashPathFailure'
+      },
+      type: 'array',
+      uniqueItems: false
+    },
+    ok: {
+      items: {
+        type: 'string'
+      },
+      type: 'array',
+      uniqueItems: false
+    }
+  },
+  type: 'object'
+} as const;
+
 export const internal_httpapi_TrashSettingsResponseSchema = {
   properties: {
     enabled: {
@@ -884,6 +929,25 @@ export const internal_httpapi_TrashSettingsResponseSchema = {
     },
     retentionDays: {
       type: 'integer'
+    }
+  },
+  type: 'object'
+} as const;
+
+export const internal_httpapi_TrashTreeResponseSchema = {
+  properties: {
+    children: {
+      items: {
+        $ref: '#/components/schemas/sudoStream_internal_mediafs.TrashTreeEntry'
+      },
+      type: 'array',
+      uniqueItems: false
+    },
+    isDir: {
+      type: 'boolean'
+    },
+    path: {
+      type: 'string'
     }
   },
   type: 'object'
@@ -1710,6 +1774,24 @@ export const sudoStream_internal_mediafs_ItemSchema = {
     },
     watched: {
       type: 'boolean'
+    }
+  },
+  type: 'object'
+} as const;
+
+export const sudoStream_internal_mediafs_TrashTreeEntrySchema = {
+  properties: {
+    isDir: {
+      type: 'boolean'
+    },
+    name: {
+      type: 'string'
+    },
+    relPath: {
+      type: 'string'
+    },
+    size: {
+      type: 'integer'
     }
   },
   type: 'object'

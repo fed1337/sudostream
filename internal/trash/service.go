@@ -6,6 +6,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"path"
+	"sort"
+	"strings"
 	"sudoStream/internal/access"
 	"sudoStream/internal/mediafs"
 	"sync"
@@ -230,6 +233,69 @@ func (s *Service) EmptyAll(ctx context.Context) (int, error) {
 	return deleted, nil
 }
 
+// Browse returns a shallow listing inside a trash item's payload tree.
+func (s *Service) Browse(ctx context.Context, itemID, relInside string) (mediafs.TrashTreeResponse, error) {
+	if s == nil || s.media == nil || s.store == nil {
+		return mediafs.TrashTreeResponse{}, ErrUnavailable
+	}
+
+	item, err := s.store.Get(ctx, itemID)
+	if err != nil {
+		return mediafs.TrashTreeResponse{}, fmt.Errorf("get trash item: %w", err)
+	}
+
+	tree, err := s.media.ListTrashTree(item.ID, item.TrashRelPath, relInside)
+	if err != nil {
+		return mediafs.TrashTreeResponse{}, fmt.Errorf("browse trash tree: %w", err)
+	}
+
+	return tree, nil
+}
+
+// RestorePaths restores each relative path inside one trash item; failures are collected.
+func (s *Service) RestorePaths(ctx context.Context, itemID string, paths []string) (PathBatchResult, error) {
+	item, normalized, err := s.preparePathBatch(ctx, itemID, paths)
+	if err != nil {
+		return PathBatchResult{}, err
+	}
+
+	result := PathBatchResult{OK: make([]string, 0, len(normalized))}
+	for _, rel := range normalized {
+		restoreErr := s.restoreOnePath(ctx, item, rel)
+		if restoreErr != nil {
+			result.Failed = append(result.Failed, PathFailure{Path: rel, Err: restoreErr})
+
+			continue
+		}
+		result.OK = append(result.OK, rel)
+	}
+	s.warnDropExhausted(ctx, item, "restore")
+
+	return result, nil
+}
+
+// PurgePaths permanently deletes each relative path inside one trash item.
+func (s *Service) PurgePaths(ctx context.Context, itemID string, paths []string) (PathBatchResult, error) {
+	item, normalized, err := s.preparePathBatch(ctx, itemID, paths)
+	if err != nil {
+		return PathBatchResult{}, err
+	}
+
+	result := PathBatchResult{OK: make([]string, 0, len(normalized))}
+	for _, rel := range normalized {
+		purgeErr := s.purgeOnePath(ctx, item, rel)
+		if purgeErr != nil {
+			result.Failed = append(result.Failed, PathFailure{Path: rel, Err: purgeErr})
+
+			continue
+		}
+		result.OK = append(result.OK, rel)
+	}
+	s.warnDropExhausted(ctx, item, "purge")
+
+	return result, nil
+}
+
 // RestoreMany restores each id; failures are collected (partial success).
 func (s *Service) RestoreMany(ctx context.Context, ids []string) BatchResult {
 	return s.runMany(ids, func(itemID string) error {
@@ -364,6 +430,183 @@ func NormalizeSettings(settings Settings) (Settings, error) {
 	}
 
 	return settings, nil
+}
+
+func (s *Service) preparePathBatch(
+	ctx context.Context,
+	itemID string,
+	paths []string,
+) (Item, []string, error) {
+	if s == nil || s.media == nil || s.store == nil {
+		return Item{}, nil, ErrUnavailable
+	}
+
+	normalized, err := normalizeBulkPaths(paths)
+	if err != nil {
+		return Item{}, nil, err
+	}
+
+	item, err := s.store.Get(ctx, itemID)
+	if err != nil {
+		return Item{}, nil, fmt.Errorf("get trash item: %w", err)
+	}
+
+	return item, normalized, nil
+}
+
+func (s *Service) restoreOnePath(ctx context.Context, item Item, rel string) error {
+	err := s.media.RestoreTrashPath(item.ID, item.OriginalRelPath, item.TrashRelPath, rel)
+	if err != nil {
+		return fmt.Errorf("restore trash path: %w", err)
+	}
+	s.runPathCleaner(ctx, item, rel, true)
+	slog.Info("media path restored from trash",
+		slog.String("action", "trash.restore_path"),
+		slog.String("id", item.ID),
+		slog.String("path", path.Join(item.OriginalRelPath, rel)),
+	)
+
+	return nil
+}
+
+func (s *Service) purgeOnePath(ctx context.Context, item Item, rel string) error {
+	s.runPathCleaner(ctx, item, rel, false)
+	err := s.media.PurgeTrashPath(item.ID, item.TrashRelPath, rel)
+	if err != nil {
+		return fmt.Errorf("purge trash path: %w", err)
+	}
+	slog.Info("trash path deleted forever",
+		slog.String("action", "trash.purge_path"),
+		slog.String("id", item.ID),
+		slog.String("path", path.Join(item.OriginalRelPath, rel)),
+	)
+
+	return nil
+}
+
+func (s *Service) runPathCleaner(ctx context.Context, item Item, rel string, restore bool) {
+	if s.cleaner == nil {
+		return
+	}
+	cleanItem := item
+	cleanItem.OriginalRelPath = path.Join(item.OriginalRelPath, rel)
+	cleanItem.TrashRelPath = path.Join(item.TrashRelPath, rel)
+	var cleanErr error
+	if restore {
+		cleanErr = s.cleaner.OnRestore(ctx, cleanItem)
+	} else {
+		cleanErr = s.cleaner.OnPermanentDelete(ctx, cleanItem)
+	}
+	if cleanErr == nil {
+		return
+	}
+	action := "purge"
+	if restore {
+		action = "restore"
+	}
+	slog.Warn("trash partial "+action+" index update failed",
+		slog.String("id", item.ID),
+		slog.String("path", rel),
+		slog.String("error", cleanErr.Error()),
+	)
+}
+
+func (s *Service) warnDropExhausted(ctx context.Context, item Item, action string) {
+	dropErr := s.dropItemIfExhausted(ctx, item)
+	if dropErr == nil {
+		return
+	}
+	slog.Warn("trash drop after partial "+action+" failed",
+		slog.String("id", item.ID),
+		slog.String("error", dropErr.Error()),
+	)
+}
+
+func (s *Service) dropItemIfExhausted(ctx context.Context, item Item) error {
+	empty, err := s.media.TrashItemOnlyInfoLeft(item.ID)
+	if err != nil {
+		return fmt.Errorf("check exhausted trash item: %w", err)
+	}
+	if !empty {
+		return nil
+	}
+
+	err = s.media.RemoveTrashItem(item.ID)
+	if err != nil {
+		return fmt.Errorf("remove exhausted trash item: %w", err)
+	}
+	err = s.store.Delete(ctx, item.ID)
+	if err != nil {
+		return fmt.Errorf("delete exhausted trash row: %w", err)
+	}
+
+	return nil
+}
+
+func normalizeBulkPaths(paths []string) ([]string, error) {
+	if len(paths) == 0 {
+		return nil, ErrPathsRequired
+	}
+	if len(paths) > MaxBulkPaths {
+		return nil, ErrTooManyPaths
+	}
+
+	out, err := dedupeCleanPaths(paths)
+	if err != nil {
+		return nil, err
+	}
+	if pathsOverlap(out) {
+		return nil, ErrOverlappingPaths
+	}
+
+	return out, nil
+}
+
+func dedupeCleanPaths(paths []string) ([]string, error) {
+	seen := make(map[string]struct{}, len(paths))
+	out := make([]string, 0, len(paths))
+	for _, raw := range paths {
+		clean, err := cleanBulkPath(raw)
+		if err != nil {
+			return nil, err
+		}
+		if _, dup := seen[clean]; dup {
+			continue
+		}
+		seen[clean] = struct{}{}
+		out = append(out, clean)
+	}
+	if len(out) == 0 {
+		return nil, ErrPathsRequired
+	}
+	sort.Strings(out)
+
+	return out, nil
+}
+
+func cleanBulkPath(raw string) (string, error) {
+	clean := path.Clean(strings.TrimPrefix(filepathToSlash(raw), "/"))
+	if clean == "" || clean == "." || clean == ".." || strings.HasPrefix(clean, "../") {
+		return "", mediafs.ErrInvalidPath
+	}
+
+	return clean, nil
+}
+
+func pathsOverlap(paths []string) bool {
+	for i := range paths {
+		for j := i + 1; j < len(paths); j++ {
+			if paths[j] == paths[i] || strings.HasPrefix(paths[j], paths[i]+"/") {
+				return true
+			}
+		}
+	}
+
+	return false
+}
+
+func filepathToSlash(p string) string {
+	return strings.ReplaceAll(p, "\\", "/")
 }
 
 func (s *Service) runMany(ids []string, apply func(itemID string) error) BatchResult {

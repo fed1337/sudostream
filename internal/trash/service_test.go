@@ -2,6 +2,7 @@ package trash
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"sudoStream/internal/mediafs"
@@ -435,6 +436,91 @@ func TestService_NilGuardsAndCorruptSettings(t *testing.T) {
 		})
 		if item.DeletedAt.IsZero() {
 			t.Fatal("expected deletedAt fallback")
+		}
+	})
+}
+
+func TestService_BrowseRestorePurgePaths(t *testing.T) {
+	t.Parallel()
+
+	allure.Test(t, "browse tree and bulk restore/purge paths drop exhausted item", func(a *allure.Context) {
+		t := a.T()
+		root := t.TempDir()
+		media, err := mediafs.New(root)
+		if err != nil {
+			t.Fatalf("media: %v", err)
+		}
+		dir := filepath.Join(root, "series", "show")
+		err = os.MkdirAll(filepath.Join(dir, "S01"), 0o750)
+		if err != nil {
+			t.Fatalf("mkdir: %v", err)
+		}
+		err = os.WriteFile(filepath.Join(dir, "S01", "e1.mkv"), []byte("ep1"), 0o600)
+		if err != nil {
+			t.Fatalf("write e1: %v", err)
+		}
+		err = os.WriteFile(filepath.Join(dir, "S01", "e2.mkv"), []byte("ep2"), 0o600)
+		if err != nil {
+			t.Fatalf("write e2: %v", err)
+		}
+		err = os.WriteFile(filepath.Join(dir, "nfo.txt"), []byte("nfo"), 0o600)
+		if err != nil {
+			t.Fatalf("write nfo: %v", err)
+		}
+
+		store := newMemoryStore()
+		svc := NewService(media, store, nil, nil)
+		cleaner := &recordingCleaner{}
+		svc.SetCleaner(cleaner)
+		ctx := context.Background()
+
+		item, err := svc.Move(ctx, "series/show", "user-1")
+		if err != nil {
+			t.Fatalf("move: %v", err)
+		}
+
+		tree, err := svc.Browse(ctx, item.ID, "")
+		if err != nil || len(tree.Children) != 2 {
+			t.Fatalf("browse: %+v err=%v", tree, err)
+		}
+		nested, err := svc.Browse(ctx, item.ID, "S01")
+		if err != nil || len(nested.Children) != 2 {
+			t.Fatalf("nested: %+v err=%v", nested, err)
+		}
+
+		_, err = svc.RestorePaths(ctx, item.ID, []string{"S01", "S01/e1.mkv"})
+		if !errors.Is(err, ErrOverlappingPaths) {
+			t.Fatalf("overlap: %v", err)
+		}
+		_, err = svc.RestorePaths(ctx, item.ID, nil)
+		if !errors.Is(err, ErrPathsRequired) {
+			t.Fatalf("required: %v", err)
+		}
+
+		restored, err := svc.RestorePaths(ctx, item.ID, []string{"nfo.txt", "S01/e1.mkv"})
+		if err != nil || len(restored.OK) != 2 || len(restored.Failed) != 0 {
+			t.Fatalf("restore paths: %+v err=%v", restored, err)
+		}
+		_, err = os.Stat(filepath.Join(root, "series", "show", "nfo.txt"))
+		if err != nil {
+			t.Fatalf("nfo: %v", err)
+		}
+		if len(cleaner.restores) < 2 {
+			t.Fatalf("cleaner restores: %d", len(cleaner.restores))
+		}
+
+		purged, err := svc.PurgePaths(ctx, item.ID, []string{"S01/e2.mkv"})
+		if err != nil || len(purged.OK) != 1 {
+			t.Fatalf("purge: %+v err=%v", purged, err)
+		}
+
+		_, getErr := store.Get(ctx, item.ID)
+		if !errors.Is(getErr, ErrNotFound) {
+			t.Fatalf("expected row dropped, got %v", getErr)
+		}
+		_, err = os.Stat(filepath.Join(root, mediafs.TrashDirName, item.ID))
+		if !os.IsNotExist(err) {
+			t.Fatal("expected trash dir removed")
 		}
 	})
 }

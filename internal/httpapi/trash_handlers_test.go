@@ -563,6 +563,139 @@ func TestAdminTrash_BulkRestorePurgeAndRestoreAll(t *testing.T) {
 	})
 }
 
+func TestAdminTrash_TreeAndPartialPaths(t *testing.T) {
+	t.Parallel()
+
+	allure.Test(t, "admin trash tree browse and partial restore/purge paths", func(a *allure.Context) {
+		t := a.T()
+		gin.SetMode(gin.TestMode)
+
+		root := t.TempDir()
+		media, err := mediafs.New(root)
+		if err != nil {
+			t.Fatalf("media: %v", err)
+		}
+		dir := filepath.Join(root, "series", "show")
+		err = os.MkdirAll(filepath.Join(dir, "S01"), 0o750)
+		if err != nil {
+			t.Fatalf("mkdir: %v", err)
+		}
+		err = os.WriteFile(filepath.Join(dir, "S01", "e1.mkv"), []byte("ep1"), 0o600)
+		if err != nil {
+			t.Fatalf("write e1: %v", err)
+		}
+		err = os.WriteFile(filepath.Join(dir, "S01", "e2.mkv"), []byte("ep2"), 0o600)
+		if err != nil {
+			t.Fatalf("write e2: %v", err)
+		}
+		err = os.WriteFile(filepath.Join(dir, "readme.txt"), []byte("hi"), 0o600)
+		if err != nil {
+			t.Fatalf("write readme: %v", err)
+		}
+
+		svc := trash.NewService(media, newTrashMemoryStore(), nil, nil)
+		admin := &adminHandler{trash: svc, media: media}
+		router := gin.New()
+		router.GET("/api/admin/trash/:id/tree", admin.browseTrashTree)
+		router.POST("/api/admin/trash/:id/restore-path", admin.restoreTrashPaths)
+		router.POST("/api/admin/trash/:id/purge-path", admin.purgeTrashPaths)
+
+		item, err := svc.Move(context.Background(), "series/show", "")
+		if err != nil {
+			t.Fatalf("move: %v", err)
+		}
+
+		treeRec := httptest.NewRecorder()
+		treeReq := httptest.NewRequestWithContext(
+			context.Background(),
+			http.MethodGet,
+			"/api/admin/trash/"+item.ID+"/tree",
+			nil,
+		)
+		router.ServeHTTP(treeRec, treeReq)
+		if treeRec.Code != http.StatusOK {
+			t.Fatalf("tree: %d %s", treeRec.Code, treeRec.Body.String())
+		}
+		var tree TrashTreeResponse
+		err = json.Unmarshal(treeRec.Body.Bytes(), &tree)
+		if err != nil || !tree.IsDir || len(tree.Children) != 2 {
+			t.Fatalf("tree body: %v %+v", err, tree)
+		}
+
+		nestedRec := httptest.NewRecorder()
+		nestedReq := httptest.NewRequestWithContext(
+			context.Background(),
+			http.MethodGet,
+			"/api/admin/trash/"+item.ID+"/tree?path=S01",
+			nil,
+		)
+		router.ServeHTTP(nestedRec, nestedReq)
+		if nestedRec.Code != http.StatusOK {
+			t.Fatalf("nested: %d %s", nestedRec.Code, nestedRec.Body.String())
+		}
+
+		overlapRec := httptest.NewRecorder()
+		overlapReq := httptest.NewRequestWithContext(
+			context.Background(),
+			http.MethodPost,
+			"/api/admin/trash/"+item.ID+"/restore-path",
+			bytes.NewBufferString(`{"paths":["S01","S01/e1.mkv"]}`),
+		)
+		overlapReq.Header.Set("Content-Type", "application/json")
+		router.ServeHTTP(overlapRec, overlapReq)
+		if overlapRec.Code != http.StatusBadRequest {
+			t.Fatalf("overlap: %d %s", overlapRec.Code, overlapRec.Body.String())
+		}
+
+		restoreRec := httptest.NewRecorder()
+		restoreReq := httptest.NewRequestWithContext(
+			context.Background(),
+			http.MethodPost,
+			"/api/admin/trash/"+item.ID+"/restore-path",
+			bytes.NewBufferString(`{"paths":["readme.txt","S01/e1.mkv"]}`),
+		)
+		restoreReq.Header.Set("Content-Type", "application/json")
+		router.ServeHTTP(restoreRec, restoreReq)
+		if restoreRec.Code != http.StatusOK {
+			t.Fatalf("restore-path: %d %s", restoreRec.Code, restoreRec.Body.String())
+		}
+		var restored TrashPathsResponse
+		err = json.Unmarshal(restoreRec.Body.Bytes(), &restored)
+		if err != nil || len(restored.OK) != 2 {
+			t.Fatalf("restore body: %v %+v", err, restored)
+		}
+		_, err = os.Stat(filepath.Join(root, "series", "show", "readme.txt"))
+		if err != nil {
+			t.Fatalf("readme restored: %v", err)
+		}
+
+		purgeRec := httptest.NewRecorder()
+		purgeReq := httptest.NewRequestWithContext(
+			context.Background(),
+			http.MethodPost,
+			"/api/admin/trash/"+item.ID+"/purge-path",
+			bytes.NewBufferString(`{"paths":["S01/e2.mkv"]}`),
+		)
+		purgeReq.Header.Set("Content-Type", "application/json")
+		router.ServeHTTP(purgeRec, purgeReq)
+		if purgeRec.Code != http.StatusOK {
+			t.Fatalf("purge-path: %d %s", purgeRec.Code, purgeRec.Body.String())
+		}
+
+		missingRec := httptest.NewRecorder()
+		missingReq := httptest.NewRequestWithContext(
+			context.Background(),
+			http.MethodGet,
+			"/api/admin/trash/missing/tree",
+			nil,
+		)
+		router.ServeHTTP(missingRec, missingReq)
+		if missingRec.Code != http.StatusNotFound {
+			t.Fatalf("missing tree: %d", missingRec.Code)
+		}
+	})
+}
+
 type trashSettingsKV struct {
 	raw []byte
 }

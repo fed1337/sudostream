@@ -823,6 +823,48 @@
                 },
                 "type": "object"
             },
+            "internal_httpapi.TrashPathFailure": {
+                "properties": {
+                    "error": {
+                        "type": "string"
+                    },
+                    "path": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "internal_httpapi.TrashPathsRequest": {
+                "properties": {
+                    "paths": {
+                        "items": {
+                            "type": "string"
+                        },
+                        "type": "array",
+                        "uniqueItems": false
+                    }
+                },
+                "type": "object"
+            },
+            "internal_httpapi.TrashPathsResponse": {
+                "properties": {
+                    "failed": {
+                        "items": {
+                            "$ref": "#/components/schemas/internal_httpapi.TrashPathFailure"
+                        },
+                        "type": "array",
+                        "uniqueItems": false
+                    },
+                    "ok": {
+                        "items": {
+                            "type": "string"
+                        },
+                        "type": "array",
+                        "uniqueItems": false
+                    }
+                },
+                "type": "object"
+            },
             "internal_httpapi.TrashSettingsResponse": {
                 "properties": {
                     "enabled": {
@@ -830,6 +872,24 @@
                     },
                     "retentionDays": {
                         "type": "integer"
+                    }
+                },
+                "type": "object"
+            },
+            "internal_httpapi.TrashTreeResponse": {
+                "properties": {
+                    "children": {
+                        "items": {
+                            "$ref": "#/components/schemas/sudoStream_internal_mediafs.TrashTreeEntry"
+                        },
+                        "type": "array",
+                        "uniqueItems": false
+                    },
+                    "isDir": {
+                        "type": "boolean"
+                    },
+                    "path": {
+                        "type": "string"
                     }
                 },
                 "type": "object"
@@ -1620,6 +1680,23 @@
                 },
                 "type": "object"
             },
+            "sudoStream_internal_mediafs.TrashTreeEntry": {
+                "properties": {
+                    "isDir": {
+                        "type": "boolean"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "relPath": {
+                        "type": "string"
+                    },
+                    "size": {
+                        "type": "integer"
+                    }
+                },
+                "type": "object"
+            },
             "sudoStream_internal_metadata.FilenameHint": {
                 "properties": {
                     "episode": {
@@ -2173,7 +2250,7 @@
     "info": {
         "description": "HTTP API for browsing and streaming media files.",
         "title": "sudoStream API",
-        "version": "0.7.0"
+        "version": "0.8.0"
     },
     "externalDocs": {
         "description": "",
@@ -4087,6 +4164,80 @@
                 ]
             }
         },
+        "/api/admin/trash/{id}/purge-path": {
+            "post": {
+                "parameters": [
+                    {
+                        "description": "Trash item id",
+                        "in": "path",
+                        "name": "id",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/internal_httpapi.TrashPathsRequest",
+                                "summary": "body",
+                                "description": "Relative paths inside the item"
+                            }
+                        }
+                    },
+                    "description": "Relative paths inside the item",
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/internal_httpapi.TrashPathsResponse"
+                                }
+                            }
+                        },
+                        "description": "OK"
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/internal_httpapi.ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "Bad Request"
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/internal_httpapi.ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "Not Found"
+                    },
+                    "503": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/internal_httpapi.ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "Service Unavailable"
+                    }
+                },
+                "summary": "Delete paths inside a trash item forever",
+                "tags": [
+                    "admin"
+                ]
+            }
+        },
         "/api/admin/trash/{id}/restore": {
             "post": {
                 "parameters": [
@@ -4133,6 +4284,139 @@
                     }
                 },
                 "summary": "Restore a deleted item",
+                "tags": [
+                    "admin"
+                ]
+            }
+        },
+        "/api/admin/trash/{id}/restore-path": {
+            "post": {
+                "parameters": [
+                    {
+                        "description": "Trash item id",
+                        "in": "path",
+                        "name": "id",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/internal_httpapi.TrashPathsRequest",
+                                "summary": "body",
+                                "description": "Relative paths inside the item"
+                            }
+                        }
+                    },
+                    "description": "Relative paths inside the item",
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/internal_httpapi.TrashPathsResponse"
+                                }
+                            }
+                        },
+                        "description": "OK"
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/internal_httpapi.ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "Bad Request"
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/internal_httpapi.ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "Not Found"
+                    },
+                    "503": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/internal_httpapi.ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "Service Unavailable"
+                    }
+                },
+                "summary": "Restore paths inside a trash item",
+                "tags": [
+                    "admin"
+                ]
+            }
+        },
+        "/api/admin/trash/{id}/tree": {
+            "get": {
+                "parameters": [
+                    {
+                        "description": "Trash item id",
+                        "in": "path",
+                        "name": "id",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Relative path inside the item",
+                        "in": "query",
+                        "name": "path",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/internal_httpapi.TrashTreeResponse"
+                                }
+                            }
+                        },
+                        "description": "OK"
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/internal_httpapi.ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "Not Found"
+                    },
+                    "503": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/internal_httpapi.ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "Service Unavailable"
+                    }
+                },
+                "summary": "Browse inside a trash item",
                 "tags": [
                     "admin"
                 ]

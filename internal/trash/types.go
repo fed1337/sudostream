@@ -15,12 +15,20 @@ var (
 	ErrSettingsUnavailable = errors.New("trash settings store unavailable")
 	// ErrInvalidRetention is returned when retentionDays is out of range.
 	ErrInvalidRetention = errors.New("invalid retentionDays")
+	// ErrPathsRequired is returned when a partial op receives an empty paths list.
+	ErrPathsRequired = errors.New("paths required")
+	// ErrTooManyPaths is returned when paths exceed the bulk cap.
+	ErrTooManyPaths = errors.New("too many paths")
+	// ErrOverlappingPaths is returned when one path is a prefix of another in the same request.
+	ErrOverlappingPaths = errors.New("overlapping paths")
 )
 
 const (
 	settingsKey          = "recycle_bin"
 	defaultRetentionDays = 1
 	maxRetentionDays     = 36500
+	// MaxBulkPaths caps partial restore/purge path lists (same as E-50 id bulk).
+	MaxBulkPaths = 100
 )
 
 // Item is one recycle-bin operation (file or folder root).
@@ -43,6 +51,18 @@ type ItemFailure struct {
 type BatchResult struct {
 	OK     []string
 	Failed []ItemFailure
+}
+
+// PathFailure is one relative path that failed in a partial restore/purge.
+type PathFailure struct {
+	Path string
+	Err  error
+}
+
+// PathBatchResult is the outcome of RestorePaths / PurgePaths.
+type PathBatchResult struct {
+	OK     []string
+	Failed []PathFailure
 }
 
 // Settings is stored under settings.key = recycle_bin.

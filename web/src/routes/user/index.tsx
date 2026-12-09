@@ -2,8 +2,7 @@ import { useTranslation } from "react-i18next";
 
 import { ChangeEmailForm } from "@/components/account/change-email-form";
 import { ChangePasswordForm } from "@/components/account/change-password-form";
-import { LanguagePreferencesSection } from "@/components/account/language-preferences-section";
-import { PlayerFeatureToggles } from "@/components/account/player-feature-toggles";
+import { PlaybackSettingsSection } from "@/components/account/playback-settings-section";
 import { SessionsSection } from "@/components/account/sessions-section";
 import { TwoFactorSection } from "@/components/account/two-factor-section";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -76,16 +75,18 @@ export default function UserIndexPage() {
           <CardContent className="flex flex-col gap-4">
             <div className="flex items-center gap-3">
               <Avatar className="size-12">
-                <AvatarFallback className="text-base">
+                <AvatarFallback className="text-base md:text-lg">
                   {avatarInitialFromEmail(email)}
                 </AvatarFallback>
               </Avatar>
               <div className="min-w-0">
                 <p className="truncate font-medium">{displayName}</p>
-                <p className="truncate text-sm text-muted-foreground">{email || "—"}</p>
+                <p className="truncate text-sm text-muted-foreground md:text-base">
+                  {email || "—"}
+                </p>
               </div>
             </div>
-            <dl className="flex flex-col gap-3 text-sm">
+            <dl className="flex flex-col gap-3 text-sm md:text-base">
               <div className="flex justify-between gap-4">
                 <dt className="text-muted-foreground">{t("account.displayName")}</dt>
                 <dd className="truncate font-medium">{displayName}</dd>
@@ -112,18 +113,15 @@ export default function UserIndexPage() {
           </CardContent>
         </Card>
 
-        <PlayerFeatureToggles />
-      </div>
-
-      <div className="grid gap-6 lg:grid-cols-2 lg:items-stretch">
-        <LanguagePreferencesSection />
-        <TwoFactorSection />
+        <ChangeEmailForm />
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2 lg:items-stretch">
         <ChangePasswordForm />
-        <ChangeEmailForm />
+        <TwoFactorSection />
       </div>
+
+      <PlaybackSettingsSection />
 
       <SessionsSection />
     </div>

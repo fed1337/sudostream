@@ -4166,8 +4166,8 @@ paths:
       - home
   /api/me/playback-preferences:
     get:
-      description: Returns audio language priority (max 3) and auto-skip / auto-next
-        toggles.
+      description: Returns audio language priority (empty disables preference) and
+        auto-skip / auto-next toggles.
       responses:
         "200":
           content:

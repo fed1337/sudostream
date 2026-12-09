@@ -2,7 +2,6 @@ package auth_test
 
 import (
 	"context"
-	"errors"
 	"sudoStream/internal/auth"
 	"testing"
 
@@ -55,11 +54,14 @@ func TestService_PlaybackPreferences(t *testing.T) {
 			t.Fatalf("reloaded toggles: %+v", prefs)
 		}
 
-		_, err = service.UpdatePlaybackPreferences(ctx, admin.ID, auth.PlaybackPreferences{
+		savedMany, err := service.UpdatePlaybackPreferences(ctx, admin.ID, auth.PlaybackPreferences{
 			AudioLanguages: []string{"en", "ru", "de", "fr"},
 		})
-		if !errors.Is(err, auth.ErrInvalidAudioLanguagePrefs) {
-			t.Fatalf("expected ErrInvalidAudioLanguagePrefs, got %v", err)
+		if err != nil {
+			t.Fatalf("save many langs: %v", err)
+		}
+		if len(savedMany.AudioLanguages) != 4 {
+			t.Fatalf("expected 4 langs, got %+v", savedMany.AudioLanguages)
 		}
 
 		_, err = service.PlaybackAudioLanguages(ctx, "00000000-0000-0000-0000-000000000099")

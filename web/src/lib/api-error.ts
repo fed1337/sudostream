@@ -11,7 +11,6 @@ export const API_ERROR_SLUGS: Record<string, string> = {
   "admin access required": "adminAccessRequired",
   "admin users have implicit full access": "adminUsersHaveImplicitFullAccess",
   "at least one permission is required": "atLeastOnePermissionIsRequired",
-  "audio language list exceeds maximum of 3": "audioLanguageListExceedsMaximumOf3",
   "auth unavailable": "authUnavailable",
   "authentication required": "authenticationRequired",
   "browse failed": "browseFailed",

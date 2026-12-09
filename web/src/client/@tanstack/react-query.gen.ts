@@ -1821,7 +1821,7 @@ export const getApiMePlaybackPreferencesQueryKey = (options?: Options<GetApiMePl
 /**
  * Get playback preferences
  *
- * Returns audio language priority (max 3) and auto-skip / auto-next toggles.
+ * Returns audio language priority (empty disables preference) and auto-skip / auto-next toggles.
  */
 export const getApiMePlaybackPreferencesOptions = (options?: Options<GetApiMePlaybackPreferencesData>) => queryOptions<GetApiMePlaybackPreferencesResponse, GetApiMePlaybackPreferencesError, GetApiMePlaybackPreferencesResponse, ReturnType<typeof getApiMePlaybackPreferencesQueryKey>>({
   queryFn: async ({ queryKey, signal }) => {

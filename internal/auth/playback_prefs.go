@@ -7,13 +7,7 @@ import (
 	"strings"
 )
 
-const maxAudioLanguagePrefs = 3
-
-var (
-	// ErrInvalidAudioLanguagePrefs is returned when more than three languages are supplied.
-	ErrInvalidAudioLanguagePrefs = errors.New("audio language list exceeds maximum of 3")
-	errPlaybackStoreUnavailable  = errors.New("auth store unavailable")
-)
+var errPlaybackStoreUnavailable = errors.New("auth store unavailable")
 
 // PlaybackPreferences holds per-user playback defaults (E-28 + E-45).
 type PlaybackPreferences struct {
@@ -56,16 +50,13 @@ func (s *Service) UpdatePlaybackPreferences(
 	userID string,
 	prefs PlaybackPreferences,
 ) (PlaybackPreferences, error) {
-	normalized, err := NormalizePlaybackPreferences(prefs)
-	if err != nil {
-		return PlaybackPreferences{}, err
-	}
+	normalized := NormalizePlaybackPreferences(prefs)
 
 	if s.store == nil {
 		return PlaybackPreferences{}, errPlaybackStoreUnavailable
 	}
 
-	err = s.store.SavePlaybackPreferences(ctx, userID, normalized)
+	err := s.store.SavePlaybackPreferences(ctx, userID, normalized)
 	if err != nil {
 		return PlaybackPreferences{}, fmt.Errorf("save playback preferences: %w", err)
 	}
@@ -73,23 +64,26 @@ func (s *Service) UpdatePlaybackPreferences(
 	return normalized, nil
 }
 
-// NormalizePlaybackPreferences validates and normalizes audio language codes; bools pass through.
-func NormalizePlaybackPreferences(prefs PlaybackPreferences) (PlaybackPreferences, error) {
+// NormalizePlaybackPreferences trims/lowercases codes, drops empties, and de-duplicates
+// while preserving order. An empty list disables audio-language preference.
+func NormalizePlaybackPreferences(prefs PlaybackPreferences) PlaybackPreferences {
 	langs := make([]string, 0, len(prefs.AudioLanguages))
+	seen := make(map[string]struct{}, len(prefs.AudioLanguages))
 	for _, raw := range prefs.AudioLanguages {
 		lang := strings.ToLower(strings.TrimSpace(raw))
 		if lang == "" {
 			continue
 		}
-		langs = append(langs, lang)
-		if len(langs) > maxAudioLanguagePrefs {
-			return PlaybackPreferences{}, ErrInvalidAudioLanguagePrefs
+		if _, ok := seen[lang]; ok {
+			continue
 		}
+		seen[lang] = struct{}{}
+		langs = append(langs, lang)
 	}
 
 	return PlaybackPreferences{
 		AudioLanguages:  langs,
 		AutoSkipIntro:   prefs.AutoSkipIntro,
 		AutoNextEpisode: prefs.AutoNextEpisode,
-	}, nil
+	}
 }

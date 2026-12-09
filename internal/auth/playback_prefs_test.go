@@ -11,17 +11,14 @@ import (
 func TestNormalizePlaybackPreferences(t *testing.T) {
 	t.Parallel()
 
-	allure.Test(t, "accepts up to three languages", func(a *allure.Context) {
+	allure.Test(t, "accepts more than three languages in priority order", func(a *allure.Context) {
 		t := a.T()
-		got, err := NormalizePlaybackPreferences(PlaybackPreferences{
-			AudioLanguages:  []string{" EN ", "ru", "jpn"},
+		got := NormalizePlaybackPreferences(PlaybackPreferences{
+			AudioLanguages:  []string{" EN ", "ru", "jpn", "de", "fr"},
 			AutoSkipIntro:   true,
 			AutoNextEpisode: true,
 		})
-		if err != nil {
-			t.Fatalf("normalize: %v", err)
-		}
-		if len(got.AudioLanguages) != 3 || got.AudioLanguages[0] != "en" {
+		if len(got.AudioLanguages) != 5 || got.AudioLanguages[0] != "en" || got.AudioLanguages[4] != "fr" {
 			t.Fatalf("got %+v", got.AudioLanguages)
 		}
 		if !got.AutoSkipIntro || !got.AutoNextEpisode {
@@ -29,24 +26,21 @@ func TestNormalizePlaybackPreferences(t *testing.T) {
 		}
 	})
 
-	allure.Test(t, "rejects more than three languages", func(a *allure.Context) {
+	allure.Test(t, "deduplicates while preserving first occurrence", func(a *allure.Context) {
 		t := a.T()
-		_, err := NormalizePlaybackPreferences(PlaybackPreferences{
-			AudioLanguages: []string{"en", "ru", "de", "fr"},
+		got := NormalizePlaybackPreferences(PlaybackPreferences{
+			AudioLanguages: []string{"en", "ru", "EN", "de"},
 		})
-		if err == nil {
-			t.Fatal("expected error")
+		if len(got.AudioLanguages) != 3 || got.AudioLanguages[1] != "ru" {
+			t.Fatalf("got %+v", got.AudioLanguages)
 		}
 	})
 
 	allure.Test(t, "empty list normalizes to empty slice", func(a *allure.Context) {
 		t := a.T()
-		got, err := NormalizePlaybackPreferences(PlaybackPreferences{
+		got := NormalizePlaybackPreferences(PlaybackPreferences{
 			AudioLanguages: []string{"  ", ""},
 		})
-		if err != nil {
-			t.Fatalf("normalize: %v", err)
-		}
 		if len(got.AudioLanguages) != 0 {
 			t.Fatalf("got %+v", got.AudioLanguages)
 		}

@@ -739,7 +739,7 @@ export const getApiMeFavorites = <ThrowOnError extends boolean = false>(options?
 /**
  * Get playback preferences
  *
- * Returns audio language priority (max 3) and auto-skip / auto-next toggles.
+ * Returns audio language priority (empty disables preference) and auto-skip / auto-next toggles.
  */
 export const getApiMePlaybackPreferences = <ThrowOnError extends boolean = false>(options?: Options<GetApiMePlaybackPreferencesData, ThrowOnError>): RequestResult<GetApiMePlaybackPreferencesResponses, GetApiMePlaybackPreferencesErrors, ThrowOnError> => (options?.client ?? client).get<GetApiMePlaybackPreferencesResponses, GetApiMePlaybackPreferencesErrors, ThrowOnError>({ url: '/api/me/playback-preferences', ...options });
 

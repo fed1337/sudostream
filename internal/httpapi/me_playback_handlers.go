@@ -1,7 +1,6 @@
 package httpapi
 
 import (
-	"errors"
 	"net/http"
 	"sudoStream/internal/auth"
 
@@ -25,7 +24,7 @@ type PatchPlaybackPreferencesRequest struct {
 // getPlaybackPreferences returns the current user's playback preferences.
 //
 //	@Summary		Get playback preferences
-//	@Description	Returns audio language priority (max 3) and auto-skip / auto-next toggles.
+//	@Description	Returns audio language priority (empty disables preference) and auto-skip / auto-next toggles.
 //	@Tags			me
 //	@Produce		json
 //	@Success		200	{object}	PlaybackPreferencesResponse
@@ -104,11 +103,6 @@ func (h *handler) patchPlaybackPreferences(c *gin.Context) {
 		mergePlaybackPreferences(existing, body),
 	)
 	if err != nil {
-		if errors.Is(err, auth.ErrInvalidAudioLanguagePrefs) {
-			c.JSON(http.StatusBadRequest, ErrorResponse{Error: "audio language list exceeds maximum of 3"})
-
-			return
-		}
 		c.JSON(http.StatusInternalServerError, ErrorResponse{Error: "save playback preferences failed"})
 
 		return

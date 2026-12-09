@@ -705,7 +705,7 @@ func (h *handler) playbackSeriesContext(c *gin.Context, mediaPath string) *Playb
 // deleteMedia moves a file or directory into the recycle bin.
 //
 //	@Summary		Delete media file or folder
-//	@Description	Moves a media path into /media/.trash; directories are always recursive
+//	@Description	Moves a media path into the trash root; directories are always recursive
 //	@Tags			media
 //	@Param			path		path	string	true	"Path under media root"
 //	@Param			recursive	query	bool	false	"Ignored for recycle-bin deletes; directories always move as a tree"

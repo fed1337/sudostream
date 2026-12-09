@@ -13,10 +13,11 @@ import (
 func TestService_MoveToTrashPreservesTree(t *testing.T) {
 	t.Parallel()
 
-	allure.Test(t, "MoveToTrash relocates a directory under .trash/<id>", func(a *allure.Context) {
+	allure.Test(t, "MoveToTrash relocates a directory under trashRoot/<id>", func(a *allure.Context) {
 		t := a.T()
 		root := t.TempDir()
-		service, err := mediafs.New(root)
+		trashRoot := t.TempDir()
+		service, err := mediafs.NewWithTrash(root, trashRoot)
 		if err != nil {
 			t.Fatalf("new service: %v", err)
 		}
@@ -39,7 +40,7 @@ func TestService_MoveToTrashPreservesTree(t *testing.T) {
 		if original != "series/show" {
 			t.Fatalf("original: %q", original)
 		}
-		if trashRel != ".trash/"+itemID+"/series/show" {
+		if trashRel != itemID+"/series/show" {
 			t.Fatalf("trash rel: %q", trashRel)
 		}
 
@@ -47,7 +48,7 @@ func TestService_MoveToTrashPreservesTree(t *testing.T) {
 		if !os.IsNotExist(err) {
 			t.Fatal("expected source gone")
 		}
-		_, err = os.Stat(filepath.Join(root, ".trash", itemID, "series", "show", "pilot.mkv"))
+		_, err = os.Stat(filepath.Join(trashRoot, itemID, "series", "show", "pilot.mkv"))
 		if err != nil {
 			t.Fatalf("trashed file: %v", err)
 		}
@@ -151,7 +152,7 @@ func TestService_TrashInfoRoundTrip(t *testing.T) {
 		info := mediafs.TrashInfo{
 			ID:              itemID,
 			OriginalRelPath: "movies/clip.mp4",
-			TrashRelPath:    ".trash/" + itemID + "/movies/clip.mp4",
+			TrashRelPath:    itemID + "/movies/clip.mp4",
 			DeletedAt:       "2026-01-02T03:04:05Z",
 		}
 		err = service.WriteTrashInfo(itemID, info)
@@ -173,6 +174,41 @@ func TestService_TrashInfoRoundTrip(t *testing.T) {
 		}
 		if len(ids) != 1 || ids[0] != itemID {
 			t.Fatalf("ids: %v", ids)
+		}
+	})
+}
+
+func TestService_LegacyTrashRelPathPrefix(t *testing.T) {
+	t.Parallel()
+
+	allure.Test(t, "legacy .trash/<id>/… paths resolve under trashRoot", func(a *allure.Context) {
+		t := a.T()
+		root := t.TempDir()
+		trashRoot := t.TempDir()
+		service, err := mediafs.NewWithTrash(root, trashRoot)
+		if err != nil {
+			t.Fatalf("new service: %v", err)
+		}
+
+		itemID := "55555555-5555-5555-5555-555555555555"
+		legacyRel := ".trash/" + itemID + "/movies/clip.mp4"
+		dest := filepath.Join(trashRoot, itemID, "movies")
+		err = os.MkdirAll(dest, 0o750)
+		if err != nil {
+			t.Fatalf("mkdir: %v", err)
+		}
+		err = os.WriteFile(filepath.Join(dest, "clip.mp4"), []byte("video"), 0o600)
+		if err != nil {
+			t.Fatalf("write: %v", err)
+		}
+
+		got, err := service.TrashFilePath(legacyRel)
+		if err != nil {
+			t.Fatalf("TrashFilePath: %v", err)
+		}
+		want := filepath.Join(trashRoot, itemID, "movies", "clip.mp4")
+		if got != want {
+			t.Fatalf("path: got %q want %q", got, want)
 		}
 	})
 }

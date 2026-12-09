@@ -27,4 +27,5 @@ services:
       SUDOSTREAM_JWT_SECRET: "24c8358af47c83aa534258a9b23f16478d85657d2d17d663c3771a0dea5242f3"
       GIN_MODE: debug
     volumes:
-      - ./media:/media:rw
+      - ./media:/media
+      - ./trash:/trash

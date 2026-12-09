@@ -77,7 +77,7 @@ Mapped folders become permissioned collections; the on-disk tree stays visible i
 | **Root** | Path relative to `/media`; exclusive — no overlapping ownership |
 | **Unassigned** | On disk but hidden from browse/search until attached |
 
-Non-admins get per-library **create / read / update / delete** access. Admins bypass. Soft-delete goes to `/media/.trash` with path preserved.
+Non-admins get per-library **create / read / update / delete** access. Admins bypass. Soft-delete goes to `/trash` with path preserved.
 
 ### Library Types
 
@@ -211,5 +211,5 @@ ContentDirectory lists catalog + files the TV user can read. Streams are signed 
 | **Tone mapping** | HDR/wide → SDR for the 8-bit HLS ladder |
 | **Downmix** | Surround → stereo on remux/encode AAC only |
 | **Continue / watch state** | Per-user per-file playback position|
-| **Trash** | Soft-delete under `/media/.trash` with path preserved |
+| **Trash** | Soft-delete under `/trash` with path preserved |
 | **Scheduled jobs** | Scheduled or Run now jobs|

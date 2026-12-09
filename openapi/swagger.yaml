@@ -4322,7 +4322,8 @@ paths:
       - home
   /api/media/{path}:
     delete:
-      description: Moves a media path into /media/.trash; directories are always recursive
+      description: Moves a media path into the trash root; directories are always
+        recursive
       parameters:
       - description: Path under media root
         in: path

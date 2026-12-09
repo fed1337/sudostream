@@ -131,8 +131,8 @@ FROM debian:trixie-slim AS runtime-prep
 ARG APP_UID=65532
 ARG APP_GID=65532
 
-RUN mkdir -p /var/lib/sudostream/cache/thumbs /var/lib/sudostream/cache/hls /var/lib/sudostream/logs \
-    && chown -R "${APP_UID}:${APP_GID}" /var/lib/sudostream
+RUN mkdir -p /var/lib/sudostream/cache/thumbs /var/lib/sudostream/cache/hls /var/lib/sudostream/logs /trash \
+    && chown -R "${APP_UID}:${APP_GID}" /var/lib/sudostream /trash
 
 FROM gcr.io/distroless/cc-debian13:${DISTROLESS_TAG}
 
@@ -166,6 +166,7 @@ ENV GIN_MODE=release
 COPY --from=ffmpeg --chown=${APP_UID}:${APP_GID} /opt/ffmpeg/ffmpeg /opt/ffmpeg/ffprobe /usr/local/bin/
 COPY --from=builder --chown=${APP_UID}:${APP_GID} /out/sudostream /usr/local/bin/sudostream
 COPY --from=runtime-prep --chown=${APP_UID}:${APP_GID} /var/lib/sudostream /var/lib/sudostream
+COPY --from=runtime-prep --chown=${APP_UID}:${APP_GID} /trash /trash
 COPY --from=hw-prep --chown=${APP_UID}:${APP_GID} /opt/hw-install/usr /usr
 
 USER ${APP_UID}:${APP_GID}

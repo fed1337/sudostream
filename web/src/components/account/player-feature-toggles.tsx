@@ -5,20 +5,17 @@ import { Controller, useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 
+import { getApiMePlaybackPreferencesOptions } from "@/client/@tanstack/react-query.gen";
+import { patchApiMePlaybackPreferences } from "@/client/sdk.gen";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
+import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { extractApiErrorMessage, translateApiError } from "@/lib/api-error";
-import { getApiMePlaybackPreferencesOptions } from "@/client/@tanstack/react-query.gen";
-import { patchApiMePlaybackPreferences } from "@/client/sdk.gen";
 
-const MAX_LANGS = 3;
-
-export function PlaybackPreferencesSection() {
+export function PlayerFeatureToggles() {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const prefsQuery = useQuery({
@@ -28,9 +25,6 @@ export function PlaybackPreferencesSection() {
   const schema = useMemo(
     () =>
       z.object({
-        lang1: z.string().max(16),
-        lang2: z.string().max(16),
-        lang3: z.string().max(16),
         autoSkipIntro: z.boolean(),
         autoNextEpisode: z.boolean(),
       }),
@@ -41,9 +35,6 @@ export function PlaybackPreferencesSection() {
   const form = useForm<Values>({
     resolver: zodResolver(schema),
     defaultValues: {
-      lang1: "",
-      lang2: "",
-      lang3: "",
       autoSkipIntro: false,
       autoNextEpisode: false,
     },
@@ -54,11 +45,7 @@ export function PlaybackPreferencesSection() {
     if (!data) {
       return;
     }
-    const langs = data.audioLanguages ?? [];
     form.reset({
-      lang1: langs[0] ?? "",
-      lang2: langs[1] ?? "",
-      lang3: langs[2] ?? "",
       autoSkipIntro: Boolean(data.autoSkipIntro),
       autoNextEpisode: Boolean(data.autoNextEpisode),
     });
@@ -66,12 +53,8 @@ export function PlaybackPreferencesSection() {
 
   const saveMutation = useMutation({
     mutationFn: async (values: Values) => {
-      const audioLanguages = [values.lang1, values.lang2, values.lang3]
-        .map((value) => value.trim())
-        .filter((value) => value.length > 0);
       const response = await patchApiMePlaybackPreferences({
         body: {
-          audioLanguages,
           autoSkipIntro: values.autoSkipIntro,
           autoNextEpisode: values.autoNextEpisode,
         },
@@ -84,11 +67,7 @@ export function PlaybackPreferencesSection() {
       return response.data;
     },
     onSuccess: (data) => {
-      const langs = data.audioLanguages ?? [];
       form.reset({
-        lang1: langs[0] ?? "",
-        lang2: langs[1] ?? "",
-        lang3: langs[2] ?? "",
         autoSkipIntro: Boolean(data.autoSkipIntro),
         autoNextEpisode: Boolean(data.autoNextEpisode),
       });
@@ -98,13 +77,11 @@ export function PlaybackPreferencesSection() {
     },
   });
 
-  const errors = form.formState.errors;
-
   return (
-    <Card>
+    <Card className="h-full">
       <CardHeader>
-        <CardTitle className="text-lg">{t("account.playbackPreferences")}</CardTitle>
-        <CardDescription>{t("account.playbackPreferencesDescription")}</CardDescription>
+        <CardTitle className="text-lg">{t("account.playerFeatures")}</CardTitle>
+        <CardDescription>{t("account.playerFeaturesDescription")}</CardDescription>
       </CardHeader>
       <CardContent>
         <form
@@ -165,31 +142,6 @@ export function PlaybackPreferencesSection() {
               </div>
             </Field>
             <FieldDescription>{t("account.autoNextEpisodeDescription")}</FieldDescription>
-
-            {(
-              [
-                { id: "audio-lang-1", name: "lang1" as const },
-                { id: "audio-lang-2", name: "lang2" as const },
-                { id: "audio-lang-3", name: "lang3" as const },
-              ] as const
-            ).map((field, index) => (
-              <Field key={field.id} data-invalid={Boolean(errors[field.name])}>
-                <FieldLabel htmlFor={field.id}>
-                  {t("account.audioLanguagePriority", { rank: index + 1 })}
-                </FieldLabel>
-                <Input
-                  id={field.id}
-                  placeholder={t("account.audioLanguagePlaceholder")}
-                  maxLength={16}
-                  aria-invalid={Boolean(errors[field.name])}
-                  {...form.register(field.name)}
-                />
-                <FieldError errors={[errors[field.name]]} />
-              </Field>
-            ))}
-            <FieldDescription>
-              {t("account.playbackPreferencesHint", { max: MAX_LANGS })}
-            </FieldDescription>
           </FieldGroup>
           <Button type="submit" disabled={saveMutation.isPending || prefsQuery.isLoading}>
             {saveMutation.isPending ? <Spinner data-icon="inline-start" /> : null}

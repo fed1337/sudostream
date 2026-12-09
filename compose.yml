@@ -38,6 +38,7 @@ services:
       SUDOSTREAM_SMTP_FROM: "sudostream@router.lan"
       SUDOSTREAM_SMTP_FROM_NAME: "sudoStream"
       SUDOSTREAM_COOKIE_SECURE: "false"
+      SUDOSTREAM_TRASH_ROOT: "/trash"
       # OIDC SSO (optional)
       # SUDOSTREAM_OIDC_ENABLED: "false"
       # SUDOSTREAM_OIDC_ISSUER_URL: ""
@@ -84,6 +85,7 @@ services:
       SUDOSTREAM_ANIDB_PASSWORD: ""
     volumes:
       - ./media:/media:ro
+      - ./trash:/trash
       - ./cache:/var/lib/sudostream/cache
       - ./logs:/var/lib/sudostream/logs
     restart: unless-stopped

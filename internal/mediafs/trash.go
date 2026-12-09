@@ -4,23 +4,28 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path"
 	"path/filepath"
 	"sort"
 	"strings"
+
+	"github.com/google/uuid"
 )
 
 const (
-	// TrashDirName is the media-root folder that holds recycled items.
-	TrashDirName  = ".trash"
-	trashInfoName = "info.json"
-	dirPerm       = 0o750
-	filePerm      = 0o600
+	// TrashDirName is the legacy media-root folder name and the test default trash leaf.
+	TrashDirName = ".trash"
+	// DefaultTrashRoot is the container recycle-bin path (bind-mount separately from /media).
+	DefaultTrashRoot = "/trash"
+	trashInfoName    = "info.json"
+	dirPerm          = 0o750
+	filePerm         = 0o600
 )
 
 var (
-	// ErrTrashForbidden is returned when deleting the media root or anything under .trash.
+	// ErrTrashForbidden is returned when deleting the media root or a leftover media/.trash path.
 	ErrTrashForbidden = errors.New("cannot delete trash or media root")
 	// ErrRestoreConflict is returned when the original path already exists.
 	ErrRestoreConflict = errors.New("restore destination exists")
@@ -38,7 +43,7 @@ type TrashInfo struct {
 	DeletedBy       string `json:"deletedBy,omitempty"`
 }
 
-// MoveToTrash relocates a file or directory under .trash/<itemID>/<original rel path>.
+// MoveToTrash relocates a file or directory under trashRoot/<itemID>/<original rel path>.
 func (s *Service) MoveToTrash(rawPath, itemID string) (string, string, error) {
 	err := validateTrashItemID(itemID)
 	if err != nil {
@@ -49,7 +54,7 @@ func (s *Service) MoveToTrash(rawPath, itemID string) (string, string, error) {
 	if err != nil {
 		return "", "", err
 	}
-	if relPath == "" || isTrashRelPath(relPath) {
+	if relPath == "" || isMediaDotTrashRel(relPath) {
 		return "", "", ErrTrashForbidden
 	}
 
@@ -58,8 +63,8 @@ func (s *Service) MoveToTrash(rawPath, itemID string) (string, string, error) {
 		return "", "", fmt.Errorf("stat trash source: %w", err)
 	}
 
-	trashRel := path.Join(TrashDirName, itemID, relPath)
-	destFull, _, err := s.resolve(trashRel)
+	trashRel := path.Join(itemID, relPath)
+	destFull, err := s.resolveTrashAbs(trashRel)
 	if err != nil {
 		return "", "", err
 	}
@@ -85,8 +90,7 @@ func (s *Service) RestoreFromTrash(originalRel, trashRel, itemID string) error {
 	}
 
 	originalRel = filepath.ToSlash(strings.TrimPrefix(originalRel, "/"))
-	trashRel = filepath.ToSlash(strings.TrimPrefix(trashRel, "/"))
-	if originalRel == "" || isTrashRelPath(originalRel) || !isTrashRelPath(trashRel) {
+	if originalRel == "" || isMediaDotTrashRel(originalRel) || !isTrashRelPath(trashRel) {
 		return ErrInvalidPath
 	}
 
@@ -109,7 +113,7 @@ func (s *Service) RestoreFromTrash(originalRel, trashRel, itemID string) error {
 }
 
 func (s *Service) resolveRestorePaths(originalRel, trashRel string) (string, string, error) {
-	srcFull, _, err := s.resolve(trashRel)
+	srcFull, err := s.resolveTrashAbs(trashRel)
 	if err != nil {
 		return "", "", err
 	}
@@ -137,14 +141,14 @@ func (s *Service) resolveRestorePaths(originalRel, trashRel string) (string, str
 	return srcFull, destFull, nil
 }
 
-// RemoveTrashItem deletes .trash/<itemID> including info.json.
+// RemoveTrashItem deletes trashRoot/<itemID> including info.json.
 func (s *Service) RemoveTrashItem(itemID string) error {
 	err := validateTrashItemID(itemID)
 	if err != nil {
 		return err
 	}
 
-	fullPath, _, err := s.resolve(path.Join(TrashDirName, itemID))
+	fullPath, err := s.resolveTrashAbs(itemID)
 	if err != nil {
 		return err
 	}
@@ -157,14 +161,14 @@ func (s *Service) RemoveTrashItem(itemID string) error {
 	return nil
 }
 
-// WriteTrashInfo stores info.json under .trash/<itemID>/.
+// WriteTrashInfo stores info.json under trashRoot/<itemID>/.
 func (s *Service) WriteTrashInfo(itemID string, info TrashInfo) error {
 	err := validateTrashItemID(itemID)
 	if err != nil {
 		return err
 	}
 
-	dirFull, _, err := s.resolve(path.Join(TrashDirName, itemID))
+	dirFull, err := s.resolveTrashAbs(itemID)
 	if err != nil {
 		return err
 	}
@@ -179,7 +183,7 @@ func (s *Service) WriteTrashInfo(itemID string, info TrashInfo) error {
 	}
 
 	infoPath := filepath.Join(dirFull, trashInfoName)
-	// #nosec G304 -- infoPath is under media root after Service.resolve
+	// #nosec G304 -- infoPath is under trash root after resolveTrashAbs
 	err = os.WriteFile(infoPath, payload, filePerm)
 	if err != nil {
 		return fmt.Errorf("write trash info: %w", err)
@@ -195,13 +199,13 @@ func (s *Service) ReadTrashInfo(itemID string) (TrashInfo, error) {
 		return TrashInfo{}, err
 	}
 
-	dirFull, _, err := s.resolve(path.Join(TrashDirName, itemID))
+	dirFull, err := s.resolveTrashAbs(itemID)
 	if err != nil {
 		return TrashInfo{}, err
 	}
 
 	infoPath := filepath.Join(dirFull, trashInfoName)
-	// #nosec G304 -- infoPath is under media root after Service.resolve
+	// #nosec G304 -- infoPath is under trash root after resolveTrashAbs
 	payload, err := os.ReadFile(infoPath)
 	if err != nil {
 		return TrashInfo{}, fmt.Errorf("read trash info: %w", err)
@@ -216,14 +220,9 @@ func (s *Service) ReadTrashInfo(itemID string) (TrashInfo, error) {
 	return info, nil
 }
 
-// ListTrashItemIDs returns UUID directory names under .trash.
+// ListTrashItemIDs returns UUID directory names under the trash root.
 func (s *Service) ListTrashItemIDs() ([]string, error) {
-	dirFull, _, err := s.resolve(TrashDirName)
-	if err != nil {
-		return nil, err
-	}
-
-	entries, err := os.ReadDir(dirFull)
+	entries, err := os.ReadDir(s.trashRoot)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			return nil, nil
@@ -246,17 +245,108 @@ func (s *Service) ListTrashItemIDs() ([]string, error) {
 	return ids, nil
 }
 
-func isTrashRelPath(relPath string) bool {
+// TrashFilePath resolves a stored trashRelPath to an absolute file path under trashRoot.
+func (s *Service) TrashFilePath(trashRel string) (string, error) {
+	fullPath, err := s.resolveTrashAbs(trashRel)
+	if err != nil {
+		return "", err
+	}
+	info, err := os.Stat(fullPath)
+	if err != nil {
+		return "", fmt.Errorf("stat trash file path: %w", err)
+	}
+	if info.IsDir() {
+		return "", fs.ErrInvalid
+	}
+
+	return fullPath, nil
+}
+
+// TrashDirPath resolves a stored trashRelPath to an absolute directory under trashRoot.
+func (s *Service) TrashDirPath(trashRel string) (string, error) {
+	fullPath, err := s.resolveTrashAbs(trashRel)
+	if err != nil {
+		return "", err
+	}
+	info, err := os.Stat(fullPath)
+	if err != nil {
+		return "", fmt.Errorf("stat trash directory path: %w", err)
+	}
+	if !info.IsDir() {
+		return "", fs.ErrInvalid
+	}
+
+	return fullPath, nil
+}
+
+// isMediaDotTrashRel forbids operating on a leftover .trash tree under the media root.
+func isMediaDotTrashRel(relPath string) bool {
 	relPath = filepath.ToSlash(strings.TrimPrefix(relPath, "/"))
 
 	return relPath == TrashDirName || strings.HasPrefix(relPath, TrashDirName+"/")
 }
 
-func validateTrashItemID(itemID string) error {
-	if itemID == "" || strings.Contains(itemID, "/") || strings.Contains(itemID, "..") {
-		return ErrInvalidPath
+// isTrashRelPath reports whether rel is a recycle-bin store path (itemID/... or legacy .trash/...).
+func isTrashRelPath(relPath string) bool {
+	_, err := trashStoreRel(relPath)
+
+	return err == nil
+}
+
+// trashStoreRel normalizes DB/API trash paths to itemID[/...] under trashRoot.
+func trashStoreRel(trashRel string) (string, error) {
+	rel := filepath.ToSlash(strings.TrimPrefix(strings.TrimSpace(trashRel), "/"))
+	if rel == "" || strings.Contains(rel, "\x00") {
+		return "", ErrInvalidPath
 	}
-	if strings.Contains(itemID, string(os.PathSeparator)) {
+	if rel == TrashDirName {
+		return "", ErrInvalidPath
+	}
+	if after, ok := strings.CutPrefix(rel, TrashDirName+"/"); ok {
+		rel = after
+	}
+	clean := path.Clean(rel)
+	if clean == "." || clean == ".." || strings.HasPrefix(clean, "../") {
+		return "", ErrInvalidPath
+	}
+	itemID, _, _ := strings.Cut(clean, "/")
+	if validateTrashItemID(itemID) != nil {
+		return "", ErrInvalidPath
+	}
+
+	return clean, nil
+}
+
+func (s *Service) resolveTrashAbs(trashRel string) (string, error) {
+	storeRel, err := trashStoreRel(trashRel)
+	if err != nil {
+		return "", err
+	}
+	candidate := filepath.Join(s.trashRoot, filepath.FromSlash(storeRel))
+	absCandidate, err := filepath.Abs(candidate)
+	if err != nil {
+		return "", fmt.Errorf("abs trash candidate: %w", err)
+	}
+	if !isWithinRoot(s.trashRoot, absCandidate) {
+		return "", ErrPathOutsideRoot
+	}
+	resolved := absCandidate
+	target, evalErr := filepath.EvalSymlinks(absCandidate)
+	if evalErr == nil {
+		resolved = target
+	} else if !errors.Is(evalErr, os.ErrNotExist) {
+		return "", fmt.Errorf("resolve trash candidate symlinks: %w", evalErr)
+	}
+	if !isWithinRoot(s.trashRoot, resolved) {
+		return "", ErrPathOutsideRoot
+	}
+
+	return resolved, nil
+}
+
+func validateTrashItemID(itemID string) error {
+	_, err := uuid.Parse(itemID)
+	if err != nil {
 		return ErrInvalidPath
 	}
 
@@ -318,7 +408,7 @@ func (s *Service) RestoreTrashPath(itemID, originalRelRoot, trashRelRoot, relIns
 
 	originalRelRoot = filepath.ToSlash(strings.TrimPrefix(originalRelRoot, "/"))
 	trashRelRoot = filepath.ToSlash(strings.TrimPrefix(trashRelRoot, "/"))
-	if originalRelRoot == "" || isTrashRelPath(originalRelRoot) || !isTrashRelPath(trashRelRoot) {
+	if originalRelRoot == "" || isMediaDotTrashRel(originalRelRoot) || !isTrashRelPath(trashRelRoot) {
 		return ErrInvalidPath
 	}
 
@@ -379,14 +469,14 @@ func (s *Service) PurgeTrashPath(itemID, trashRelRoot, relInside string) error {
 	return nil
 }
 
-// TrashItemOnlyInfoLeft reports whether .trash/<id> has no payload left (only info.json or empty).
+// TrashItemOnlyInfoLeft reports whether trashRoot/<id> has no payload left (only info.json or empty).
 func (s *Service) TrashItemOnlyInfoLeft(itemID string) (bool, error) {
 	err := validateTrashItemID(itemID)
 	if err != nil {
 		return false, err
 	}
 
-	dirFull, _, err := s.resolve(path.Join(TrashDirName, itemID))
+	dirFull, err := s.resolveTrashAbs(itemID)
 	if err != nil {
 		return false, err
 	}
@@ -437,42 +527,37 @@ func (s *Service) prepareTrashInside(
 }
 
 func (s *Service) resolveTrashChild(itemID, trashRelRoot, inside string) (string, error) {
-	trashRelRoot = filepath.ToSlash(strings.TrimPrefix(trashRelRoot, "/"))
-	wantPrefix := path.Join(TrashDirName, itemID)
-	if trashRelRoot != wantPrefix && !strings.HasPrefix(trashRelRoot, wantPrefix+"/") {
-		return "", ErrInvalidPath
-	}
-
-	childRel := trashRelRoot
-	if inside != "" {
-		childRel = path.Join(trashRelRoot, inside)
-	}
-	fullPath, relPath, err := s.resolve(childRel)
+	payloadRoot, err := trashStoreRel(trashRelRoot)
 	if err != nil {
 		return "", err
 	}
-	relSlash := filepath.ToSlash(relPath)
-	if relSlash != childRel &&
-		!strings.HasPrefix(relSlash, wantPrefix+"/") &&
-		relSlash != wantPrefix {
-		return "", ErrPathOutsideRoot
+	wantPrefix := itemID
+	if payloadRoot != wantPrefix && !strings.HasPrefix(payloadRoot, wantPrefix+"/") {
+		return "", ErrInvalidPath
 	}
 
-	return fullPath, nil
+	childRel := payloadRoot
+	if inside != "" {
+		childRel = path.Join(payloadRoot, inside)
+	}
+
+	return s.resolveTrashAbs(childRel)
 }
 
 func (s *Service) pruneEmptyTrashParents(itemID, trashRelRoot, startInside string) error {
-	wantPrefix := path.Join(TrashDirName, itemID)
-	payloadRoot := filepath.ToSlash(strings.TrimPrefix(trashRelRoot, "/"))
-	err := s.pruneEmptyInsideChain(itemID, payloadRoot, startInside)
+	payloadRoot, err := trashStoreRel(trashRelRoot)
 	if err != nil {
 		return err
 	}
-	if payloadRoot == wantPrefix {
+	err = s.pruneEmptyInsideChain(itemID, payloadRoot, startInside)
+	if err != nil {
+		return err
+	}
+	if payloadRoot == itemID {
 		return nil
 	}
 
-	return s.pruneEmptyPayloadAncestors(wantPrefix, payloadRoot)
+	return s.pruneEmptyPayloadAncestors(itemID, payloadRoot)
 }
 
 func (s *Service) pruneEmptyInsideChain(itemID, payloadRoot, startInside string) error {
@@ -505,7 +590,7 @@ func (s *Service) pruneEmptyInsideChain(itemID, payloadRoot, startInside string)
 }
 
 func (s *Service) pruneEmptyPayloadAncestors(wantPrefix, payloadRoot string) error {
-	full, _, err := s.resolve(payloadRoot)
+	full, err := s.resolveTrashAbs(payloadRoot)
 	if err != nil {
 		return err
 	}
@@ -520,7 +605,7 @@ func (s *Service) pruneEmptyPayloadAncestors(wantPrefix, payloadRoot string) err
 
 	parentRel := path.Dir(payloadRoot)
 	for parentRel != wantPrefix && strings.HasPrefix(parentRel, wantPrefix+"/") {
-		removed, pruneErr := s.removeIfEmptyDir(parentRel)
+		removed, pruneErr := s.removeIfEmptyTrashDir(parentRel)
 		if pruneErr != nil || !removed {
 			return pruneErr
 		}
@@ -534,8 +619,8 @@ func (s *Service) pruneEmptyPayloadAncestors(wantPrefix, payloadRoot string) err
 	return nil
 }
 
-func (s *Service) removeIfEmptyDir(relPath string) (bool, error) {
-	full, _, err := s.resolve(relPath)
+func (s *Service) removeIfEmptyTrashDir(relPath string) (bool, error) {
+	full, err := s.resolveTrashAbs(relPath)
 	if err != nil {
 		return false, err
 	}

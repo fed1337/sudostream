@@ -74,11 +74,26 @@ type BrowseResponse struct {
 
 // Service provides safe access to media files under a configured root.
 type Service struct {
-	root string
+	root      string
+	trashRoot string
 }
 
 // New creates a media filesystem service rooted at root.
+// Trash defaults to root/.trash (convenient for tests). Production should call
+// NewWithTrash with a separate trash root (container default /trash).
 func New(root string) (*Service, error) {
+	absRoot, err := filepath.Abs(root)
+	if err != nil {
+		return nil, fmt.Errorf("abs media root: %w", err)
+	}
+
+	return NewWithTrash(absRoot, filepath.Join(absRoot, TrashDirName))
+}
+
+// NewWithTrash creates a media service with an explicit recycle-bin root.
+// trashRoot is created if missing. Soft-delete renames into it, so it should
+// share a filesystem with the media volumes you delete from.
+func NewWithTrash(root, trashRoot string) (*Service, error) {
 	absRoot, err := filepath.Abs(root)
 	if err != nil {
 		return nil, fmt.Errorf("abs media root: %w", err)
@@ -97,12 +112,37 @@ func New(root string) (*Service, error) {
 		return nil, fmt.Errorf("resolve media root symlinks: %w", err)
 	}
 
-	return &Service{root: resolvedRoot}, nil
+	absTrash, err := filepath.Abs(trashRoot)
+	if err != nil {
+		return nil, fmt.Errorf("abs trash root: %w", err)
+	}
+	err = os.MkdirAll(absTrash, dirPerm)
+	if err != nil {
+		return nil, fmt.Errorf("create trash root: %w", err)
+	}
+	resolvedTrash, err := filepath.EvalSymlinks(absTrash)
+	if err != nil {
+		return nil, fmt.Errorf("resolve trash root symlinks: %w", err)
+	}
+	if resolvedTrash == resolvedRoot {
+		return nil, fmt.Errorf("%w: trash root cannot equal media root", ErrInvalidPath)
+	}
+
+	return &Service{root: resolvedRoot, trashRoot: resolvedTrash}, nil
 }
 
 // Root returns the absolute media root path.
 func (s *Service) Root() string {
 	return s.root
+}
+
+// TrashRoot returns the absolute recycle-bin root path.
+func (s *Service) TrashRoot() string {
+	if s == nil {
+		return ""
+	}
+
+	return s.trashRoot
 }
 
 // Browse returns folder metadata and immediate children (shallow) for a path under the media root.

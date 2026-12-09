@@ -11,14 +11,15 @@
 | **1900/udp** | SSDP discovery (optional; often needs **host networking**)         |
 | **5432**     | Postgres (sample compose publishes it — lock down on shared hosts) |
 
-| Host (sample) | Container                   | Notes                         |
-|---------------|-----------------------------|-------------------------------|
-| `./media`     | `/media`                    | Library files; `:ro` or `:rw` |
-| `./cache`     | `/var/lib/sudostream/cache` | HLS, thumbs, provider cache   |
-| `./logs`      | `/var/lib/sudostream/logs`  | App logs                      |
+| Host (sample) | Container                   | Notes                                      |
+|---------------|-----------------------------|--------------------------------------------|
+| `./media`     | `/media`                    | Library files; `:rw` required for soft-delete |
+| `./trash`     | `/trash`                    | Recycle bin (`SUDOSTREAM_TRASH_ROOT`)      |
+| `./cache`     | `/var/lib/sudostream/cache` | HLS, thumbs, provider cache                |
+| `./logs`      | `/var/lib/sudostream/logs`  | App logs                                   |
 
 !!! tip "Trash usage"
-    Trash is fixed at **`/media/.trash`** (not configurable).
+    Default trash root is **`/trash`** (override with `SUDOSTREAM_TRASH_ROOT`).
     Soft-delete **renames** into that tree — same filesystem as the source, and writable mounts.
     Multi-bind setups (`/torrents`, photos, … under `/media/…`) need care; see [Install → Trash](install.md#trash).
 
@@ -41,6 +42,7 @@
 | `SUDOSTREAM_TOTP_ENCRYPTION_KEY` | Encrypts stored TOTP secrets (base64 32-byte AES key)                          |
 | `SUDOSTREAM_BASE_URL`            | Canonical public URL (invites, email links). Must match how users reach the UI |
 | `SUDOSTREAM_COOKIE_SECURE`       | `false` only for plain HTTP on a trusted LAN                                   |
+| `SUDOSTREAM_TRASH_ROOT`          | Recycle-bin directory (default `/trash`)                                       |
 
 ### Auth token & mail link TTLs
 

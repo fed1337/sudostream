@@ -100,8 +100,9 @@ func main() { //nolint:funlen,cyclop // composition root wiring
 	exitIfVersionRequested()
 
 	mediaRoot := defaultMediaRoot
+	trashRoot := envOrDefault("SUDOSTREAM_TRASH_ROOT", mediafs.DefaultTrashRoot)
 
-	fsService, err := mediafs.New(mediaRoot)
+	fsService, err := mediafs.NewWithTrash(mediaRoot, trashRoot)
 	if err != nil {
 		log.Fatalf("init media filesystem service: %v", err)
 	}

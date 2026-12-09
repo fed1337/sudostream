@@ -69,24 +69,25 @@ docker compose -f compose.yml -f compose.rockchip.yml up -d
 
 ## Trash
 
-UI delete **moves** (rename) items to `/media/.trash/<id>/<original-relative-path>` — path preserved for restore.
-Restore is the same rename in reverse.
+UI delete **moves** (rename) items to `/trash/<id>/<original-relative-path>` — path preserved for restore.
+Restore is the same rename in reverse. Override the container path with `SUDOSTREAM_TRASH_ROOT`.
 
 That means:
 
 1. Volumes that you delete from must be writable
-2. Something bindin to `/media/.trash` bind must be present and writable
-3. Source and `/media/.trash` must be the same filesystem
-4. `.trash` is reserved — hidden from browse; do not attach it as a library root
+2. A bind to `/trash` (or your `SUDOSTREAM_TRASH_ROOT`) must be present and writable
+3. Source and trash must be the same filesystem (rename; no cross-device copy)
+4. A leftover `/media/.trash` is still hidden from browse — do not attach it as a library root
 
-### One host folder (simplest)
+### Separate trash volume (recommended)
 
 ```yaml
 volumes:
   - /srv/sudostream/media:/media:rw
+  - /srv/sudostream/trash:/trash:rw
 ```
 
-Host layout example: `/srv/sudostream/media/{Movies,Shows,.trash}`.
+Keep media and trash on the same host filesystem (or the same bind target FS) so `rename(2)` succeeds.
 
 ### Several host paths under `/media`
 
@@ -96,7 +97,7 @@ Common when libraries live in different places (`/torrents`, photos, NAS share, 
 volumes:
   - /torrents:/media/Torrents:rw
   - /home/user/photos:/media/Photos:rw
-  - /srv/sudostream/trash:/media/.trash:rw
+  - /srv/sudostream/trash:/trash:rw
 ```
 
 ## Image tags

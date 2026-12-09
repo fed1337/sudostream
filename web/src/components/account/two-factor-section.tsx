@@ -137,9 +137,9 @@ export function TwoFactorSection() {
   });
 
   return (
-    <Card className="w-full">
+    <Card className="h-full w-full">
       <CardHeader>
-        <CardTitle>{t("account.twoFactor")}</CardTitle>
+        <CardTitle className="text-lg">{t("account.twoFactor")}</CardTitle>
         <CardDescription>{t("account.twoFactorDescription")}</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">

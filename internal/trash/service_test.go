@@ -432,7 +432,7 @@ func TestService_NilGuardsAndCorruptSettings(t *testing.T) {
 		item := itemFromInfo(mediafs.TrashInfo{
 			ID:              "11111111-1111-1111-1111-111111111111",
 			OriginalRelPath: "movies/clip.mp4",
-			TrashRelPath:    ".trash/11111111-1111-1111-1111-111111111111/movies/clip.mp4",
+			TrashRelPath:    "11111111-1111-1111-1111-111111111111/movies/clip.mp4",
 		})
 		if item.DeletedAt.IsZero() {
 			t.Fatal("expected deletedAt fallback")

@@ -16,7 +16,7 @@
 | Symptom | Check |
 |---------|--------|
 | Cannot “save tags to file” | `/media` is `:ro` — switch to `:rw` |
-| Soft-delete fails | Trash needs write under `/media/.trash` (same filesystem as source) |
+| Soft-delete fails | Trash needs write under `/trash` (same filesystem as source; `SUDOSTREAM_TRASH_ROOT`) |
 | Empty browse | No library roots / no `read` grant / path outside `/media` |
 
 ## Playback

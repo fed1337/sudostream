@@ -32,12 +32,12 @@ function profileDisplayName(user?: {
   return local || email;
 }
 
-function avatarInitial(user?: { displayName?: string; username?: string; email?: string }): string {
-  const label = profileDisplayName(user);
-  if (label === "—") {
+function avatarInitialFromEmail(email?: string): string {
+  const trimmed = email?.trim();
+  if (!trimmed) {
     return "?";
   }
-  return label[0]?.toUpperCase() ?? "?";
+  return trimmed[0]?.toUpperCase() ?? "?";
 }
 
 export default function UserIndexPage() {
@@ -75,9 +75,9 @@ export default function UserIndexPage() {
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
             <div className="flex items-center gap-3">
-              <Avatar className="size-12 rounded-lg">
-                <AvatarFallback className="rounded-lg text-base">
-                  {avatarInitial(user)}
+              <Avatar className="size-12">
+                <AvatarFallback className="text-base">
+                  {avatarInitialFromEmail(email)}
                 </AvatarFallback>
               </Avatar>
               <div className="min-w-0">

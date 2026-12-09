@@ -97,9 +97,10 @@ Ordered ISO language codes (e.g. `en`, `ru`, `ja`). Used when choosing the **def
 
 #### Subtitle preferences
 
-| Setting | Default | Description |
-|---------|---------|-------------|
-| **Auto-enable captions** | Off | When **off**, captions stay hidden even if the file marks a track as default. When **on**, preferred languages below are applied when available; otherwise the file default is left alone |
-| **Subtitle language priority** | Empty | Shown only when auto-enable is on. Separate from audio. If none of the preferred languages exist among available tracks, the file default is kept |
+Three-state **caption mode** (default **off**):
 
-API: `GET` / `PATCH` `/api/me/playback-preferences` (`audioLanguages`, `autoSkipIntro`, `autoNextEpisode`, `autoEnableSubtitles`, `subtitleLanguages`).
+| Mode | Behavior |
+|------|----------|
+| **Off (file default)** | Do not override file defaults |
+| **Always hide captions** | Force captions off even when the file enables a track |
+| **Prefer languages** | Enable the first matching language from the priority list; if none match or the list is empty, keep the file default |

@@ -58,8 +58,8 @@ Per-user settings under **User → Playback settings**. Custom toggles and langu
 | **Auto-skip intro** | Off | Seek past a known intro once; Undo toast (~5s); keyboard `S` when Skip is visible |
 | **Auto-next episode** | Off | Play the next episode at the end of current file |
 | **Audio language priority** | Empty | Preferred audio for remux / HLS encode (not Direct Play); empty = file default |
-| **Auto-enable captions** | Off | Off → hide captions even if the file enables a track; on → apply subtitle language priority when a match exists, else leave file default |
-| **Subtitle language priority** | Empty | Separate from audio; only used when auto-enable is on |
+| **Caption mode** | Off | File default / Always Hide / Enable user preferred language from list with file fallback |
+| **Subtitle language priority** | Empty | Separate from audio; only used when caption mode is **prefer** |
 | **Resume** | — | If Continue progress exists, silent seek |
 
 Details and ACL context: [Users — Playback settings](admin/users.md#playback-settings).

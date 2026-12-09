@@ -1,13 +1,19 @@
-export type SubtitleTrackLike = {
-  language?: string | null;
-  kind?: string | null;
-  mode?: TextTrackMode;
-};
+export const SUBTITLE_MODES = ["off", "forceOff", "prefer"] as const;
+
+export type SubtitleMode = (typeof SUBTITLE_MODES)[number];
 
 export type SubtitlePreferenceDecision =
   | { action: "force-off" }
   | { action: "leave-default" }
   | { action: "select"; language: string };
+
+export function isSubtitleMode(value: string | null | undefined): value is SubtitleMode {
+  return value === "off" || value === "forceOff" || value === "prefer";
+}
+
+export function normalizeSubtitleMode(value: string | null | undefined): SubtitleMode {
+  return isSubtitleMode(value) ? value : "off";
+}
 
 /** Primary BCP-47 / ISO language subtag (lowercase). */
 export function primaryLanguageTag(raw: string | null | undefined): string {
@@ -54,16 +60,19 @@ export function languageTagsMatch(trackLanguage: string, preferred: string): boo
 
 /**
  * Decide how the player should treat subtitle/caption tracks.
- * - autoEnable off → force all off (override file defaults)
- * - autoEnable on + preferred lang present in tracks → select that lang
- * - otherwise → leave file / container default alone
+ * - off → leave file / container default alone
+ * - forceOff → hide all captions
+ * - prefer → select first matching preferred language; else leave file default
  */
 export function resolveSubtitlePreference(options: {
-  autoEnableSubtitles: boolean;
+  mode: SubtitleMode;
   preferredLanguages: readonly string[];
   trackLanguages: readonly string[];
 }): SubtitlePreferenceDecision {
-  if (!options.autoEnableSubtitles) {
+  if (options.mode === "off") {
+    return { action: "leave-default" };
+  }
+  if (options.mode === "forceOff") {
     return { action: "force-off" };
   }
 

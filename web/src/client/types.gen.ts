@@ -177,10 +177,10 @@ export type InternalHttpapiPatchMaintenanceRequest = {
 
 export type InternalHttpapiPatchPlaybackPreferencesRequest = {
   audioLanguages?: Array<string>;
-  autoEnableSubtitles?: boolean;
   autoNextEpisode?: boolean;
   autoSkipIntro?: boolean;
   subtitleLanguages?: Array<string>;
+  subtitleMode?: SudoStreamInternalAuthSubtitleMode;
 };
 
 export type InternalHttpapiPatchProviderSettingsRequest = {
@@ -205,10 +205,10 @@ export type InternalHttpapiPlaybackNegotiateRequest = {
 
 export type InternalHttpapiPlaybackPreferencesResponse = {
   audioLanguages?: Array<string>;
-  autoEnableSubtitles?: boolean;
   autoNextEpisode?: boolean;
   autoSkipIntro?: boolean;
   subtitleLanguages?: Array<string>;
+  subtitleMode?: SudoStreamInternalAuthSubtitleMode;
 };
 
 export type InternalHttpapiPlaybackResponse = {
@@ -475,6 +475,8 @@ export type SudoStreamInternalAuthSettings = {
   emailConfirmationRequired?: boolean;
   twoFactorRequired?: boolean;
 };
+
+export type SudoStreamInternalAuthSubtitleMode = 'off' | 'forceOff' | 'prefer';
 
 export type SudoStreamInternalAuthTwoFactorConfirmResult = {
   backupCodes?: Array<string>;

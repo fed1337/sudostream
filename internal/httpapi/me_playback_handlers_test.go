@@ -78,8 +78,8 @@ func TestPlaybackPreferencesHandlers_GetPatchRoundTrip(t *testing.T) {
 		if empty.AutoSkipIntro || empty.AutoNextEpisode {
 			t.Fatalf("expected auto toggles false, got %+v", empty)
 		}
-		if empty.AutoEnableSubtitles {
-			t.Fatalf("expected autoEnableSubtitles default false, got %+v", empty)
+		if empty.SubtitleMode != auth.SubtitleModeOff {
+			t.Fatalf("expected subtitleMode off, got %+v", empty)
 		}
 		if empty.SubtitleLanguages == nil || len(empty.SubtitleLanguages) != 0 {
 			t.Fatalf("expected empty subtitle langs, got %v", empty.SubtitleLanguages)
@@ -87,7 +87,7 @@ func TestPlaybackPreferencesHandlers_GetPatchRoundTrip(t *testing.T) {
 
 		patchBody := []byte(
 			`{"audioLanguages":["jpn","en"],"autoSkipIntro":true,"autoNextEpisode":true,` +
-				`"autoEnableSubtitles":true,"subtitleLanguages":["ru","en"]}`,
+				`"subtitleMode":"prefer","subtitleLanguages":["ru","en"]}`,
 		)
 		patchRecorder := httptest.NewRecorder()
 		patchRequest := httptest.NewRequestWithContext(
@@ -114,8 +114,8 @@ func TestPlaybackPreferencesHandlers_GetPatchRoundTrip(t *testing.T) {
 		if !saved.AutoSkipIntro || !saved.AutoNextEpisode {
 			t.Fatalf("saved toggles: %+v", saved)
 		}
-		if !saved.AutoEnableSubtitles {
-			t.Fatalf("saved autoEnableSubtitles: %+v", saved)
+		if saved.SubtitleMode != auth.SubtitleModePrefer {
+			t.Fatalf("saved subtitleMode: %+v", saved)
 		}
 		if len(saved.SubtitleLanguages) != 2 || saved.SubtitleLanguages[0] != "ru" {
 			t.Fatalf("saved subtitle langs: %+v", saved.SubtitleLanguages)
@@ -144,7 +144,7 @@ func TestPlaybackPreferencesHandlers_GetPatchRoundTrip(t *testing.T) {
 		if !empty.AutoSkipIntro || !empty.AutoNextEpisode {
 			t.Fatalf("reloaded toggles: %+v", empty)
 		}
-		if !empty.AutoEnableSubtitles || len(empty.SubtitleLanguages) != 2 {
+		if empty.SubtitleMode != auth.SubtitleModePrefer || len(empty.SubtitleLanguages) != 2 {
 			t.Fatalf("reloaded subtitle prefs: %+v", empty)
 		}
 
@@ -173,7 +173,7 @@ func TestPlaybackPreferencesHandlers_GetPatchRoundTrip(t *testing.T) {
 		if len(afterPartial.AudioLanguages) != 2 || afterPartial.AudioLanguages[0] != "jpn" {
 			t.Fatalf("partial must keep languages: %+v", afterPartial.AudioLanguages)
 		}
-		if !afterPartial.AutoEnableSubtitles || len(afterPartial.SubtitleLanguages) != 2 {
+		if afterPartial.SubtitleMode != auth.SubtitleModePrefer || len(afterPartial.SubtitleLanguages) != 2 {
 			t.Fatalf("partial must keep subtitle prefs: %+v", afterPartial)
 		}
 	})

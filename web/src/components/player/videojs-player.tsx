@@ -22,7 +22,9 @@ import type { SkipIntroSegment } from "@/lib/skip-intro";
 import {
   applySubtitlePreferenceToTracks,
   isSubtitleKind,
+  normalizeSubtitleMode,
   resolveSubtitlePreference,
+  type SubtitleMode,
 } from "@/lib/subtitle-preferences";
 import { cn } from "@/lib/utils";
 
@@ -69,9 +71,9 @@ type VideoJSPlayerProps = {
   skipIntro?: SkipIntroSegment | null;
   autoSkipIntro?: boolean;
   autoNextEpisode?: boolean;
-  /** When false, captions stay off even if the file marks a track default. */
-  autoEnableSubtitles?: boolean;
-  /** Preferred subtitle languages (priority order); empty keeps file default when auto-enable is on. */
+  /** off = file default; forceOff = hide captions; prefer = language priority with file fallback. */
+  subtitleMode?: SubtitleMode;
+  /** Preferred subtitle languages (priority order); used when subtitleMode is prefer. */
   subtitleLanguages?: string[];
   seriesChrome?: SeriesChrome | null;
   onUploadSubtitle?: (file: File) => Promise<void>;
@@ -98,7 +100,7 @@ export function VideoJSPlayer({
   skipIntro,
   autoSkipIntro = false,
   autoNextEpisode = false,
-  autoEnableSubtitles = false,
+  subtitleMode = "off",
   subtitleLanguages = [],
   seriesChrome,
   onUploadSubtitle,
@@ -108,6 +110,7 @@ export function VideoJSPlayer({
   const [videoEl, setVideoEl] = useState<HTMLVideoElement | null>(null);
   const [startPosition] = useState(resumeAtSeconds);
   const isDirect = playbackMode === "direct";
+  const resolvedSubtitleMode = normalizeSubtitleMode(subtitleMode);
   const preferredSubtitleLanguages = useMemo(
     () => subtitleLanguages.map((code) => code.trim().toLowerCase()).filter(Boolean),
     [subtitleLanguages],
@@ -194,7 +197,7 @@ export function VideoJSPlayer({
         }
       }
       const decision = resolveSubtitlePreference({
-        autoEnableSubtitles,
+        mode: resolvedSubtitleMode,
         preferredLanguages: preferredSubtitleLanguages,
         trackLanguages,
       });
@@ -209,7 +212,7 @@ export function VideoJSPlayer({
     };
   }, [
     videoEl,
-    autoEnableSubtitles,
+    resolvedSubtitleMode,
     preferredSubtitleLanguages,
     providerSubtitleTracks,
     userSubtitleTrack,

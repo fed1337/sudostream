@@ -108,14 +108,6 @@ export const zInternalHttpapiPatchLibraryRequest = z.object({
   type: z.string().optional()
 });
 
-export const zInternalHttpapiPatchPlaybackPreferencesRequest = z.object({
-  audioLanguages: z.array(z.string()).optional(),
-  autoEnableSubtitles: z.boolean().optional(),
-  autoNextEpisode: z.boolean().optional(),
-  autoSkipIntro: z.boolean().optional(),
-  subtitleLanguages: z.array(z.string()).optional()
-});
-
 export const zInternalHttpapiPatchProviderSettingsRequest = z.object({
   allowOverrideUserMetadata: z.boolean().optional(),
   metadataApplyMode: z.string().optional(),
@@ -124,14 +116,6 @@ export const zInternalHttpapiPatchProviderSettingsRequest = z.object({
   posterProvider: z.string().optional(),
   subtitleLanguages: z.array(z.string()).optional(),
   subtitleProvider: z.string().optional()
-});
-
-export const zInternalHttpapiPlaybackPreferencesResponse = z.object({
-  audioLanguages: z.array(z.string()).optional(),
-  autoEnableSubtitles: z.boolean().optional(),
-  autoNextEpisode: z.boolean().optional(),
-  autoSkipIntro: z.boolean().optional(),
-  subtitleLanguages: z.array(z.string()).optional()
 });
 
 export const zInternalHttpapiPlaybackSeriesContext = z.object({
@@ -390,6 +374,28 @@ export const zInternalHttpapiSessionsResponse = z.object({
 export const zSudoStreamInternalAuthSettings = z.object({
   emailConfirmationRequired: z.boolean().optional(),
   twoFactorRequired: z.boolean().optional()
+});
+
+export const zSudoStreamInternalAuthSubtitleMode = z.enum([
+  'off',
+  'forceOff',
+  'prefer'
+]);
+
+export const zInternalHttpapiPatchPlaybackPreferencesRequest = z.object({
+  audioLanguages: z.array(z.string()).optional(),
+  autoNextEpisode: z.boolean().optional(),
+  autoSkipIntro: z.boolean().optional(),
+  subtitleLanguages: z.array(z.string()).optional(),
+  subtitleMode: zSudoStreamInternalAuthSubtitleMode.optional()
+});
+
+export const zInternalHttpapiPlaybackPreferencesResponse = z.object({
+  audioLanguages: z.array(z.string()).optional(),
+  autoNextEpisode: z.boolean().optional(),
+  autoSkipIntro: z.boolean().optional(),
+  subtitleLanguages: z.array(z.string()).optional(),
+  subtitleMode: zSudoStreamInternalAuthSubtitleMode.optional()
 });
 
 export const zSudoStreamInternalAuthTwoFactorConfirmResult = z.object({

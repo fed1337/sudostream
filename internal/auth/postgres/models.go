@@ -22,7 +22,7 @@ type userModel struct {
 	AudioLanguagePrefs    datatypes.JSON `gorm:"column:audio_language_prefs"`
 	AutoSkipIntro         bool           `gorm:"column:auto_skip_intro"`
 	AutoNextEpisode       bool           `gorm:"column:auto_next_episode"`
-	AutoEnableSubtitles   bool           `gorm:"column:auto_enable_subtitles"`
+	SubtitleMode          string         `gorm:"column:subtitle_mode"`
 	SubtitleLanguagePrefs datatypes.JSON `gorm:"column:subtitle_language_prefs"`
 }
 

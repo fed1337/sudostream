@@ -84,6 +84,7 @@ func (s *Store) CreateUser(ctx context.Context, user auth.User, passwordHash str
 		Enabled:               user.Enabled,
 		MustChangePassword:    user.MustChangePassword,
 		AudioLanguagePrefs:    datatypes.JSON("[]"),
+		SubtitleMode:          string(auth.SubtitleModeOff),
 		SubtitleLanguagePrefs: datatypes.JSON("[]"),
 	}
 
@@ -910,7 +911,7 @@ func (s *Store) GetPlaybackPreferences(ctx context.Context, userID string) (auth
 			"audio_language_prefs",
 			"auto_skip_intro",
 			"auto_next_episode",
-			"auto_enable_subtitles",
+			"subtitle_mode",
 			"subtitle_language_prefs",
 		).
 		Where("id = ?", userID).
@@ -920,11 +921,11 @@ func (s *Store) GetPlaybackPreferences(ctx context.Context, userID string) (auth
 	}
 
 	return auth.PlaybackPreferences{
-		AudioLanguages:      languagePrefsFromJSON(model.AudioLanguagePrefs),
-		AutoSkipIntro:       model.AutoSkipIntro,
-		AutoNextEpisode:     model.AutoNextEpisode,
-		AutoEnableSubtitles: model.AutoEnableSubtitles,
-		SubtitleLanguages:   languagePrefsFromJSON(model.SubtitleLanguagePrefs),
+		AudioLanguages:    languagePrefsFromJSON(model.AudioLanguagePrefs),
+		AutoSkipIntro:     model.AutoSkipIntro,
+		AutoNextEpisode:   model.AutoNextEpisode,
+		SubtitleMode:      auth.SubtitleMode(model.SubtitleMode),
+		SubtitleLanguages: languagePrefsFromJSON(model.SubtitleLanguagePrefs),
 	}, nil
 }
 
@@ -950,7 +951,7 @@ func (s *Store) SavePlaybackPreferences(
 			"audio_language_prefs":    datatypes.JSON(audioRaw),
 			"auto_skip_intro":         prefs.AutoSkipIntro,
 			"auto_next_episode":       prefs.AutoNextEpisode,
-			"auto_enable_subtitles":   prefs.AutoEnableSubtitles,
+			"subtitle_mode":           string(prefs.SubtitleMode),
 			"subtitle_language_prefs": datatypes.JSON(subtitleRaw),
 			columnUpdatedAt:           time.Now().UTC(),
 		})

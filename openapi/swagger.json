@@ -428,9 +428,6 @@
                         "type": "array",
                         "uniqueItems": false
                     },
-                    "autoEnableSubtitles": {
-                        "type": "boolean"
-                    },
                     "autoNextEpisode": {
                         "type": "boolean"
                     },
@@ -443,6 +440,9 @@
                         },
                         "type": "array",
                         "uniqueItems": false
+                    },
+                    "subtitleMode": {
+                        "$ref": "#/components/schemas/sudoStream_internal_auth.SubtitleMode"
                     }
                 },
                 "type": "object"
@@ -504,9 +504,6 @@
                         "type": "array",
                         "uniqueItems": false
                     },
-                    "autoEnableSubtitles": {
-                        "type": "boolean"
-                    },
                     "autoNextEpisode": {
                         "type": "boolean"
                     },
@@ -519,6 +516,9 @@
                         },
                         "type": "array",
                         "uniqueItems": false
+                    },
+                    "subtitleMode": {
+                        "$ref": "#/components/schemas/sudoStream_internal_auth.SubtitleMode"
                     }
                 },
                 "type": "object"
@@ -1220,6 +1220,19 @@
                     }
                 },
                 "type": "object"
+            },
+            "sudoStream_internal_auth.SubtitleMode": {
+                "enum": [
+                    "off",
+                    "forceOff",
+                    "prefer"
+                ],
+                "type": "string",
+                "x-enum-varnames": [
+                    "SubtitleModeOff",
+                    "SubtitleModeForceOff",
+                    "SubtitleModePrefer"
+                ]
             },
             "sudoStream_internal_auth.TwoFactorConfirmResult": {
                 "properties": {
@@ -6555,7 +6568,7 @@
         },
         "/api/me/playback-preferences": {
             "get": {
-                "description": "Returns audio/subtitle language priority, auto-skip / auto-next, and subtitle auto-enable.",
+                "description": "Returns audio/subtitle language priority, auto-skip / auto-next, and subtitle mode.",
                 "responses": {
                     "200": {
                         "content": {

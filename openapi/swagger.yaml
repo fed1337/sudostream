@@ -278,8 +278,6 @@ components:
             type: string
           type: array
           uniqueItems: false
-        autoEnableSubtitles:
-          type: boolean
         autoNextEpisode:
           type: boolean
         autoSkipIntro:
@@ -289,6 +287,8 @@ components:
             type: string
           type: array
           uniqueItems: false
+        subtitleMode:
+          $ref: '#/components/schemas/sudoStream_internal_auth.SubtitleMode'
       type: object
     internal_httpapi.PatchProviderSettingsRequest:
       properties:
@@ -330,8 +330,6 @@ components:
             type: string
           type: array
           uniqueItems: false
-        autoEnableSubtitles:
-          type: boolean
         autoNextEpisode:
           type: boolean
         autoSkipIntro:
@@ -341,6 +339,8 @@ components:
             type: string
           type: array
           uniqueItems: false
+        subtitleMode:
+          $ref: '#/components/schemas/sudoStream_internal_auth.SubtitleMode'
       type: object
     internal_httpapi.PlaybackResponse:
       properties:
@@ -809,6 +809,16 @@ components:
         twoFactorRequired:
           type: boolean
       type: object
+    sudoStream_internal_auth.SubtitleMode:
+      enum:
+      - "off"
+      - forceOff
+      - prefer
+      type: string
+      x-enum-varnames:
+      - SubtitleModeOff
+      - SubtitleModeForceOff
+      - SubtitleModePrefer
     sudoStream_internal_auth.TwoFactorConfirmResult:
       properties:
         backupCodes:
@@ -4181,7 +4191,7 @@ paths:
   /api/me/playback-preferences:
     get:
       description: Returns audio/subtitle language priority, auto-skip / auto-next,
-        and subtitle auto-enable.
+        and subtitle mode.
       responses:
         "200":
           content:

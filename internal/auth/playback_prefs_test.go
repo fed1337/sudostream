@@ -14,11 +14,11 @@ func TestNormalizePlaybackPreferences(t *testing.T) {
 	allure.Test(t, "accepts more than three languages in priority order", func(a *allure.Context) {
 		t := a.T()
 		got := NormalizePlaybackPreferences(PlaybackPreferences{
-			AudioLanguages:      []string{" EN ", "ru", "jpn", "de", "fr"},
-			AutoSkipIntro:       true,
-			AutoNextEpisode:     true,
-			AutoEnableSubtitles: true,
-			SubtitleLanguages:   []string{" DE ", "en", "ru"},
+			AudioLanguages:    []string{" EN ", "ru", "jpn", "de", "fr"},
+			AutoSkipIntro:     true,
+			AutoNextEpisode:   true,
+			SubtitleMode:      SubtitleModePrefer,
+			SubtitleLanguages: []string{" DE ", "en", "ru"},
 		})
 		if len(got.AudioLanguages) != 5 || got.AudioLanguages[0] != "en" || got.AudioLanguages[4] != "fr" {
 			t.Fatalf("got audio %+v", got.AudioLanguages)
@@ -26,8 +26,8 @@ func TestNormalizePlaybackPreferences(t *testing.T) {
 		if len(got.SubtitleLanguages) != 3 || got.SubtitleLanguages[0] != "de" {
 			t.Fatalf("got subtitle %+v", got.SubtitleLanguages)
 		}
-		if !got.AutoSkipIntro || !got.AutoNextEpisode || !got.AutoEnableSubtitles {
-			t.Fatalf("bools not preserved: %+v", got)
+		if !got.AutoSkipIntro || !got.AutoNextEpisode || got.SubtitleMode != SubtitleModePrefer {
+			t.Fatalf("bools/mode not preserved: %+v", got)
 		}
 	})
 
@@ -50,12 +50,34 @@ func TestNormalizePlaybackPreferences(t *testing.T) {
 		got := NormalizePlaybackPreferences(PlaybackPreferences{
 			AudioLanguages:    []string{"  ", ""},
 			SubtitleLanguages: []string{"", " "},
+			SubtitleMode:      SubtitleMode("nope"),
 		})
 		if len(got.AudioLanguages) != 0 {
 			t.Fatalf("got audio %+v", got.AudioLanguages)
 		}
 		if len(got.SubtitleLanguages) != 0 {
 			t.Fatalf("got subtitle %+v", got.SubtitleLanguages)
+		}
+		if got.SubtitleMode != SubtitleModeOff {
+			t.Fatalf("invalid mode should become off, got %q", got.SubtitleMode)
+		}
+	})
+
+	allure.Test(t, "normalizes known subtitle modes", func(a *allure.Context) {
+		t := a.T()
+		for _, tc := range []struct {
+			in   SubtitleMode
+			want SubtitleMode
+		}{
+			{in: SubtitleModeOff, want: SubtitleModeOff},
+			{in: SubtitleModeForceOff, want: SubtitleModeForceOff},
+			{in: SubtitleModePrefer, want: SubtitleModePrefer},
+			{in: "", want: SubtitleModeOff},
+		} {
+			got := NormalizePlaybackPreferences(PlaybackPreferences{SubtitleMode: tc.in})
+			if got.SubtitleMode != tc.want {
+				t.Fatalf("%q → %q, want %q", tc.in, got.SubtitleMode, tc.want)
+			}
 		}
 	})
 }
@@ -96,7 +118,7 @@ func TestPlaybackPreferences_StoreUnavailable(t *testing.T) {
 		if prefs.AutoSkipIntro || prefs.AutoNextEpisode || len(prefs.AudioLanguages) != 0 {
 			t.Fatalf("expected empty audio/auto defaults, got %+v", prefs)
 		}
-		if prefs.AutoEnableSubtitles || len(prefs.SubtitleLanguages) != 0 {
+		if prefs.SubtitleMode != SubtitleModeOff || len(prefs.SubtitleLanguages) != 0 {
 			t.Fatalf("expected subtitle defaults off/empty, got %+v", prefs)
 		}
 	})

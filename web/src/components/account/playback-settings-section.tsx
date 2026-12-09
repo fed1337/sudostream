@@ -12,11 +12,13 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { extractApiErrorMessage, translateApiError } from "@/lib/api-error";
 import { audioLanguageOptions } from "@/lib/audio-languages";
 import { localeCode } from "@/lib/i18n";
+import { normalizeSubtitleMode, type SubtitleMode } from "@/lib/subtitle-preferences";
 
 export function PlaybackSettingsSection() {
   const { t, i18n } = useTranslation();
@@ -48,13 +50,13 @@ export function PlaybackSettingsSection() {
 
   const serverAudio = prefsQuery.data?.audioLanguages ?? [];
   const serverSubtitles = prefsQuery.data?.subtitleLanguages ?? [];
-  const serverAutoEnableSubtitles = Boolean(prefsQuery.data?.autoEnableSubtitles);
+  const serverSubtitleMode = normalizeSubtitleMode(prefsQuery.data?.subtitleMode);
   const [draftAudio, setDraftAudio] = useState<string[] | null>(null);
   const [draftSubtitles, setDraftSubtitles] = useState<string[] | null>(null);
-  const [draftAutoEnableSubtitles, setDraftAutoEnableSubtitles] = useState<boolean | null>(null);
+  const [draftSubtitleMode, setDraftSubtitleMode] = useState<SubtitleMode | null>(null);
   const audioLanguages = draftAudio ?? serverAudio;
   const subtitleLanguages = draftSubtitles ?? serverSubtitles;
-  const autoEnableSubtitles = draftAutoEnableSubtitles ?? serverAutoEnableSubtitles;
+  const subtitleMode = draftSubtitleMode ?? serverSubtitleMode;
 
   useEffect(() => {
     const data = prefsQuery.data;
@@ -73,7 +75,7 @@ export function PlaybackSettingsSection() {
       subtitleLanguages: string[];
       autoSkipIntro: boolean;
       autoNextEpisode: boolean;
-      autoEnableSubtitles: boolean;
+      subtitleMode: SubtitleMode;
     }) => {
       const response = await patchApiMePlaybackPreferences({
         body: payload,
@@ -92,7 +94,7 @@ export function PlaybackSettingsSection() {
       });
       setDraftAudio(null);
       setDraftSubtitles(null);
-      setDraftAutoEnableSubtitles(null);
+      setDraftSubtitleMode(null);
       void queryClient.invalidateQueries({
         queryKey: getApiMePlaybackPreferencesOptions().queryKey,
       });
@@ -193,22 +195,36 @@ export function PlaybackSettingsSection() {
             </p>
           </div>
           <FieldGroup>
-            <Field orientation="horizontal">
-              <div className="flex items-center gap-2">
-                <Switch
-                  id="auto-enable-subtitles"
-                  checked={autoEnableSubtitles}
-                  onCheckedChange={setDraftAutoEnableSubtitles}
-                />
-                <FieldLabel htmlFor="auto-enable-subtitles">
-                  {t("account.autoEnableSubtitles")}
-                </FieldLabel>
-              </div>
+            <Field>
+              <FieldLabel htmlFor="subtitle-mode">{t("account.subtitleMode")}</FieldLabel>
+              <NativeSelect
+                id="subtitle-mode"
+                className="w-full max-w-md"
+                value={subtitleMode}
+                disabled={prefsQuery.isLoading}
+                onChange={(event) => {
+                  setDraftSubtitleMode(normalizeSubtitleMode(event.target.value));
+                }}
+              >
+                <NativeSelectOption value="off">{t("account.subtitleModeOff")}</NativeSelectOption>
+                <NativeSelectOption value="forceOff">
+                  {t("account.subtitleModeForceOff")}
+                </NativeSelectOption>
+                <NativeSelectOption value="prefer">
+                  {t("account.subtitleModePrefer")}
+                </NativeSelectOption>
+              </NativeSelect>
+              <FieldDescription>
+                {subtitleMode === "forceOff"
+                  ? t("account.subtitleModeForceOffDescription")
+                  : subtitleMode === "prefer"
+                    ? t("account.subtitleModePreferDescription")
+                    : t("account.subtitleModeOffDescription")}
+              </FieldDescription>
             </Field>
-            <FieldDescription>{t("account.autoEnableSubtitlesDescription")}</FieldDescription>
           </FieldGroup>
 
-          {autoEnableSubtitles ? (
+          {subtitleMode === "prefer" ? (
             <div className="flex flex-col gap-3">
               <div className="flex flex-col gap-1">
                 <h4 className="text-sm font-medium md:text-base">
@@ -241,7 +257,7 @@ export function PlaybackSettingsSection() {
               subtitleLanguages,
               autoSkipIntro: features.autoSkipIntro,
               autoNextEpisode: features.autoNextEpisode,
-              autoEnableSubtitles,
+              subtitleMode,
             });
           }}
         >

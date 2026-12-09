@@ -9,13 +9,26 @@ import (
 
 var errPlaybackStoreUnavailable = errors.New("auth store unavailable")
 
+// SubtitleMode controls how the player applies per-user caption preferences.
+type SubtitleMode string
+
+const (
+	// SubtitleModeOff leaves file / container caption defaults alone.
+	SubtitleModeOff SubtitleMode = "off"
+	// SubtitleModeForceOff hides captions even when the file enables a track.
+	SubtitleModeForceOff SubtitleMode = "forceOff"
+	// SubtitleModePrefer enables captions from the language priority list when a
+	// match exists; otherwise leaves the file default alone.
+	SubtitleModePrefer SubtitleMode = "prefer"
+)
+
 // PlaybackPreferences holds per-user playback defaults (E-28 + E-45 + subtitle prefs).
 type PlaybackPreferences struct {
-	AudioLanguages      []string `json:"audioLanguages"`
-	AutoSkipIntro       bool     `json:"autoSkipIntro"`
-	AutoNextEpisode     bool     `json:"autoNextEpisode"`
-	AutoEnableSubtitles bool     `json:"autoEnableSubtitles"`
-	SubtitleLanguages   []string `json:"subtitleLanguages"`
+	AudioLanguages    []string     `json:"audioLanguages"`
+	AutoSkipIntro     bool         `json:"autoSkipIntro"`
+	AutoNextEpisode   bool         `json:"autoNextEpisode"`
+	SubtitleMode      SubtitleMode `json:"subtitleMode"`
+	SubtitleLanguages []string     `json:"subtitleLanguages"`
 }
 
 // GetPlaybackPreferences returns the current user's playback preferences.
@@ -66,6 +79,7 @@ func defaultPlaybackPreferences() PlaybackPreferences {
 	return PlaybackPreferences{
 		AudioLanguages:    []string{},
 		SubtitleLanguages: []string{},
+		SubtitleMode:      SubtitleModeOff,
 	}
 }
 
@@ -73,11 +87,20 @@ func defaultPlaybackPreferences() PlaybackPreferences {
 // while preserving order. Empty audio/subtitle lists leave file defaults for that preference.
 func NormalizePlaybackPreferences(prefs PlaybackPreferences) PlaybackPreferences {
 	return PlaybackPreferences{
-		AudioLanguages:      normalizeLanguageList(prefs.AudioLanguages),
-		AutoSkipIntro:       prefs.AutoSkipIntro,
-		AutoNextEpisode:     prefs.AutoNextEpisode,
-		AutoEnableSubtitles: prefs.AutoEnableSubtitles,
-		SubtitleLanguages:   normalizeLanguageList(prefs.SubtitleLanguages),
+		AudioLanguages:    normalizeLanguageList(prefs.AudioLanguages),
+		AutoSkipIntro:     prefs.AutoSkipIntro,
+		AutoNextEpisode:   prefs.AutoNextEpisode,
+		SubtitleMode:      normalizeSubtitleMode(prefs.SubtitleMode),
+		SubtitleLanguages: normalizeLanguageList(prefs.SubtitleLanguages),
+	}
+}
+
+func normalizeSubtitleMode(mode SubtitleMode) SubtitleMode {
+	switch mode {
+	case SubtitleModeOff, SubtitleModeForceOff, SubtitleModePrefer:
+		return mode
+	default:
+		return SubtitleModeOff
 	}
 }
 

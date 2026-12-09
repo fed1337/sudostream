@@ -9,26 +9,26 @@ import (
 
 // PlaybackPreferencesResponse is returned by GET /api/me/playback-preferences.
 type PlaybackPreferencesResponse struct {
-	AudioLanguages      []string `json:"audioLanguages"`
-	AutoSkipIntro       bool     `json:"autoSkipIntro"`
-	AutoNextEpisode     bool     `json:"autoNextEpisode"`
-	AutoEnableSubtitles bool     `json:"autoEnableSubtitles"`
-	SubtitleLanguages   []string `json:"subtitleLanguages"`
+	AudioLanguages    []string          `json:"audioLanguages"`
+	AutoSkipIntro     bool              `json:"autoSkipIntro"`
+	AutoNextEpisode   bool              `json:"autoNextEpisode"`
+	SubtitleMode      auth.SubtitleMode `json:"subtitleMode"`
+	SubtitleLanguages []string          `json:"subtitleLanguages"`
 }
 
 // PatchPlaybackPreferencesRequest updates user playback preferences (partial).
 type PatchPlaybackPreferencesRequest struct {
-	AudioLanguages      *[]string `json:"audioLanguages"`
-	AutoSkipIntro       *bool     `json:"autoSkipIntro"`
-	AutoNextEpisode     *bool     `json:"autoNextEpisode"`
-	AutoEnableSubtitles *bool     `json:"autoEnableSubtitles"`
-	SubtitleLanguages   *[]string `json:"subtitleLanguages"`
+	AudioLanguages    *[]string          `json:"audioLanguages"`
+	AutoSkipIntro     *bool              `json:"autoSkipIntro"`
+	AutoNextEpisode   *bool              `json:"autoNextEpisode"`
+	SubtitleMode      *auth.SubtitleMode `json:"subtitleMode"`
+	SubtitleLanguages *[]string          `json:"subtitleLanguages"`
 }
 
 // getPlaybackPreferences returns the current user's playback preferences.
 //
 //	@Summary		Get playback preferences
-//	@Description	Returns audio/subtitle language priority, auto-skip / auto-next, and subtitle auto-enable.
+//	@Description	Returns audio/subtitle language priority, auto-skip / auto-next, and subtitle mode.
 //	@Tags			me
 //	@Produce		json
 //	@Success		200	{object}	PlaybackPreferencesResponse
@@ -129,8 +129,8 @@ func mergePlaybackPreferences(
 	if body.AutoNextEpisode != nil {
 		merged.AutoNextEpisode = *body.AutoNextEpisode
 	}
-	if body.AutoEnableSubtitles != nil {
-		merged.AutoEnableSubtitles = *body.AutoEnableSubtitles
+	if body.SubtitleMode != nil {
+		merged.SubtitleMode = *body.SubtitleMode
 	}
 	if body.SubtitleLanguages != nil {
 		merged.SubtitleLanguages = *body.SubtitleLanguages
@@ -150,10 +150,10 @@ func playbackPreferencesResponse(prefs auth.PlaybackPreferences) PlaybackPrefere
 	}
 
 	return PlaybackPreferencesResponse{
-		AudioLanguages:      audio,
-		AutoSkipIntro:       prefs.AutoSkipIntro,
-		AutoNextEpisode:     prefs.AutoNextEpisode,
-		AutoEnableSubtitles: prefs.AutoEnableSubtitles,
-		SubtitleLanguages:   subs,
+		AudioLanguages:    audio,
+		AutoSkipIntro:     prefs.AutoSkipIntro,
+		AutoNextEpisode:   prefs.AutoNextEpisode,
+		SubtitleMode:      prefs.SubtitleMode,
+		SubtitleLanguages: subs,
 	}
 }

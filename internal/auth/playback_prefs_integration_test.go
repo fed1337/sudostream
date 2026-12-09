@@ -24,11 +24,11 @@ func TestService_PlaybackPreferences(t *testing.T) {
 		}
 
 		saved, err := service.UpdatePlaybackPreferences(ctx, admin.ID, auth.PlaybackPreferences{
-			AudioLanguages:      []string{" EN ", "ru"},
-			AutoSkipIntro:       true,
-			AutoNextEpisode:     true,
-			AutoEnableSubtitles: true,
-			SubtitleLanguages:   []string{" DE ", "en"},
+			AudioLanguages:    []string{" EN ", "ru"},
+			AutoSkipIntro:     true,
+			AutoNextEpisode:   true,
+			SubtitleMode:      auth.SubtitleModePrefer,
+			SubtitleLanguages: []string{" DE ", "en"},
 		})
 		if err != nil {
 			t.Fatalf("update: %v", err)
@@ -39,7 +39,9 @@ func TestService_PlaybackPreferences(t *testing.T) {
 		if !saved.AutoSkipIntro || !saved.AutoNextEpisode {
 			t.Fatalf("saved toggles: %+v", saved)
 		}
-		if !saved.AutoEnableSubtitles || len(saved.SubtitleLanguages) != 2 || saved.SubtitleLanguages[0] != "de" {
+		if saved.SubtitleMode != auth.SubtitleModePrefer ||
+			len(saved.SubtitleLanguages) != 2 ||
+			saved.SubtitleLanguages[0] != "de" {
 			t.Fatalf("saved subtitle prefs: %+v", saved)
 		}
 
@@ -58,16 +60,16 @@ func TestService_PlaybackPreferences(t *testing.T) {
 		if !prefs.AutoSkipIntro || !prefs.AutoNextEpisode {
 			t.Fatalf("reloaded toggles: %+v", prefs)
 		}
-		if !prefs.AutoEnableSubtitles || len(prefs.SubtitleLanguages) != 2 {
+		if prefs.SubtitleMode != auth.SubtitleModePrefer || len(prefs.SubtitleLanguages) != 2 {
 			t.Fatalf("reloaded subtitle prefs: %+v", prefs)
 		}
 
 		savedMany, err := service.UpdatePlaybackPreferences(ctx, admin.ID, auth.PlaybackPreferences{
-			AudioLanguages:      []string{"en", "ru", "de", "fr"},
-			AutoEnableSubtitles: prefs.AutoEnableSubtitles,
-			SubtitleLanguages:   prefs.SubtitleLanguages,
-			AutoSkipIntro:       prefs.AutoSkipIntro,
-			AutoNextEpisode:     prefs.AutoNextEpisode,
+			AudioLanguages:    []string{"en", "ru", "de", "fr"},
+			SubtitleMode:      prefs.SubtitleMode,
+			SubtitleLanguages: prefs.SubtitleLanguages,
+			AutoSkipIntro:     prefs.AutoSkipIntro,
+			AutoNextEpisode:   prefs.AutoNextEpisode,
 		})
 		if err != nil {
 			t.Fatalf("save many langs: %v", err)

@@ -461,9 +461,6 @@ export const internal_httpapi_PatchPlaybackPreferencesRequestSchema = {
       type: 'array',
       uniqueItems: false
     },
-    autoEnableSubtitles: {
-      type: 'boolean'
-    },
     autoNextEpisode: {
       type: 'boolean'
     },
@@ -476,6 +473,9 @@ export const internal_httpapi_PatchPlaybackPreferencesRequestSchema = {
       },
       type: 'array',
       uniqueItems: false
+    },
+    subtitleMode: {
+      $ref: '#/components/schemas/sudoStream_internal_auth.SubtitleMode'
     }
   },
   type: 'object'
@@ -540,9 +540,6 @@ export const internal_httpapi_PlaybackPreferencesResponseSchema = {
       type: 'array',
       uniqueItems: false
     },
-    autoEnableSubtitles: {
-      type: 'boolean'
-    },
     autoNextEpisode: {
       type: 'boolean'
     },
@@ -555,6 +552,9 @@ export const internal_httpapi_PlaybackPreferencesResponseSchema = {
       },
       type: 'array',
       uniqueItems: false
+    },
+    subtitleMode: {
+      $ref: '#/components/schemas/sudoStream_internal_auth.SubtitleMode'
     }
   },
   type: 'object'
@@ -1297,6 +1297,20 @@ export const sudoStream_internal_auth_SettingsSchema = {
     }
   },
   type: 'object'
+} as const;
+
+export const sudoStream_internal_auth_SubtitleModeSchema = {
+  enum: [
+    'off',
+    'forceOff',
+    'prefer'
+  ],
+  type: 'string',
+  'x-enum-varnames': [
+    'SubtitleModeOff',
+    'SubtitleModeForceOff',
+    'SubtitleModePrefer'
+  ]
 } as const;
 
 export const sudoStream_internal_auth_TwoFactorConfirmResultSchema = {

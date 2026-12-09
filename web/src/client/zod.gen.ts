@@ -335,11 +335,13 @@ export const zInternalHttpapiInvitesResponse = z.object({
 });
 
 export const zSudoStreamInternalAuthPublicUser = z.object({
+  displayName: z.string().optional(),
   email: z.string().optional(),
   has2FA: z.boolean().optional(),
   id: z.string().optional(),
   mustChangePassword: z.boolean().optional(),
-  role: z.string().optional()
+  role: z.string().optional(),
+  username: z.string().optional()
 });
 
 export const zInternalHttpapiAuthTokensResponse = z.object({

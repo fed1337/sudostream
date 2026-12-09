@@ -758,6 +758,8 @@ components:
       type: object
     sudoStream_internal_auth.PublicUser:
       properties:
+        displayName:
+          type: string
         email:
           type: string
         has2FA:
@@ -767,6 +769,8 @@ components:
         mustChangePassword:
           type: boolean
         role:
+          type: string
+        username:
           type: string
       type: object
     sudoStream_internal_auth.SessionView:

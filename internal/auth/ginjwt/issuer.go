@@ -221,6 +221,8 @@ func publicUserFromClaims(claims map[string]any) auth.PublicUser {
 	return auth.PublicUser{
 		ID:                 claimString(claims, auth.ClaimUserID),
 		Email:              claimString(claims, auth.ClaimEmail),
+		Username:           claimString(claims, auth.ClaimUsername),
+		DisplayName:        claimString(claims, auth.ClaimDisplayName),
 		Role:               claimString(claims, auth.ClaimRole),
 		MustChangePassword: mustChange,
 	}

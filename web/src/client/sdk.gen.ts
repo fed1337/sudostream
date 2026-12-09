@@ -775,7 +775,7 @@ export const getApiMeWatched = <ThrowOnError extends boolean = false>(options?: 
 /**
  * Delete media file or folder
  *
- * Moves a media path into /media/.trash; directories are always recursive
+ * Moves a media path into the trash root; directories are always recursive
  */
 export const deleteApiMediaByPath = <ThrowOnError extends boolean = false>(options: Options<DeleteApiMediaByPathData, ThrowOnError>): RequestResult<DeleteApiMediaByPathResponses, DeleteApiMediaByPathErrors, ThrowOnError> => (options.client ?? client).delete<DeleteApiMediaByPathResponses, DeleteApiMediaByPathErrors, ThrowOnError>({ url: '/api/media/{path}', ...options });
 

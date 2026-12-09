@@ -9,6 +9,8 @@ import (
 type userModel struct {
 	ID                 string         `gorm:"column:id;primaryKey;type:uuid"`
 	Email              string         `gorm:"column:email"`
+	Username           string         `gorm:"column:username"`
+	DisplayName        string         `gorm:"column:display_name"`
 	PasswordHash       string         `gorm:"column:password_hash"`
 	Role               string         `gorm:"column:role"`
 	Enabled            bool           `gorm:"column:enabled"`

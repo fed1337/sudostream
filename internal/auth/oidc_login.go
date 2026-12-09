@@ -42,6 +42,11 @@ func (s *Service) CompleteOIDCLogin(
 		return LoginOutcome{}, ErrUserDisabled
 	}
 
+	err = s.syncOIDCProfileNames(ctx, user, input)
+	if err != nil {
+		return LoginOutcome{}, err
+	}
+
 	err = s.applyOIDCAdminGroup(ctx, user, input)
 	if err != nil {
 		return LoginOutcome{}, err
@@ -179,6 +184,8 @@ func (s *Service) registerOIDCUser(ctx context.Context, input OIDCLoginInput) (*
 	user := User{
 		ID:                 "",
 		Email:              input.Email,
+		Username:           strings.TrimSpace(input.Username),
+		DisplayName:        strings.TrimSpace(input.DisplayName),
 		Role:               role,
 		Enabled:            true,
 		EmailVerifiedAt:    verifiedAt,
@@ -205,6 +212,23 @@ func (s *Service) registerOIDCUser(ctx context.Context, input OIDCLoginInput) (*
 	}
 
 	return created, nil
+}
+
+func (s *Service) syncOIDCProfileNames(ctx context.Context, user *User, input OIDCLoginInput) error {
+	username := strings.TrimSpace(input.Username)
+	displayName := strings.TrimSpace(input.DisplayName)
+	if username == user.Username && displayName == user.DisplayName {
+		return nil
+	}
+
+	err := s.store.UpdateUserProfileNames(ctx, user.ID, username, displayName)
+	if err != nil {
+		return fmt.Errorf("sync oidc profile names: %w", err)
+	}
+	user.Username = username
+	user.DisplayName = displayName
+
+	return nil
 }
 
 func (s *Service) applyOIDCAdminGroup(ctx context.Context, user *User, input OIDCLoginInput) error {

@@ -11,12 +11,33 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCurrentUser } from "@/hooks/use-auth";
 
-function displayNameFromEmail(email?: string): string {
+function profileDisplayName(user?: {
+  displayName?: string;
+  username?: string;
+  email?: string;
+}): string {
+  const displayName = user?.displayName?.trim();
+  if (displayName) {
+    return displayName;
+  }
+  const username = user?.username?.trim();
+  if (username) {
+    return username;
+  }
+  const email = user?.email?.trim();
   if (!email) {
     return "—";
   }
   const local = email.split("@")[0]?.trim();
   return local || email;
+}
+
+function avatarInitial(user?: { displayName?: string; username?: string; email?: string }): string {
+  const label = profileDisplayName(user);
+  if (label === "—") {
+    return "?";
+  }
+  return label[0]?.toUpperCase() ?? "?";
 }
 
 export default function UserIndexPage() {
@@ -37,7 +58,8 @@ export default function UserIndexPage() {
 
   const user = data?.user;
   const email = user?.email ?? "";
-  const displayName = displayNameFromEmail(email);
+  const displayName = profileDisplayName(user);
+  const username = user?.username?.trim() || "";
 
   return (
     <div className="flex flex-col gap-6">
@@ -55,7 +77,7 @@ export default function UserIndexPage() {
             <div className="flex items-center gap-3">
               <Avatar className="size-12 rounded-lg">
                 <AvatarFallback className="rounded-lg text-base">
-                  {(email[0] ?? "?").toUpperCase()}
+                  {avatarInitial(user)}
                 </AvatarFallback>
               </Avatar>
               <div className="min-w-0">
@@ -69,9 +91,13 @@ export default function UserIndexPage() {
                 <dd className="truncate font-medium">{displayName}</dd>
               </div>
               <div className="flex justify-between gap-4">
-                <dt className="text-muted-foreground">{t("account.nickname")}</dt>
-                <dd className="truncate font-medium text-muted-foreground">
-                  {t("account.nicknameUnavailable")}
+                <dt className="text-muted-foreground">{t("account.username")}</dt>
+                <dd
+                  className={
+                    username ? "truncate font-medium" : "truncate font-medium text-muted-foreground"
+                  }
+                >
+                  {username || t("account.usernameUnavailable")}
                 </dd>
               </div>
               <div className="flex justify-between gap-4">

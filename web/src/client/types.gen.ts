@@ -449,11 +449,13 @@ export type SudoStreamInternalAuthInviteView = {
 };
 
 export type SudoStreamInternalAuthPublicUser = {
+  displayName?: string;
   email?: string;
   has2FA?: boolean;
   id?: string;
   mustChangePassword?: boolean;
   role?: string;
+  username?: string;
 };
 
 export type SudoStreamInternalAuthSessionView = {

@@ -37,6 +37,7 @@ type OIDCLoginInput struct {
 	Email                    string
 	EmailVerified            bool
 	Username                 string
+	DisplayName              string
 	Groups                   []string
 	RawIDToken               string
 	AdminGroup               string

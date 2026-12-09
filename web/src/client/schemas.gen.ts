@@ -1218,6 +1218,9 @@ export const sudoStream_internal_auth_InviteViewSchema = {
 
 export const sudoStream_internal_auth_PublicUserSchema = {
   properties: {
+    displayName: {
+      type: 'string'
+    },
     email: {
       type: 'string'
     },
@@ -1231,6 +1234,9 @@ export const sudoStream_internal_auth_PublicUserSchema = {
       type: 'boolean'
     },
     role: {
+      type: 'string'
+    },
+    username: {
       type: 'string'
     }
   },

@@ -39,3 +39,14 @@ Redirect URI (register on the IdP):
         redirect_uris:
           - https://sudostream.local/api/auth/oidc/callback
 ```
+
+## Profile mapping with default settings
+
+| Authelia field | OIDC claim | sudoStream profile |
+|----------------|------------|--------------------|
+| username | `preferred_username` | Username |
+| `displayname` | `name` | Display name |
+| `email` | `email` | Email |
+| `groups` (+ `SUDOSTREAM_OIDC_ADMIN_GROUP`) | `groups` | Admin role when matched |
+
+Re-login after upgrading so profile names sync onto the local user row.

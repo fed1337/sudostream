@@ -1972,7 +1972,7 @@ export const getApiMeWatchedInfiniteOptions = (options?: Options<GetApiMeWatched
 /**
  * Delete media file or folder
  *
- * Moves a media path into /media/.trash; directories are always recursive
+ * Moves a media path into the trash root; directories are always recursive
  */
 export const deleteApiMediaByPathMutation = (options?: Partial<Options<DeleteApiMediaByPathData>>): UseMutationOptions<DeleteApiMediaByPathResponse, DeleteApiMediaByPathError, Options<DeleteApiMediaByPathData>> => {
   const mutationOptions: UseMutationOptions<DeleteApiMediaByPathResponse, DeleteApiMediaByPathError, Options<DeleteApiMediaByPathData>> = {

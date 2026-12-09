@@ -66,6 +66,8 @@ var (
 type User struct {
 	ID                 string
 	Email              string
+	Username           string
+	DisplayName        string
 	Role               string
 	Enabled            bool
 	EmailVerifiedAt    *time.Time
@@ -76,6 +78,8 @@ type User struct {
 type PublicUser struct {
 	ID                 string `json:"id"`
 	Email              string `json:"email"`
+	Username           string `json:"username,omitempty"`
+	DisplayName        string `json:"displayName,omitempty"`
 	Role               string `json:"role"`
 	MustChangePassword bool   `json:"mustChangePassword"`
 	Has2FA             bool   `json:"has2FA,omitempty"` //nolint:tagliatelle // matches frontend API contract
@@ -100,6 +104,7 @@ type Store interface {
 	GetUserWithPasswordByID(ctx context.Context, id string) (*User, string, error)
 	ListUsers(ctx context.Context) ([]AdminUser, error)
 	UpdateUser(ctx context.Context, userID string, patch UserPatch) error
+	UpdateUserProfileNames(ctx context.Context, userID, username, displayName string) error
 	UpdateLastLogin(ctx context.Context, userID string, at time.Time) error
 	UpdatePasswordHash(
 		ctx context.Context,
@@ -516,9 +521,21 @@ func (u User) Public() PublicUser {
 	return PublicUser{
 		ID:                 u.ID,
 		Email:              u.Email,
+		Username:           u.Username,
+		DisplayName:        u.DisplayName,
 		Role:               u.Role,
 		MustChangePassword: u.MustChangePassword,
 	}
+}
+
+// PublicUserByID loads the current profile fields for /api/auth/me.
+func (s *Service) PublicUserByID(ctx context.Context, userID string) (PublicUser, error) {
+	user, err := s.store.GetUserByID(ctx, userID)
+	if err != nil {
+		return PublicUser{}, fmt.Errorf("load public user: %w", err)
+	}
+
+	return user.Public(), nil
 }
 
 func newSessionToken() (string, string, error) {

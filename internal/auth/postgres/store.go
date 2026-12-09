@@ -77,6 +77,8 @@ func (s *Store) CountAdmins(ctx context.Context) (int, error) {
 func (s *Store) CreateUser(ctx context.Context, user auth.User, passwordHash string) error {
 	model := userModel{
 		Email:              user.Email,
+		Username:           user.Username,
+		DisplayName:        user.DisplayName,
 		PasswordHash:       passwordHash,
 		Role:               user.Role,
 		Enabled:            user.Enabled,
@@ -958,10 +960,35 @@ func playbackPrefsFromJSON(raw datatypes.JSON) auth.PlaybackPreferences {
 	return auth.PlaybackPreferences{AudioLanguages: langs}
 }
 
+// UpdateUserProfileNames stores IdP username / display name on the local user.
+func (s *Store) UpdateUserProfileNames(
+	ctx context.Context,
+	userID, username, displayName string,
+) error {
+	result := s.db.WithContext(ctx).
+		Model(&userModel{}).
+		Where("id = ?", userID).
+		Updates(map[string]any{
+			"username":      username,
+			"display_name":  displayName,
+			columnUpdatedAt: gorm.Expr("NOW()"),
+		})
+	if result.Error != nil {
+		return fmt.Errorf("update user profile names: %w", result.Error)
+	}
+	if result.RowsAffected == 0 {
+		return auth.ErrManagedUserNotFound
+	}
+
+	return nil
+}
+
 func userFromModel(model userModel) *auth.User {
 	return &auth.User{
 		ID:                 model.ID,
 		Email:              model.Email,
+		Username:           model.Username,
+		DisplayName:        model.DisplayName,
 		Role:               model.Role,
 		Enabled:            model.Enabled,
 		EmailVerifiedAt:    model.EmailVerifiedAt,

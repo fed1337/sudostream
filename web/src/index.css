@@ -8,11 +8,11 @@
 @theme inline {
   /*
    * Shell / control density: sm+md at 688px (43rem) — text, sidebar, padding.
-   * Card multi-column: lg+ at 768px (48rem) so inset grids stay 1-col longer.
+   * Card multi-column: lg+ at 848px so inset grids stay 1-col longer.
    */
   --breakpoint-sm: 688px;
   --breakpoint-md: 688px;
-  --breakpoint-lg: 768px;
+  --breakpoint-lg: 848px;
   --breakpoint-xl: 1024px;
   --breakpoint-2xl: 1280px;
   /* Container queries (field-group @md, etc.) follow shell density. */

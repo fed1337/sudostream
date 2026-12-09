@@ -2,7 +2,7 @@ import * as React from "react";
 
 /**
  * Shell UI breakpoint — keep in sync with `--breakpoint-sm/md` in `src/index.css`
- * (688px = 43rem at 16px root). Card multi-column uses `--breakpoint-lg` (768px).
+ * (688px = 43rem at 16px root). Card multi-column uses `--breakpoint-lg` (848px).
  *
  * Mobile: `default` controls. Desktop/TV (≥688px): `lg` controls.
  */

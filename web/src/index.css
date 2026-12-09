@@ -6,18 +6,21 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  /* One global BP at 672px (= Video.js media-root 42rem). All named breakpoints alias it. */
-  --breakpoint-sm: 672px;
-  --breakpoint-md: 672px;
-  --breakpoint-lg: 672px;
-  --breakpoint-xl: 672px;
-  --breakpoint-2xl: 672px;
-  /* Container queries (field-group @md, etc.) share the same edge. */
-  --container-sm: 672px;
-  --container-md: 672px;
-  --container-lg: 672px;
-  --container-xl: 672px;
-  --container-2xl: 672px;
+  /*
+   * Shell / control density: sm+md at 688px (43rem) — text, sidebar, padding.
+   * Card multi-column: lg+ at 768px (48rem) so inset grids stay 1-col longer.
+   */
+  --breakpoint-sm: 688px;
+  --breakpoint-md: 688px;
+  --breakpoint-lg: 768px;
+  --breakpoint-xl: 1024px;
+  --breakpoint-2xl: 1280px;
+  /* Container queries (field-group @md, etc.) follow shell density. */
+  --container-sm: 688px;
+  --container-md: 688px;
+  --container-lg: 688px;
+  --container-xl: 688px;
+  --container-2xl: 688px;
   --font-heading: var(--font-sans);
   --font-sans: "Inter Variable", sans-serif;
   --color-sidebar-ring: var(--sidebar-ring);

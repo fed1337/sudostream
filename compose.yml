@@ -39,7 +39,7 @@ services:
       SUDOSTREAM_SMTP_FROM_NAME: "sudoStream"
       SUDOSTREAM_COOKIE_SECURE: "false"
       SUDOSTREAM_TRASH_ROOT: "/trash"
-      # OIDC SSO (optional)
+      # OIDC SSO
       # SUDOSTREAM_OIDC_ENABLED: "false"
       # SUDOSTREAM_OIDC_ISSUER_URL: ""
       # SUDOSTREAM_OIDC_ISSUER_NAME: "Authelia"
@@ -106,6 +106,7 @@ services:
       interval: 5s
       timeout: 5s
       retries: 5
+      start_period: 5s
     restart: unless-stopped
     ports:
       - "5432:5432"

@@ -22,7 +22,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { getLibraryViewMode, setLibraryViewMode } from "@/lib/library-view";
 import { MEDIA_PAGE_SIZE, pageToOffset, parsePageParam } from "@/lib/pagination";
 
-/** ~6 cols on wide desktops; app breakpoints are collapsed so avoid sm/md/lg col counts. */
+/** ~6 cols on wide desktops; auto-fill avoids shell/card breakpoint coupling. */
 const catalogGridClass = "grid grid-cols-[repeat(auto-fill,minmax(20rem,1fr))] gap-3";
 
 export default function LibraryCatalogPage() {

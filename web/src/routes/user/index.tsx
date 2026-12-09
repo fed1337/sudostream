@@ -27,7 +27,7 @@ export default function UserIndexPage() {
     return (
       <div className="flex flex-col gap-6">
         <Skeleton className="h-8 w-48" />
-        <div className="grid gap-6 md:grid-cols-2">
+        <div className="grid gap-6 lg:grid-cols-2">
           <Skeleton className="h-48 w-full rounded-xl" />
           <Skeleton className="h-48 w-full rounded-xl" />
         </div>
@@ -46,7 +46,7 @@ export default function UserIndexPage() {
         <p className="text-muted-foreground">{t("account.description")}</p>
       </div>
 
-      <div className="grid gap-6 md:grid-cols-2 md:items-stretch">
+      <div className="grid gap-6 lg:grid-cols-2 lg:items-stretch">
         <Card className="h-full">
           <CardHeader>
             <CardTitle className="text-lg">{t("account.profile")}</CardTitle>
@@ -89,12 +89,12 @@ export default function UserIndexPage() {
         <PlayerFeatureToggles />
       </div>
 
-      <div className="grid gap-6 md:grid-cols-2 md:items-stretch">
+      <div className="grid gap-6 lg:grid-cols-2 lg:items-stretch">
         <LanguagePreferencesSection />
         <TwoFactorSection />
       </div>
 
-      <div className="grid gap-6 md:grid-cols-2 md:items-stretch">
+      <div className="grid gap-6 lg:grid-cols-2 lg:items-stretch">
         <ChangePasswordForm />
         <ChangeEmailForm />
       </div>

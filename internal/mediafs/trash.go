@@ -281,28 +281,14 @@ type TrashTreeResponse struct {
 // ListTrashTree lists direct children under trashRelRoot/relInside (relInside may be empty).
 // When the payload is a file, returns IsDir=false and empty children.
 func (s *Service) ListTrashTree(itemID, trashRelRoot, relInside string) (TrashTreeResponse, error) {
-	err := validateTrashItemID(itemID)
+	inside, fullPath, err := s.prepareTrashInside(itemID, trashRelRoot, relInside, false)
 	if err != nil {
 		return TrashTreeResponse{}, err
 	}
 
-	inside, err := normalizeTrashInside(relInside)
+	info, err := statTrashPath(fullPath, "stat trash tree")
 	if err != nil {
 		return TrashTreeResponse{}, err
-	}
-
-	fullPath, _, err := s.resolveTrashChild(itemID, trashRelRoot, inside)
-	if err != nil {
-		return TrashTreeResponse{}, err
-	}
-
-	info, err := os.Stat(fullPath)
-	if err != nil {
-		if errors.Is(err, os.ErrNotExist) {
-			return TrashTreeResponse{}, ErrTrashItemMissing
-		}
-
-		return TrashTreeResponse{}, fmt.Errorf("stat trash tree: %w", err)
 	}
 
 	resp := TrashTreeResponse{
@@ -314,36 +300,10 @@ func (s *Service) ListTrashTree(itemID, trashRelRoot, relInside string) (TrashTr
 		return resp, nil
 	}
 
-	entries, err := os.ReadDir(fullPath)
+	children, err := listTrashTreeChildren(fullPath, inside)
 	if err != nil {
-		return TrashTreeResponse{}, fmt.Errorf("read trash tree: %w", err)
+		return TrashTreeResponse{}, err
 	}
-
-	children := make([]TrashTreeEntry, 0, len(entries))
-	for _, entry := range entries {
-		name := entry.Name()
-		if name == trashInfoName || strings.HasPrefix(name, ".") {
-			continue
-		}
-		childRel := path.Join(inside, name)
-		entryInfo, infoErr := entry.Info()
-		if infoErr != nil {
-			continue
-		}
-		children = append(children, TrashTreeEntry{
-			Name:    name,
-			RelPath: childRel,
-			IsDir:   entry.IsDir(),
-			Size:    sizeOf(entryInfo),
-		})
-	}
-	sort.SliceStable(children, func(i, j int) bool {
-		if children[i].IsDir != children[j].IsDir {
-			return children[i].IsDir
-		}
-
-		return strings.ToLower(children[i].Name) < strings.ToLower(children[j].Name)
-	})
 	resp.Children = children
 
 	return resp, nil
@@ -351,14 +311,9 @@ func (s *Service) ListTrashTree(itemID, trashRelRoot, relInside string) (TrashTr
 
 // RestoreTrashPath moves one file/subdir from a trash item back under originalRelRoot.
 func (s *Service) RestoreTrashPath(itemID, originalRelRoot, trashRelRoot, relInside string) error {
-	err := validateTrashItemID(itemID)
+	inside, srcFull, err := s.prepareTrashInside(itemID, trashRelRoot, relInside, true)
 	if err != nil {
 		return err
-	}
-
-	inside, err := normalizeTrashInside(relInside)
-	if err != nil || inside == "" {
-		return ErrInvalidPath
 	}
 
 	originalRelRoot = filepath.ToSlash(strings.TrimPrefix(originalRelRoot, "/"))
@@ -367,17 +322,9 @@ func (s *Service) RestoreTrashPath(itemID, originalRelRoot, trashRelRoot, relIns
 		return ErrInvalidPath
 	}
 
-	srcFull, _, err := s.resolveTrashChild(itemID, trashRelRoot, inside)
+	_, err = statTrashPath(srcFull, "stat trash path")
 	if err != nil {
 		return err
-	}
-	_, err = os.Stat(srcFull)
-	if err != nil {
-		if errors.Is(err, os.ErrNotExist) {
-			return ErrTrashItemMissing
-		}
-
-		return fmt.Errorf("stat trash path: %w", err)
 	}
 
 	destRel := path.Join(originalRelRoot, inside)
@@ -385,12 +332,9 @@ func (s *Service) RestoreTrashPath(itemID, originalRelRoot, trashRelRoot, relIns
 	if err != nil {
 		return err
 	}
-	_, err = os.Stat(destFull)
-	if err == nil {
-		return ErrRestoreConflict
-	}
-	if !errors.Is(err, os.ErrNotExist) {
-		return fmt.Errorf("stat restore destination: %w", err)
+	err = assertRestoreDestinationFree(destFull)
+	if err != nil {
+		return err
 	}
 
 	err = os.MkdirAll(filepath.Dir(destFull), dirPerm)
@@ -410,14 +354,9 @@ func (s *Service) RestoreTrashPath(itemID, originalRelRoot, trashRelRoot, relIns
 
 // PurgeTrashPath permanently deletes one file/subdir inside a trash item.
 func (s *Service) PurgeTrashPath(itemID, trashRelRoot, relInside string) error {
-	err := validateTrashItemID(itemID)
+	inside, fullPath, err := s.prepareTrashInside(itemID, trashRelRoot, relInside, true)
 	if err != nil {
 		return err
-	}
-
-	inside, err := normalizeTrashInside(relInside)
-	if err != nil || inside == "" {
-		return ErrInvalidPath
 	}
 
 	trashRelRoot = filepath.ToSlash(strings.TrimPrefix(trashRelRoot, "/"))
@@ -425,17 +364,9 @@ func (s *Service) PurgeTrashPath(itemID, trashRelRoot, relInside string) error {
 		return ErrInvalidPath
 	}
 
-	fullPath, _, err := s.resolveTrashChild(itemID, trashRelRoot, inside)
+	_, err = statTrashPath(fullPath, "stat trash purge path")
 	if err != nil {
 		return err
-	}
-	_, err = os.Stat(fullPath)
-	if err != nil {
-		if errors.Is(err, os.ErrNotExist) {
-			return ErrTrashItemMissing
-		}
-
-		return fmt.Errorf("stat trash purge path: %w", err)
 	}
 
 	err = os.RemoveAll(fullPath)
@@ -480,11 +411,36 @@ func (s *Service) TrashItemOnlyInfoLeft(itemID string) (bool, error) {
 	return true, nil
 }
 
-func (s *Service) resolveTrashChild(itemID, trashRelRoot, inside string) (string, string, error) {
+func (s *Service) prepareTrashInside(
+	itemID, trashRelRoot, relInside string,
+	requireInside bool,
+) (string, string, error) {
+	err := validateTrashItemID(itemID)
+	if err != nil {
+		return "", "", err
+	}
+
+	inside, err := normalizeTrashInside(relInside)
+	if err != nil {
+		return "", "", err
+	}
+	if requireInside && inside == "" {
+		return "", "", ErrInvalidPath
+	}
+
+	fullPath, err := s.resolveTrashChild(itemID, trashRelRoot, inside)
+	if err != nil {
+		return "", "", err
+	}
+
+	return inside, fullPath, nil
+}
+
+func (s *Service) resolveTrashChild(itemID, trashRelRoot, inside string) (string, error) {
 	trashRelRoot = filepath.ToSlash(strings.TrimPrefix(trashRelRoot, "/"))
 	wantPrefix := path.Join(TrashDirName, itemID)
 	if trashRelRoot != wantPrefix && !strings.HasPrefix(trashRelRoot, wantPrefix+"/") {
-		return "", "", ErrInvalidPath
+		return "", ErrInvalidPath
 	}
 
 	childRel := trashRelRoot
@@ -493,94 +449,187 @@ func (s *Service) resolveTrashChild(itemID, trashRelRoot, inside string) (string
 	}
 	fullPath, relPath, err := s.resolve(childRel)
 	if err != nil {
-		return "", "", err
+		return "", err
 	}
-	if relPath != childRel && filepath.ToSlash(relPath) != childRel {
-		// resolve may normalize; ensure still under item
-		if !strings.HasPrefix(filepath.ToSlash(relPath), wantPrefix+"/") && filepath.ToSlash(relPath) != wantPrefix {
-			return "", "", ErrPathOutsideRoot
-		}
+	relSlash := filepath.ToSlash(relPath)
+	if relSlash != childRel &&
+		!strings.HasPrefix(relSlash, wantPrefix+"/") &&
+		relSlash != wantPrefix {
+		return "", ErrPathOutsideRoot
 	}
 
-	return fullPath, filepath.ToSlash(relPath), nil
+	return fullPath, nil
 }
 
 func (s *Service) pruneEmptyTrashParents(itemID, trashRelRoot, startInside string) error {
 	wantPrefix := path.Join(TrashDirName, itemID)
 	payloadRoot := filepath.ToSlash(strings.TrimPrefix(trashRelRoot, "/"))
+	err := s.pruneEmptyInsideChain(itemID, payloadRoot, startInside)
+	if err != nil {
+		return err
+	}
+	if payloadRoot == wantPrefix {
+		return nil
+	}
+
+	return s.pruneEmptyPayloadAncestors(wantPrefix, payloadRoot)
+}
+
+func (s *Service) pruneEmptyInsideChain(itemID, payloadRoot, startInside string) error {
 	cur := filepath.ToSlash(strings.Trim(startInside, "/"))
 	for cur != "" && cur != "." {
-		full, _, err := s.resolveTrashChild(itemID, payloadRoot, cur)
+		full, err := s.resolveTrashChild(itemID, payloadRoot, cur)
 		if err != nil {
 			return err
 		}
-		entries, readErr := os.ReadDir(full)
-		if readErr != nil {
-			if errors.Is(readErr, os.ErrNotExist) {
-				cur = path.Dir(cur)
-				if cur == "." {
-					cur = ""
-				}
-
-				continue
-			}
-
-			return readErr
+		empty, exists, err := dirEmptyOrMissing(full)
+		if err != nil {
+			return err
 		}
-		if len(entries) > 0 {
+		if !exists {
+			cur = parentRelPath(cur)
+
+			continue
+		}
+		if !empty {
 			return nil
 		}
 		err = os.Remove(full)
 		if err != nil {
-			return err
+			return fmt.Errorf("remove empty trash parent: %w", err)
 		}
-		parent := path.Dir(cur)
-		if parent == cur || parent == "." {
-			cur = ""
-		} else {
-			cur = parent
-		}
+		cur = parentRelPath(cur)
 	}
 
-	// Optionally remove empty payload root directory under the item.
-	if payloadRoot == wantPrefix {
-		return nil
-	}
+	return nil
+}
+
+func (s *Service) pruneEmptyPayloadAncestors(wantPrefix, payloadRoot string) error {
 	full, _, err := s.resolve(payloadRoot)
 	if err != nil {
 		return err
 	}
-	entries, err := os.ReadDir(full)
+	empty, exists, err := dirEmptyOrMissing(full)
 	if err != nil {
-		if errors.Is(err, os.ErrNotExist) {
-			return nil
-		}
-
 		return err
 	}
-	if len(entries) == 0 {
-		_ = os.Remove(full)
-		// prune intermediate dirs between payload and item root (e.g. series/)
-		parentRel := path.Dir(payloadRoot)
-		for parentRel != wantPrefix && strings.HasPrefix(parentRel, wantPrefix+"/") {
-			parentFull, _, resErr := s.resolve(parentRel)
-			if resErr != nil {
-				break
-			}
-			parentEntries, readErr := os.ReadDir(parentFull)
-			if readErr != nil || len(parentEntries) > 0 {
-				break
-			}
-			_ = os.Remove(parentFull)
-			next := path.Dir(parentRel)
-			if next == parentRel {
-				break
-			}
-			parentRel = next
+	if !exists || !empty {
+		return nil
+	}
+	_ = os.Remove(full)
+
+	parentRel := path.Dir(payloadRoot)
+	for parentRel != wantPrefix && strings.HasPrefix(parentRel, wantPrefix+"/") {
+		removed, pruneErr := s.removeIfEmptyDir(parentRel)
+		if pruneErr != nil || !removed {
+			return pruneErr
 		}
+		next := path.Dir(parentRel)
+		if next == parentRel {
+			break
+		}
+		parentRel = next
 	}
 
 	return nil
+}
+
+func (s *Service) removeIfEmptyDir(relPath string) (bool, error) {
+	full, _, err := s.resolve(relPath)
+	if err != nil {
+		return false, err
+	}
+	empty, exists, err := dirEmptyOrMissing(full)
+	if err != nil || !exists || !empty {
+		return false, err
+	}
+	err = os.Remove(full)
+	if err != nil {
+		return false, fmt.Errorf("remove empty trash ancestor: %w", err)
+	}
+
+	return true, nil
+}
+
+func listTrashTreeChildren(fullPath, inside string) ([]TrashTreeEntry, error) {
+	entries, err := os.ReadDir(fullPath)
+	if err != nil {
+		return nil, fmt.Errorf("read trash tree: %w", err)
+	}
+
+	children := make([]TrashTreeEntry, 0, len(entries))
+	for _, entry := range entries {
+		name := entry.Name()
+		if name == trashInfoName || strings.HasPrefix(name, ".") {
+			continue
+		}
+		entryInfo, infoErr := entry.Info()
+		if infoErr != nil {
+			continue
+		}
+		children = append(children, TrashTreeEntry{
+			Name:    name,
+			RelPath: path.Join(inside, name),
+			IsDir:   entry.IsDir(),
+			Size:    sizeOf(entryInfo),
+		})
+	}
+	sort.SliceStable(children, func(i, j int) bool {
+		if children[i].IsDir != children[j].IsDir {
+			return children[i].IsDir
+		}
+
+		return strings.ToLower(children[i].Name) < strings.ToLower(children[j].Name)
+	})
+
+	return children, nil
+}
+
+func statTrashPath(fullPath, op string) (os.FileInfo, error) {
+	info, err := os.Stat(fullPath)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return nil, ErrTrashItemMissing
+		}
+
+		return nil, fmt.Errorf("%s: %w", op, err)
+	}
+
+	return info, nil
+}
+
+func assertRestoreDestinationFree(destFull string) error {
+	_, err := os.Stat(destFull)
+	if err == nil {
+		return ErrRestoreConflict
+	}
+	if !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("stat restore destination: %w", err)
+	}
+
+	return nil
+}
+
+func dirEmptyOrMissing(fullPath string) (bool, bool, error) {
+	entries, readErr := os.ReadDir(fullPath)
+	if readErr != nil {
+		if errors.Is(readErr, os.ErrNotExist) {
+			return false, false, nil
+		}
+
+		return false, false, fmt.Errorf("read trash dir: %w", readErr)
+	}
+
+	return len(entries) == 0, true, nil
+}
+
+func parentRelPath(cur string) string {
+	parent := path.Dir(cur)
+	if parent == cur || parent == "." {
+		return ""
+	}
+
+	return parent
 }
 
 func normalizeTrashInside(relInside string) (string, error) {

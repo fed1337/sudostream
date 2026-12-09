@@ -23,6 +23,8 @@ import (
 
 const (
 	errTrashUnavailableMsg = "trash unavailable"
+	errPathsRequiredMsg    = "paths required"
+	errTooManyPathsMsg     = "too many paths"
 	maxTrashBulkIDs        = 100
 )
 
@@ -613,12 +615,12 @@ func (h *adminHandler) readTrashPaths(c *gin.Context) ([]string, bool) {
 		return nil, false
 	}
 	if len(body.Paths) == 0 {
-		c.JSON(http.StatusBadRequest, ErrorResponse{Error: "paths required"})
+		c.JSON(http.StatusBadRequest, ErrorResponse{Error: errPathsRequiredMsg})
 
 		return nil, false
 	}
 	if len(body.Paths) > maxTrashBulkIDs {
-		c.JSON(http.StatusBadRequest, ErrorResponse{Error: "too many paths"})
+		c.JSON(http.StatusBadRequest, ErrorResponse{Error: errTooManyPathsMsg})
 
 		return nil, false
 	}
@@ -732,9 +734,9 @@ func trashErrorMessage(err error) string {
 	case errors.Is(err, mediafs.ErrDeleteReadOnly):
 		return "media volume is not writable"
 	case errors.Is(err, trash.ErrPathsRequired):
-		return "paths required"
+		return errPathsRequiredMsg
 	case errors.Is(err, trash.ErrTooManyPaths):
-		return "too many paths"
+		return errTooManyPathsMsg
 	case errors.Is(err, trash.ErrOverlappingPaths):
 		return "overlapping paths"
 	case errors.Is(err, mediafs.ErrInvalidPath), errors.Is(err, mediafs.ErrPathOutsideRoot):
@@ -753,7 +755,7 @@ func (h *adminHandler) writeTrashError(c *gin.Context, err error) {
 		c.JSON(http.StatusConflict, ErrorResponse{Error: msg})
 	case "media volume is not writable":
 		c.JSON(http.StatusForbidden, ErrorResponse{Error: msg})
-	case "paths required", "too many paths", "overlapping paths", "invalid path":
+	case errPathsRequiredMsg, errTooManyPathsMsg, "overlapping paths", "invalid path":
 		c.JSON(http.StatusBadRequest, ErrorResponse{Error: msg})
 	default:
 		c.JSON(http.StatusInternalServerError, ErrorResponse{Error: msg})

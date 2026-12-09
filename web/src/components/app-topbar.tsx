@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { ButtonGroup } from "@/components/ui/button-group";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { SidebarTrigger } from "@/components/ui/sidebar";
+import { SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useIsAdmin, useLogout } from "@/hooks/use-auth";
 
@@ -17,6 +17,7 @@ export function AppTopbar() {
   const navigate = useNavigate();
   const isAdmin = useIsAdmin();
   const logout = useLogout();
+  const { isMobile } = useSidebar();
 
   const submitSearch = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -32,7 +33,7 @@ export function AppTopbar() {
   return (
     <header className="flex h-14 shrink-0 items-center gap-2 border-b md:h-16 md:gap-3">
       <div className="flex w-full items-center gap-2 px-4 md:gap-3 md:px-5">
-        <SidebarTrigger className="-ml-1 md:hidden" />
+        {isMobile ? <SidebarTrigger className="-ml-1" /> : null}
         <Link
           to="/"
           className="flex shrink-0 items-center gap-2 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring"

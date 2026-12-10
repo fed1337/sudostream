@@ -10,9 +10,10 @@ import {
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { ArrowLeftIcon, DownloadIcon } from "lucide-react";
+import { ArrowLeftIcon, DownloadIcon, UsersIcon } from "lucide-react";
 
 import { fetchPlayback, isHlsPlaybackReady, uploadUserSubtitle } from "@/api/playback";
+import { createWatchRoom, watchMemberStorageKey } from "@/api/watch-together";
 import { fetchWatchState, patchWatchState } from "@/api/watch";
 import { getApiCatalogByLibrarySlugShowsByShowKey } from "@/client";
 import {
@@ -146,8 +147,12 @@ export default function PlayerPage() {
     enabled: Boolean(mediaPath),
   });
   const playbackNegotiatedRef = useRef(false);
+  const grantRetryRef = useRef<"idle" | "retrying">("idle");
+  const retriedGrantSrcRef = useRef<string | null>(null);
   useEffect(() => {
     playbackNegotiatedRef.current = false;
+    grantRetryRef.current = "idle";
+    retriedGrantSrcRef.current = null;
   }, [mediaPath]);
 
   const playbackQuery = useQuery({
@@ -176,6 +181,27 @@ export default function PlayerPage() {
 
   const playback = playbackQuery.data;
   const series = playback?.series;
+  const handleGrantExpired = useCallback(
+    (src: string) => {
+      if (!src || grantRetryRef.current === "retrying") {
+        return;
+      }
+      if (retriedGrantSrcRef.current === src) {
+        setPlayerError(true);
+
+        return;
+      }
+
+      grantRetryRef.current = "retrying";
+      retriedGrantSrcRef.current = src;
+      setPlayerError(false);
+      playbackNegotiatedRef.current = false;
+      void playbackQuery.refetch().finally(() => {
+        grantRetryRef.current = "idle";
+      });
+    },
+    [playbackQuery],
+  );
 
   const showQuery = useQuery({
     queryKey: ["catalog-show", series?.librarySlug, series?.showKey],
@@ -322,6 +348,24 @@ export default function PlayerPage() {
     showQuery.isLoading,
   ]);
 
+  const watchTogether = useMutation({
+    mutationFn: async () => {
+      if (!mediaPath) {
+        throw new Error("missing media");
+      }
+
+      const direct = playback?.playMethod === "directPlay" && Boolean(playback.streamUrl);
+
+      return createWatchRoom(mediaPath, direct ? "directPlay" : "hls");
+    },
+    onSuccess: (room) => {
+      if (room.memberId) {
+        sessionStorage.setItem(watchMemberStorageKey(room.id), room.memberId);
+      }
+      void navigate(`/watch-together/${room.id}`);
+    },
+  });
+
   if (!mediaPath) {
     return (
       <div className="flex min-h-svh items-center justify-center p-4">
@@ -387,6 +431,14 @@ export default function PlayerPage() {
         </h1>
         <div className="ml-auto flex shrink-0 items-center gap-1 md:gap-2">
           <SubtitleStyleMenu />
+          <Button
+            variant="outline"
+            disabled={!playerReady || watchTogether.isPending}
+            onClick={() => watchTogether.mutate()}
+          >
+            <UsersIcon data-icon="inline-start" />
+            {t("watchTogether.start")}
+          </Button>
           <Button asChild variant="outline">
             <a href={downloadUrl} download={media.name}>
               <DownloadIcon data-icon="inline-start" />
@@ -432,6 +484,7 @@ export default function PlayerPage() {
           }}
           uploadBusy={uploadMutation.isPending}
           onError={handlePlayerError}
+          onGrantExpired={handleGrantExpired}
           onEnded={handlePlaybackEnded}
           onProgress={handleProgress}
         />

@@ -1088,6 +1088,81 @@ export const internal_httpapi_WatchResponseSchema = {
   type: 'object'
 } as const;
 
+export const internal_httpapi_WatchTogetherCreateRequestSchema = {
+  properties: {
+    path: {
+      type: 'string'
+    },
+    playMethod: {
+      type: 'string'
+    }
+  },
+  type: 'object'
+} as const;
+
+export const internal_httpapi_WatchTogetherMemberRequestSchema = {
+  properties: {
+    memberId: {
+      type: 'string'
+    }
+  },
+  type: 'object'
+} as const;
+
+export const internal_httpapi_WatchTogetherPlayheadRequestSchema = {
+  properties: {
+    memberId: {
+      type: 'string'
+    },
+    playing: {
+      type: 'boolean'
+    },
+    positionSeconds: {
+      type: 'number'
+    }
+  },
+  type: 'object'
+} as const;
+
+export const internal_httpapi_WatchTogetherRoomSchema = {
+  properties: {
+    expiresAt: {
+      type: 'string'
+    },
+    hostUserId: {
+      type: 'string'
+    },
+    id: {
+      type: 'string'
+    },
+    masterUrl: {
+      type: 'string'
+    },
+    mediaPath: {
+      type: 'string'
+    },
+    memberCount: {
+      type: 'integer'
+    },
+    memberId: {
+      type: 'string'
+    },
+    playMethod: {
+      type: 'string'
+    },
+    playhead: {
+      $ref: '#/components/schemas/sudoStream_internal_together.Playhead'
+    },
+    status: {
+      type: 'string'
+    },
+    streamUrl: {
+      type: 'string'
+    }
+  },
+  type: 'object'
+} as const;
+
 export const sudoStream_internal_access_GrantInputSchema = {
   properties: {
     libraryId: {
@@ -2238,6 +2313,24 @@ export const sudoStream_internal_skipsegment_IntroSchema = {
     },
     startMs: {
       type: 'integer'
+    }
+  },
+  type: 'object'
+} as const;
+
+export const sudoStream_internal_together_PlayheadSchema = {
+  properties: {
+    playing: {
+      type: 'boolean'
+    },
+    positionSeconds: {
+      type: 'number'
+    },
+    seq: {
+      type: 'integer'
+    },
+    updatedAt: {
+      type: 'string'
     }
   },
   type: 'object'

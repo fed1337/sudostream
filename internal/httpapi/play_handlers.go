@@ -13,6 +13,7 @@ import (
 	"sudoStream/internal/mediafs"
 	"sudoStream/internal/observability"
 	"sudoStream/internal/playback"
+	"sudoStream/internal/playgrant"
 	"sudoStream/internal/skipsegment"
 	"sudoStream/internal/transcode"
 
@@ -72,10 +73,10 @@ type PlaybackSeriesContext struct {
 // play handles HLS master playlist and segment requests.
 //
 //	@Summary		Get HLS playlist or segment
-//	@Description	Retrieve HLS master playlist or media segments for video playback
+//	@Description	HLS master, playlist, or segment. Media paths need a JWT. g/{grantId}/… does not.
 //	@Tags			media
 //	@Produce		application/vnd.apple.mpegurl
-//	@Param			path	path	string	true	"Media file path with optional HLS resource suffix"
+//	@Param			path	path	string	true	"Media path plus HLS suffix, or g/{grantId}/resource"
 //	@Success		200
 //	@Failure		400	{object}	ErrorResponse
 //	@Failure		403	{object}	ErrorResponse
@@ -84,6 +85,17 @@ type PlaybackSeriesContext struct {
 //	@Failure		503	{object}	ErrorResponse
 //	@Router			/api/play/{path} [get]
 func (h *handler) play(c *gin.Context) {
+	rawPath := strings.TrimPrefix(c.Param("path"), "/")
+	if grantID, resource, ok := playgrant.Split(rawPath); ok {
+		h.servePlayGrant(c, grantID, resource)
+
+		return
+	}
+
+	if !h.ensureMediaAuth(c) {
+		return
+	}
+
 	mediaPath, resource, ok := transcode.SplitPlayPath(c.Param("path"))
 	if !ok {
 		c.JSON(http.StatusBadRequest, gin.H{errorKey: invalidPathError})
@@ -91,6 +103,10 @@ func (h *handler) play(c *gin.Context) {
 		return
 	}
 
+	h.servePlayMedia(c, mediaPath, resource)
+}
+
+func (h *handler) servePlayMedia(c *gin.Context, mediaPath, resource string) {
 	if !h.ensureReadAccess(c, mediaPath) {
 		return
 	}
@@ -303,7 +319,11 @@ func (h *handler) serveHLSPlaylist(c *gin.Context, diskPath string) {
 			body = transcode.ApplyMasterPlaylistDefaultAudio(body, defaultIndex)
 		}
 	}
-	body = transcode.RewritePlaylistTokens(body, accessToken(c))
+	token := ""
+	if !playGrantRequest(c) {
+		token = accessToken(c)
+	}
+	body = transcode.RewritePlaylistTokens(body, token)
 	_, err = c.Writer.Write(body)
 	if err != nil {
 		observability.LogAction(c, "media.play.error", slog.String("error", err.Error()))
@@ -382,9 +402,8 @@ func (h *handler) respondPlayback(c *gin.Context, req PlaybackNegotiateRequest) 
 
 	cacheKey := h.transcode.CacheKey(filePath, info.ModTime().Unix(), info.Size())
 	outDir := h.transcode.CacheOutDir(cacheKey)
-	escaped := mediafs.EscapePathSegments(mediaPath)
-	masterURL := "/api/play/" + escaped + "/" + hlsMasterPlaylist
-	streamURL := "/api/stream/" + escaped
+	masterURL := h.playbackMasterURL(c, mediaPath)
+	streamURL := h.playbackStreamURL(c, mediaPath)
 
 	decision, caps, chapters, capsOK := h.decidePlaybackMethod(c, req, filePath, mediaPath, outDir)
 	if capsOK && decision.Method == playback.MethodDirectPlay {

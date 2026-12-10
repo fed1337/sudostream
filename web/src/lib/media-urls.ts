@@ -10,10 +10,18 @@ export function absoluteApiUrl(path: string): string {
   return `${host}${path}`;
 }
 
+const playGrantPattern =
+  /\/api\/(?:play|stream)\/g\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?:\/|$|\?)/i;
+
+/** True when the URL is an unauthenticated play grant (`/api/play|stream/g/{id}`). */
+export function isPlayGrantUrl(url: string): boolean {
+  return playGrantPattern.test(url);
+}
+
 /**
- * Appends the current access token as a query param. Chromecast receivers and
- * other clients that cannot set an Authorization header rely on this instead
- * of the Bearer header the browser player uses (`/api/*` accepts either).
+ * Appends the current access token as a query param. Used for routes that still
+ * require a JWT and cannot send Authorization (subtitle tracks, legacy media paths).
+ * Play-grant URLs already carry the credential in the path.
  */
 export function withAccessToken(url: string): string {
   const token = getAccessToken();
@@ -27,6 +35,15 @@ export function withAccessToken(url: string): string {
 
 export function authenticatedMediaUrl(apiPath: string): string {
   return withAccessToken(absoluteApiUrl(apiPath));
+}
+
+/** URL a device can GET with no Authorization header. */
+export function castMediaUrl(url: string): string {
+  if (isPlayGrantUrl(url)) {
+    return url;
+  }
+
+  return withAccessToken(url);
 }
 
 export function encodeMediaPath(relPath: string): string {

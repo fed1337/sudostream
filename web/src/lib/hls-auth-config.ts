@@ -1,9 +1,11 @@
 import { getAccessToken } from "@/lib/auth-storage";
 import { redirectToLogin } from "@/lib/auth-session";
+import { isPlayGrantUrl } from "@/lib/media-urls";
 import { refreshAccessToken } from "@/lib/session-restore";
 
 type HlsAuthConfigOptions = {
   onAuthFailure?: () => void;
+  onGrantExpired?: (src: string) => void;
 };
 
 let recoverPromise: Promise<boolean> | null = null;
@@ -56,8 +58,15 @@ async function recoverFromUnauthorized(onAuthFailure?: () => void): Promise<bool
   return recoverPromise;
 }
 
+function isPlayGrantPlaylist(url: string): boolean {
+  return isPlayGrantUrl(url) && url.toLowerCase().includes(".m3u8");
+}
+
 /** HLS.js xhr: Bearer auth on every request; refresh once on 401 before remount or login redirect. */
-export function createHlsAuthXhrSetup(onAuthFailure?: () => void) {
+export function createHlsAuthXhrSetup(
+  onAuthFailure?: () => void,
+  onGrantExpired?: (src: string) => void,
+) {
   return (xhr: XMLHttpRequest, url: string) => {
     const authedUrl = stripAccessTokenParam(url);
     if (authedUrl !== url) {
@@ -67,6 +76,12 @@ export function createHlsAuthXhrSetup(onAuthFailure?: () => void) {
     xhr.addEventListener(
       "loadend",
       () => {
+        if (xhr.status === 404 && onGrantExpired && isPlayGrantPlaylist(url)) {
+          onGrantExpired(url);
+
+          return;
+        }
+
         if (xhr.status !== 401) {
           return;
         }
@@ -82,6 +97,6 @@ export function createHlsAuthXhrSetup(onAuthFailure?: () => void) {
 
 export function createHlsAuthConfig(options: HlsAuthConfigOptions = {}) {
   return {
-    xhrSetup: createHlsAuthXhrSetup(options.onAuthFailure),
+    xhrSetup: createHlsAuthXhrSetup(options.onAuthFailure, options.onGrantExpired),
   };
 }

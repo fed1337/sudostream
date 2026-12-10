@@ -50,6 +50,8 @@
 |---------------------------------------|----------------|------------------------------|
 | `SUDOSTREAM_JWT_ACCESS_TTL`           | `15m`          | Bearer access token lifetime |
 | `SUDOSTREAM_JWT_REFRESH_TTL`          | `168h`         | Refresh cookie lifetime      |
+| `SUDOSTREAM_PLAY_GRANT_TTL`           | `8h`           | Web/Cast play URL lifetime. Web remints on expiry; a TV reopens the file |
+| `SUDOSTREAM_WATCH_TOGETHER_TTL`       | `8h`           | Watch-together room lifetime. Not the play-grant TTL. A restart drops the room |
 | `SUDOSTREAM_INVITE_TTL_HOURS`         | `24`           | Invite link validity         |
 | `SUDOSTREAM_CONFIRM_EMAIL_TTL_HOURS`  | `24`           | Email confirm link           |
 | `SUDOSTREAM_RESET_PASSWORD_TTL_HOURS` | `24`           | Password reset link          |
@@ -102,11 +104,12 @@ Redirect URI: `{SUDOSTREAM_BASE_URL}/api/auth/oidc/callback`
 
 ### DLNA
 
-Admin must still **enable** DLNA and pick a **TV** user. Envs only sets network behavior:
+Admin must still **enable** DLNA and pick a **TV** user. Envs set network behavior and the signed-URL lifetime:
 
 | Variable                         | Description                                                       |
 |----------------------------------|-------------------------------------------------------------------|
 | `SUDOSTREAM_DLNA_HTTP_PORT`      | HTTP port for description / SOAP / streams (default `8200`)       |
+| `SUDOSTREAM_DLNA_STREAM_TTL`     | Signed progressive URL lifetime (default `24h`), minted when a TV opens an item |
 | `SUDOSTREAM_DLNA_HTTP_BIND`      | Listen address; empty = all interfaces                            |
 | `SUDOSTREAM_DLNA_SSDP_MULTICAST` | SSDP multicast `host:port` (default `239.255.255.250:1900`)       |
 | `SUDOSTREAM_DLNA_ADVERTISE_HOST` | Force LOCATION / stream host when auto-detect picks the wrong NIC |

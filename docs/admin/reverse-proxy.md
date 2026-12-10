@@ -9,6 +9,7 @@ sudoStream expects **you** to terminate TLS.
 | `SUDOSTREAM_BASE_URL` | Exact public URL users type (scheme + host + port if non-default) |
 | `SUDOSTREAM_COOKIE_SECURE` | `true` when the UI is HTTPS |
 | WebSocket / long requests | Allow normal HTTP/1.1 or HTTP/2 to the app |
+| Watch-together | Do not buffer `text/event-stream` (`/api/watch-together/…/events`) |
 | Forwarded headers | Set `X-Forwarded-*` / `Forwarded` as your stack requires for absolute URLs |
 
 !!! warning
@@ -17,7 +18,7 @@ sudoStream expects **you** to terminate TLS.
 ## Cookies
 
 - **Refresh** — httpOnly cookie
-- **Access** — Bearer token (also `?access_token=` for Cast/HLS receivers)
+- **Access** — Bearer token for the API. Playback devices use a play-grant path (`/api/play/g/…`, `/api/stream/g/…`)
 
 ??? tip "HTTP on LAN only"
     Leaving `COOKIE_SECURE=false` is fine for plain `http://192.168.x.x:8080` on a trusted network. Flip to `true` the moment you put HTTPS in front.

@@ -44,7 +44,9 @@ type Browser struct {
 	Probe   func(ctx context.Context, absPath string) (transcode.SourceInfo, error)
 	BaseURL string // http://lan:8200
 	SignKey []byte
-	Now     func() time.Time
+	// StreamTTL is SUDOSTREAM_DLNA_STREAM_TTL. Zero uses DefaultStreamTokenTTL.
+	StreamTTL time.Duration
+	Now       func() time.Time
 }
 
 type didlLite struct {
@@ -506,7 +508,7 @@ func (b *Browser) videoItem(
 	if b.Now != nil {
 		now = b.Now()
 	}
-	query := SignStream(b.SignKey, user.ID, mediaPath, mode, now)
+	query := SignStream(b.SignKey, user.ID, mediaPath, mode, now, b.StreamTTL)
 	escaped := pathEscapeKeepSlash(mediaPath)
 	resURL := strings.TrimRight(b.BaseURL, "/") + "/dlna/stream/" + escaped + "?" + query
 

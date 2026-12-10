@@ -20,6 +20,10 @@ services:
       SUDOSTREAM_JWT_SECRET: ""
       SUDOSTREAM_JWT_ACCESS_TTL: "15m"
       SUDOSTREAM_JWT_REFRESH_TTL: "168h"
+      # Play grant lifetime (web player, Chromecast, other devices). One URL until it expires.
+      SUDOSTREAM_PLAY_GRANT_TTL: "8h"
+      # Watch-together room lifetime. The room can outlive one file URL.
+      SUDOSTREAM_WATCH_TOGETHER_TTL: "8h"
       # Generate (base64 32-byte AES key): openssl rand -base64 32
       SUDOSTREAM_TOTP_ENCRYPTION_KEY: ""
       SUDOSTREAM_BASE_URL: "http://localhost:8080"
@@ -56,6 +60,8 @@ services:
       # SUDOSTREAM_OIDC_INSECURE_SKIP_VERIFY: "false"
       # HTTP description / SOAP / progressive streams (admin must enable, create and pick TV account)
       SUDOSTREAM_DLNA_HTTP_PORT: "8200"
+      # Signed progressive URL lifetime (minted when a TV browses an item)
+      SUDOSTREAM_DLNA_STREAM_TTL: "24h"
       # Optional listen host (empty = 0.0.0.0)
       SUDOSTREAM_DLNA_HTTP_BIND: ""
       # SSDP multicast host:port (UPnP default). Do not change unless you know why

@@ -19,6 +19,7 @@ import LibraryCatalogPage from "./routes/library/catalog";
 import LibraryShowPage from "./routes/library/show";
 import SearchPage from "./routes/search";
 import PlayerPage from "./pages/player";
+import WatchTogetherPage from "./pages/watch-together";
 import AdminLibrariesPage from "./pages/admin/libraries";
 import AdminLibraryDetailPage from "./pages/admin/libraries/detail";
 import AdminUsersPage from "./pages/admin/users/index";
@@ -29,6 +30,7 @@ import AdminSettingsPage from "./pages/admin/settings/index";
 import AdminTrashPage from "./pages/admin/trash";
 
 export const router = createBrowserRouter([
+  { path: "/watch-together/:id", element: <WatchTogetherPage /> },
   {
     element: <GuestRoute />,
     children: [

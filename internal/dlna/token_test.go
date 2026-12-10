@@ -17,7 +17,7 @@ func TestSignAndVerifyStream(t *testing.T) {
 		t := a.T()
 		secret := []byte("test-secret-key-32-bytes-minimum!")
 		now := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
-		query := SignStream(secret, "user-1", "films/a.mp4", StreamDirect, now)
+		query := SignStream(secret, "user-1", "films/a.mp4", StreamDirect, now, DefaultStreamTokenTTL)
 		values, err := url.ParseQuery(query)
 		if err != nil {
 			t.Fatal(err)
@@ -46,6 +46,30 @@ func TestSignAndVerifyStream(t *testing.T) {
 		)
 		if !errors.Is(err, ErrInvalidToken) {
 			t.Fatalf("expected expired token, got %v", err)
+		}
+	})
+
+	allure.Test(t, "signed stream tokens honor the caller TTL", func(a *allure.Context) {
+		t := a.T()
+		secret := []byte("test-secret-key-32-bytes-minimum!")
+		now := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
+		query := SignStream(secret, "user-1", "films/a.mp4", StreamDirect, now, time.Minute)
+		values, err := url.ParseQuery(query)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		_, err = VerifyStream(
+			secret,
+			values.Get("uid"),
+			"films/a.mp4",
+			values.Get("m"),
+			values.Get("exp"),
+			values.Get("sig"),
+			now.Add(2*time.Minute),
+		)
+		if !errors.Is(err, ErrInvalidToken) {
+			t.Fatalf("expected short TTL to expire, got %v", err)
 		}
 	})
 }

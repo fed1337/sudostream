@@ -3,6 +3,17 @@
     "name": "sudoStream",
     "tagline": "Media server"
   },
+  "watchTogether": {
+    "start": "Watch together",
+    "end": "End room",
+    "members": "{{count}} watching",
+    "youHost": "You are the host",
+    "lag": "{{seconds}}s apart",
+    "full": "This room is full",
+    "ended": "This watch room has ended",
+    "copyLink": "Copy link",
+    "copied": "Link copied"
+  },
   "locale": {
     "choose": "Choose language"
   },

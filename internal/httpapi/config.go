@@ -13,6 +13,7 @@ import (
 	"sudoStream/internal/transcode"
 	"sudoStream/internal/trash"
 	"sudoStream/internal/usersub"
+	"time"
 )
 
 // RouteConfig configures HTTP route registration.
@@ -35,4 +36,8 @@ type RouteConfig struct {
 	DLNASettings      dlna.SettingsStore
 	DLNAController    *dlna.Controller
 	OIDC              *oidc.Provider
+	// PlayGrantTTL is SUDOSTREAM_PLAY_GRANT_TTL. Zero uses playgrant.DefaultTTL.
+	PlayGrantTTL time.Duration
+	// WatchTogetherTTL is SUDOSTREAM_WATCH_TOGETHER_TTL. Zero uses together.DefaultTTL.
+	WatchTogetherTTL time.Duration
 }

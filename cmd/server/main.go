@@ -28,6 +28,7 @@ import (
 	"sudoStream/internal/metadata"
 	"sudoStream/internal/network"
 	"sudoStream/internal/observability"
+	"sudoStream/internal/playgrant"
 	"sudoStream/internal/provider"
 	"sudoStream/internal/provider/anidb"
 	"sudoStream/internal/provider/fanart"
@@ -126,6 +127,7 @@ func main() { //nolint:funlen,cyclop // composition root wiring
 		BindHost:      strings.TrimSpace(os.Getenv("SUDOSTREAM_DLNA_HTTP_BIND")),
 		SSDPMulticast: envOrDefault("SUDOSTREAM_DLNA_SSDP_MULTICAST", dlna.DefaultSSDPMulticast()),
 		AdvertiseHost: strings.TrimSpace(os.Getenv("SUDOSTREAM_DLNA_ADVERTISE_HOST")),
+		StreamTTL:     envDuration("SUDOSTREAM_DLNA_STREAM_TTL", dlna.DefaultStreamTokenTTL),
 	})
 
 	closeLog, logErr := observability.ConfigureFileLogging()
@@ -171,6 +173,7 @@ func main() { //nolint:funlen,cyclop // composition root wiring
 			DLNASettings:      authBundle.dlnaSettings,
 			DLNAController:    authBundle.dlnaController,
 			OIDC:              oidcProvider,
+			PlayGrantTTL:      envDuration("SUDOSTREAM_PLAY_GRANT_TTL", playgrant.DefaultTTL),
 		},
 	)
 

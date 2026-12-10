@@ -418,7 +418,7 @@ func TestStreamHandler_ServeDirect(t *testing.T) {
 		}
 		secret := []byte("stream-secret-key-32-bytes-min!!")
 		now := time.Unix(1_700_000_000, 0).UTC()
-		query := SignStream(secret, testTVID, "a.mp4", StreamDirect, now)
+		query := SignStream(secret, testTVID, "a.mp4", StreamDirect, now, DefaultStreamTokenTTL)
 
 		handler := &StreamHandler{
 			Access: fakeAccess{allow: true},
@@ -622,7 +622,7 @@ func TestStreamHandler_ServeMPEGTSRemux(t *testing.T) {
 		}
 		secret := []byte("stream-secret-key-32-bytes-min!!")
 		now := time.Unix(1_700_000_000, 0).UTC()
-		query := SignStream(secret, testTVID, "in.mp4", StreamRemux, now)
+		query := SignStream(secret, testTVID, "in.mp4", StreamRemux, now, DefaultStreamTokenTTL)
 		handler := &StreamHandler{
 			Access: fakeAccess{allow: true},
 			Media:  media,

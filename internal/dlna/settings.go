@@ -7,15 +7,17 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 )
 
 const (
 	settingsKey          = "dlna"
 	defaultHTTPPort      = 8200
 	defaultSSDPMulticast = "239.255.255.250:1900" // UPnP SSDP IANA (not admin-configurable)
-	streamTokenTTLSec    = 24 * 60 * 60
-	ssdpMaxAgeSec        = 1800
-	browsePageSize       = 100
+	// DefaultStreamTokenTTL is the DLNA signed-URL lifetime when SUDOSTREAM_DLNA_STREAM_TTL is unset.
+	DefaultStreamTokenTTL = 24 * time.Hour
+	ssdpMaxAgeSec         = 1800
+	browsePageSize        = 100
 )
 
 var (

@@ -17,7 +17,7 @@ sudoStream expects **you** to terminate TLS.
 ## Cookies
 
 - **Refresh** — httpOnly cookie
-- **Access** — Bearer token (also `?access_token=` for Cast/HLS receivers)
+- **Access** — Bearer token for the API. Playback devices use a play-grant path (`/api/play/g/…`, `/api/stream/g/…`)
 
 ??? tip "HTTP on LAN only"
     Leaving `COOKIE_SECURE=false` is fine for plain `http://192.168.x.x:8080` on a trusted network. Flip to `true` the moment you put HTTPS in front.

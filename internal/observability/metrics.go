@@ -80,6 +80,13 @@ var (
 		},
 		[]string{metricLabelMethod, metricLabelClient},
 	)
+	playGrantMintsTotal = promauto.NewCounterVec(
+		prometheus.CounterOpts{
+			Name: "play_grant_mints_total",
+			Help: "Play grants minted for device playback, by delivery mode.",
+		},
+		[]string{metricLabelMethod},
+	)
 
 	metadataProbeTotal = promauto.NewCounterVec(
 		prometheus.CounterOpts{
@@ -375,6 +382,11 @@ func labelOrUnknown(value string) string {
 // RecordVideoPlayerOpen increments player open counter for a library type label.
 func RecordVideoPlayerOpen(libraryType string) {
 	videoPlayerOpensTotal.WithLabelValues(labelOrUnknown(libraryType)).Inc()
+}
+
+// RecordPlayGrantMint counts a newly issued play grant. Reused grants are not counted.
+func RecordPlayGrantMint(mode string) {
+	playGrantMintsTotal.WithLabelValues(labelOrUnknown(mode)).Inc()
 }
 
 // RecordPlaybackDecision counts a Direct Play / remux / HLS decision.

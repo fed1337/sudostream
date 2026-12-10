@@ -24,9 +24,20 @@ const (
 	StreamTranscode StreamMode = "transcode"
 )
 
-// SignStream mints a query string for progressive play (TTL 24h).
-func SignStream(secret []byte, userID, mediaPath string, mode StreamMode, now time.Time) string {
-	exp := now.UTC().Add(streamTokenTTLSec * time.Second).Unix()
+// SignStream mints a query string for progressive play.
+// A non-positive ttl uses DefaultStreamTokenTTL.
+func SignStream(
+	secret []byte,
+	userID, mediaPath string,
+	mode StreamMode,
+	now time.Time,
+	ttl time.Duration,
+) string {
+	if ttl <= 0 {
+		ttl = DefaultStreamTokenTTL
+	}
+
+	exp := now.UTC().Add(ttl).Unix()
 	path := strings.TrimPrefix(mediaPath, "/")
 	sig := streamSignature(secret, userID, path, mode, exp)
 	values := url.Values{}

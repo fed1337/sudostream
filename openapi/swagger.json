@@ -2289,7 +2289,7 @@
     "info": {
         "description": "HTTP API for browsing and streaming media files.",
         "title": "sudoStream API",
-        "version": "0.8.0"
+        "version": "0.9.0"
     },
     "externalDocs": {
         "description": "",
@@ -7124,10 +7124,10 @@
         },
         "/api/play/{path}": {
             "get": {
-                "description": "Retrieve HLS master playlist or media segments for video playback",
+                "description": "HLS master, playlist, or segment. Media paths need a JWT. g/{grantId}/… does not.",
                 "parameters": [
                     {
-                        "description": "Media file path with optional HLS resource suffix",
+                        "description": "Media path plus HLS suffix, or g/{grantId}/resource",
                         "in": "path",
                         "name": "path",
                         "required": true,
@@ -7619,10 +7619,10 @@
         },
         "/api/stream/{path}": {
             "get": {
-                "description": "Serves original file bytes with Range support for progressive playback. Not a download.",
+                "description": "Original file bytes with Range. Not a download. Media paths need a JWT. g/{grantId} does not.",
                 "parameters": [
                     {
-                        "description": "Path under media root",
+                        "description": "Path under media root, or g/{grantId}",
                         "in": "path",
                         "name": "path",
                         "required": true,

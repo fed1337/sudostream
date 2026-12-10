@@ -16,7 +16,7 @@ import { PlaybackProgressSaver } from "@/components/player/playback-progress-sav
 import { createHlsAuthXhrSetup } from "@/lib/hls-auth-config";
 import { localeCode } from "@/lib/i18n";
 import { chaptersToWebVTT } from "@/lib/chapters-vtt";
-import { withAccessToken } from "@/lib/media-urls";
+import { castMediaUrl, isPlayGrantUrl, withAccessToken } from "@/lib/media-urls";
 import type { SeriesEpisodeOption } from "@/lib/series-nav";
 import type { SkipIntroSegment } from "@/lib/skip-intro";
 import {
@@ -65,6 +65,8 @@ type VideoJSPlayerProps = {
   onEnded?: () => void;
   onProgress?: (positionSeconds: number, durationSeconds: number) => void;
   onHlsAuthFailure?: () => void | Promise<void>;
+  /** Play-grant URL returned 404. Parent mints a new grant once, then surfaces an error. */
+  onGrantExpired?: (src: string) => void;
   providerSubtitleTracks?: Array<{ lang: string; label: string; url: string }>;
   userSubtitleTrack?: { lang: string; label: string; url: string } | null;
   chapters?: ChapterCue[];
@@ -94,6 +96,7 @@ export function VideoJSPlayer({
   onEnded,
   onProgress,
   onHlsAuthFailure,
+  onGrantExpired,
   providerSubtitleTracks,
   userSubtitleTrack,
   chapters,
@@ -116,7 +119,15 @@ export function VideoJSPlayer({
     [subtitleLanguages],
   );
 
-  const handleError = useCallback(() => onError?.(), [onError]);
+  const handleError = useCallback(() => {
+    if (isPlayGrantUrl(src) && onGrantExpired) {
+      onGrantExpired(src);
+
+      return;
+    }
+
+    onError?.();
+  }, [onError, onGrantExpired, src]);
 
   const hlsSource = useMemo(() => {
     return {
@@ -133,11 +144,11 @@ export function VideoJSPlayer({
           capLevelToPlayerSize: false,
           capLevelOnFPSDrop: false,
           ...(startPosition !== undefined && startPosition > 0 ? { startPosition } : {}),
-          xhrSetup: createHlsAuthXhrSetup(onHlsAuthFailure),
+          xhrSetup: createHlsAuthXhrSetup(onHlsAuthFailure, onGrantExpired),
         },
       },
     };
-  }, [src, onHlsAuthFailure, startPosition]);
+  }, [src, onHlsAuthFailure, onGrantExpired, startPosition]);
 
   useEffect(() => {
     if (!videoEl || !onEnded) {
@@ -239,7 +250,8 @@ export function VideoJSPlayer({
   }, [videoEl, chapters]);
 
   const showStandaloneUpload = Boolean(onUploadSubtitle) && !seriesChrome;
-  const mediaSrc = isDirect ? withAccessToken(src) : src;
+  const castSrc = castMediaUrl(src);
+  const mediaSrc = isDirect ? castSrc : src;
 
   return (
     <div className={className ? `sudostream-video-player ${className}` : "sudostream-video-player"}>
@@ -289,7 +301,7 @@ export function VideoJSPlayer({
                 uploadBusy={uploadBusy}
               />
             ) : null}
-            <GoogleCast src={withAccessToken(mediaSrc)} />
+            <GoogleCast src={castSrc} />
             <PlaybackResumeLoader
               resumeAtSeconds={resumeAtSeconds}
               autoPlay={autoPlay}

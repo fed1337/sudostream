@@ -39,6 +39,8 @@ type Deps struct {
 	SSDPMulticast string
 	// AdvertiseHost is SUDOSTREAM_DLNA_ADVERTISE_HOST (empty = auto-detect LAN IPv4).
 	AdvertiseHost string
+	// StreamTTL is SUDOSTREAM_DLNA_STREAM_TTL (default 24h).
+	StreamTTL time.Duration
 }
 
 // Controller starts/stops the DLNA HTTP + SSDP stack from settings.
@@ -139,12 +141,13 @@ func (c *Controller) startLocked(ctx context.Context, settings Settings) error {
 	c.baseURL = "http://" + net.JoinHostPort(lanIP, strconv.Itoa(c.deps.Port))
 
 	browser := &Browser{
-		Access:  c.deps.Access,
-		Media:   c.deps.Media,
-		Catalog: c.deps.Catalog,
-		Probe:   c.deps.Probe,
-		BaseURL: c.baseURL,
-		SignKey: c.deps.SignKey,
+		Access:    c.deps.Access,
+		Media:     c.deps.Media,
+		Catalog:   c.deps.Catalog,
+		Probe:     c.deps.Probe,
+		BaseURL:   c.baseURL,
+		SignKey:   c.deps.SignKey,
+		StreamTTL: c.deps.StreamTTL,
 	}
 	soap := &SOAPHandler{
 		Browser: browser,

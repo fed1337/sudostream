@@ -30,7 +30,7 @@ Latest Video.js plus sudoStream chrome *inside* the player.
 | **Subtitles** | Provider VTT + per-user upload; size / color / outline / background knobs|
 | **Quality** | Instant-VOD HLS; Auto prefers original / high rung; manual pick stays pinned |
 | **Resume** | Continue from per-user watch progress |
-| **Chromecast** | Web sender (`?access_token=` for the receiver) |
+| **Chromecast** | Web sender |
 | **Picture-in-picture** | One-click PiP |
 | **Per-user settings**| Optional per-user [settings](#player-ux-prefs): auto next episode, language prefs, etc | 
 
@@ -175,6 +175,7 @@ Optional, off by default.
 | Variable | Role |
 |----------|------|
 | `SUDOSTREAM_DLNA_HTTP_PORT` | Default `8200` |
+| `SUDOSTREAM_DLNA_STREAM_TTL` | Signed stream URL lifetime. Default `24h` |
 | `SUDOSTREAM_DLNA_HTTP_BIND` | Empty = all interfaces |
 | `SUDOSTREAM_DLNA_SSDP_MULTICAST` | Default `239.255.255.250:1900` |
 | `SUDOSTREAM_DLNA_ADVERTISE_HOST` | Force advertised host when auto-detect is wrong |

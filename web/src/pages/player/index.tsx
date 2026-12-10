@@ -146,8 +146,12 @@ export default function PlayerPage() {
     enabled: Boolean(mediaPath),
   });
   const playbackNegotiatedRef = useRef(false);
+  const grantRetryRef = useRef<"idle" | "retrying">("idle");
+  const retriedGrantSrcRef = useRef<string | null>(null);
   useEffect(() => {
     playbackNegotiatedRef.current = false;
+    grantRetryRef.current = "idle";
+    retriedGrantSrcRef.current = null;
   }, [mediaPath]);
 
   const playbackQuery = useQuery({
@@ -176,6 +180,27 @@ export default function PlayerPage() {
 
   const playback = playbackQuery.data;
   const series = playback?.series;
+  const handleGrantExpired = useCallback(
+    (src: string) => {
+      if (!src || grantRetryRef.current === "retrying") {
+        return;
+      }
+      if (retriedGrantSrcRef.current === src) {
+        setPlayerError(true);
+
+        return;
+      }
+
+      grantRetryRef.current = "retrying";
+      retriedGrantSrcRef.current = src;
+      setPlayerError(false);
+      playbackNegotiatedRef.current = false;
+      void playbackQuery.refetch().finally(() => {
+        grantRetryRef.current = "idle";
+      });
+    },
+    [playbackQuery],
+  );
 
   const showQuery = useQuery({
     queryKey: ["catalog-show", series?.librarySlug, series?.showKey],
@@ -432,6 +457,7 @@ export default function PlayerPage() {
           }}
           uploadBusy={uploadMutation.isPending}
           onError={handlePlayerError}
+          onGrantExpired={handleGrantExpired}
           onEnded={handlePlaybackEnded}
           onProgress={handleProgress}
         />

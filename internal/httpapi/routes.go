@@ -22,6 +22,7 @@ import (
 	"sudoStream/internal/metadata"
 	"sudoStream/internal/observability"
 	"sudoStream/internal/playback"
+	"sudoStream/internal/playgrant"
 	"sudoStream/internal/skipsegment"
 	"sudoStream/internal/thumbnail"
 	"sudoStream/internal/transcode"
@@ -61,6 +62,7 @@ type handler struct {
 	trash      *trash.Service
 	usersub    *usersub.Service
 	skipIntro  *skipsegment.Service
+	playGrants *playgrant.Store
 	posters    *posterCache
 	dbPing     func(context.Context) error
 }
@@ -127,6 +129,7 @@ func RegisterRoutes(
 		trash:      cfg.Trash,
 		usersub:    cfg.UserSubtitle,
 		skipIntro:  cfg.SkipIntro,
+		playGrants: playgrant.NewStore(cfg.PlayGrantTTL),
 		dbPing:     cfg.DBPing,
 	}
 	if mediaHandler.usersub == nil {
@@ -204,6 +207,10 @@ func RegisterRoutes(
 
 	api := router.Group("/api")
 	api.GET("/health", mediaHandler.health)
+	// Registered before JWT so a play grant can be fetched with no access token.
+	// Path-based play and stream still authenticate inside the handler.
+	api.GET("/stream/*path", mediaHandler.stream)
+	api.GET("/play/*path", mediaHandler.play)
 	if authService != nil {
 		api.Use(jwtMiddleware(authService))
 	}
@@ -233,14 +240,12 @@ func RegisterRoutes(
 			mediaHandler.getShowSeasonEpisodes,
 		)
 		api.GET("/download/*path", mediaHandler.download)
-		api.GET("/stream/*path", mediaHandler.stream)
 		api.GET("/thumbnail/*path", mediaHandler.thumbnail)
 		api.GET("/provider-poster/*path", mediaHandler.providerPoster)
 		api.GET("/provider-subtitle/*path", mediaHandler.providerSubtitle)
 		api.PUT("/user-subtitle/*path", mediaHandler.putUserSubtitle)
 		api.GET("/user-subtitle/*path", mediaHandler.getUserSubtitle)
 		api.DELETE("/user-subtitle/*path", mediaHandler.deleteUserSubtitle)
-		api.GET("/play/*path", mediaHandler.play)
 		api.GET("/playback/*path", mediaHandler.playback)
 		api.POST("/playback/*path", mediaHandler.playbackNegotiate)
 		api.GET("/watch/*path", mediaHandler.getWatch)
@@ -492,10 +497,10 @@ func (h *handler) download(c *gin.Context) {
 // stream serves the original media file for Direct Play (Range, inline disposition).
 //
 //	@Summary		Stream media file (Direct Play)
-//	@Description	Serves original file bytes with Range support for progressive playback. Not a download.
+//	@Description	Original file bytes with Range. Not a download. Media paths need a JWT. g/{grantId} does not.
 //	@Tags			media
 //	@Produce		application/octet-stream
-//	@Param			path	path	string	true	"Path under media root"
+//	@Param			path	path	string	true	"Path under media root, or g/{grantId}"
 //	@Success		200
 //	@Success		206
 //	@Failure		400	{object}	ErrorResponse
@@ -504,7 +509,21 @@ func (h *handler) download(c *gin.Context) {
 //	@Failure		500	{object}	ErrorResponse
 //	@Router			/api/stream/{path} [get]
 func (h *handler) stream(c *gin.Context) {
-	pathParam := c.Param("path")
+	rawPath := strings.TrimPrefix(c.Param("path"), "/")
+	if grantID, resource, ok := playgrant.Split(rawPath); ok {
+		h.serveStreamGrant(c, grantID, resource)
+
+		return
+	}
+
+	if !h.ensureMediaAuth(c) {
+		return
+	}
+
+	h.streamFile(c, c.Param("path"))
+}
+
+func (h *handler) streamFile(c *gin.Context, pathParam string) {
 	if !h.ensureReadAccess(c, pathParam) {
 		return
 	}

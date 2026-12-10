@@ -5,7 +5,7 @@ import { I18nProvider } from "@videojs/react/i18n";
 import { GoogleCast } from "@videojs/react/extensions/google-cast";
 import { HlsJsVideo } from "@videojs/react/media/hlsjs-video";
 import { Video, VideoSkin, videoFeatures } from "@videojs/react/video";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type SyntheticEvent } from "react";
 import { useTranslation } from "react-i18next";
 
 import { SeriesPlayerChrome } from "@/components/player/series-player-chrome";
@@ -84,6 +84,28 @@ type VideoJSPlayerProps = {
   uploadBusy?: boolean;
 };
 
+type HlsAuthHandlers = {
+  auth?: VideoJSPlayerProps["onHlsAuthFailure"];
+  grant?: VideoJSPlayerProps["onGrantExpired"];
+};
+
+const hlsAuthBySetup = new WeakMap<ReturnType<typeof createHlsAuthXhrSetup>, HlsAuthHandlers>();
+
+function createStableHlsXhrSetup() {
+  const handlers: HlsAuthHandlers = {};
+  const setup = createHlsAuthXhrSetup(
+    () => {
+      void handlers.auth?.();
+    },
+    (expiredSrc) => {
+      handlers.grant?.(expiredSrc);
+    },
+  );
+  hlsAuthBySetup.set(setup, handlers);
+
+  return setup;
+}
+
 /**
  * HLS or Direct Play + stock VideoSkin (including native quality on HLS).
  * Series Menus / Next / Dialog and subtitle upload sit in Container beside the skin.
@@ -128,15 +150,37 @@ export function VideoJSPlayer({
     return () => onVideoElement?.(null);
   }, [videoEl, onVideoElement]);
 
-  const handleError = useCallback(() => {
-    if (isPlayGrantUrl(src) && onGrantExpired) {
-      onGrantExpired(src);
+  const handleError = useCallback(
+    (event: SyntheticEvent<HTMLVideoElement>) => {
+      // A seek cancels the in-flight playlist request. That abort is not an expired grant.
+      if (event.currentTarget.error?.code === MediaError.MEDIA_ERR_ABORTED) {
+        return;
+      }
 
+      if (isPlayGrantUrl(src) && onGrantExpired) {
+        onGrantExpired(src);
+
+        return;
+      }
+
+      onError?.();
+    },
+    [onError, onGrantExpired, src],
+  );
+
+  // The hls.js engine config is compared structurally, and a function is equal only by
+  // identity. A new xhrSetup on each render destroys the engine, aborts master.m3u8,
+  // and starts again from startPosition.
+  const [xhrSetup] = useState(createStableHlsXhrSetup);
+  useEffect(() => {
+    const handlers = hlsAuthBySetup.get(xhrSetup);
+    if (!handlers) {
       return;
     }
 
-    onError?.();
-  }, [onError, onGrantExpired, src]);
+    handlers.auth = onHlsAuthFailure;
+    handlers.grant = onGrantExpired;
+  });
 
   const hlsSource = useMemo(() => {
     return {
@@ -153,11 +197,11 @@ export function VideoJSPlayer({
           capLevelToPlayerSize: false,
           capLevelOnFPSDrop: false,
           ...(startPosition !== undefined && startPosition > 0 ? { startPosition } : {}),
-          xhrSetup: createHlsAuthXhrSetup(onHlsAuthFailure, onGrantExpired),
+          xhrSetup,
         },
       },
     };
-  }, [src, onHlsAuthFailure, onGrantExpired, startPosition]);
+  }, [src, startPosition, xhrSetup]);
 
   useEffect(() => {
     if (!videoEl || !onEnded) {

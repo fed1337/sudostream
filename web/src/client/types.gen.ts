@@ -402,6 +402,35 @@ export type InternalHttpapiWatchResponse = {
   watched?: boolean;
 };
 
+export type InternalHttpapiWatchTogetherCreateRequest = {
+  path?: string;
+  playMethod?: string;
+};
+
+export type InternalHttpapiWatchTogetherMemberRequest = {
+  memberId?: string;
+};
+
+export type InternalHttpapiWatchTogetherPlayheadRequest = {
+  memberId?: string;
+  playing?: boolean;
+  positionSeconds?: number;
+};
+
+export type InternalHttpapiWatchTogetherRoom = {
+  expiresAt?: string;
+  hostUserId?: string;
+  id?: string;
+  masterUrl?: string;
+  mediaPath?: string;
+  memberCount?: number;
+  memberId?: string;
+  playMethod?: string;
+  playhead?: SudoStreamInternalTogetherPlayhead;
+  status?: string;
+  streamUrl?: string;
+};
+
 export type SudoStreamInternalAccessGrantInput = {
   libraryId?: string;
   permissions?: SudoStreamInternalAccessLibraryPermissions;
@@ -812,6 +841,13 @@ export type SudoStreamInternalSkipsegmentIntro = {
   endMs?: number;
   source?: string;
   startMs?: number;
+};
+
+export type SudoStreamInternalTogetherPlayhead = {
+  playing?: boolean;
+  positionSeconds?: number;
+  seq?: number;
+  updatedAt?: string;
 };
 
 export type SudoStreamInternalTranscodeChapterInfo = {
@@ -4030,7 +4066,7 @@ export type GetApiPlayByPathData = {
   body?: never;
   path: {
     /**
-     * Media file path with optional HLS resource suffix
+     * Media path plus HLS suffix, or g/{grantId}/resource
      */
     path: string;
   };
@@ -4295,7 +4331,7 @@ export type GetApiStreamByPathData = {
   body?: never;
   path: {
     /**
-     * Path under media root
+     * Path under media root, or g/{grantId}
      */
     path: string;
   };
@@ -4505,6 +4541,264 @@ export type PutApiUserSubtitleByPathResponses = {
 };
 
 export type PutApiUserSubtitleByPathResponse = PutApiUserSubtitleByPathResponses[keyof PutApiUserSubtitleByPathResponses];
+
+export type PostApiWatchTogetherData = {
+  /**
+   * Media path and play method
+   */
+  body: InternalHttpapiWatchTogetherCreateRequest;
+  path?: never;
+  query?: never;
+  url: '/api/watch-together';
+};
+
+export type PostApiWatchTogetherErrors = {
+  /**
+   * Bad Request
+   */
+  400: InternalHttpapiErrorResponse;
+  /**
+   * Unauthorized
+   */
+  401: InternalHttpapiErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: InternalHttpapiErrorResponse;
+  /**
+   * Not Found
+   */
+  404: InternalHttpapiErrorResponse;
+};
+
+export type PostApiWatchTogetherError = PostApiWatchTogetherErrors[keyof PostApiWatchTogetherErrors];
+
+export type PostApiWatchTogetherResponses = {
+  /**
+   * Created
+   */
+  201: InternalHttpapiWatchTogetherRoom;
+};
+
+export type PostApiWatchTogetherResponse = PostApiWatchTogetherResponses[keyof PostApiWatchTogetherResponses];
+
+export type DeleteApiWatchTogetherByIdData = {
+  body?: never;
+  path: {
+    /**
+     * Room id
+     */
+    id: string;
+  };
+  query?: never;
+  url: '/api/watch-together/{id}';
+};
+
+export type DeleteApiWatchTogetherByIdErrors = {
+  /**
+   * Unauthorized
+   */
+  401: InternalHttpapiErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: InternalHttpapiErrorResponse;
+  /**
+   * Not Found
+   */
+  404: InternalHttpapiErrorResponse;
+};
+
+export type DeleteApiWatchTogetherByIdError = DeleteApiWatchTogetherByIdErrors[keyof DeleteApiWatchTogetherByIdErrors];
+
+export type DeleteApiWatchTogetherByIdResponses = {
+  /**
+   * No Content
+   */
+  204: void;
+};
+
+export type DeleteApiWatchTogetherByIdResponse = DeleteApiWatchTogetherByIdResponses[keyof DeleteApiWatchTogetherByIdResponses];
+
+export type GetApiWatchTogetherByIdData = {
+  body?: never;
+  path: {
+    /**
+     * Room id
+     */
+    id: string;
+  };
+  query?: {
+    /**
+     * hls starts the shared transcode
+     */
+    delivery?: string;
+  };
+  url: '/api/watch-together/{id}';
+};
+
+export type GetApiWatchTogetherByIdErrors = {
+  /**
+   * Not Found
+   */
+  404: InternalHttpapiErrorResponse;
+};
+
+export type GetApiWatchTogetherByIdError = GetApiWatchTogetherByIdErrors[keyof GetApiWatchTogetherByIdErrors];
+
+export type GetApiWatchTogetherByIdResponses = {
+  /**
+   * OK
+   */
+  200: InternalHttpapiWatchTogetherRoom;
+};
+
+export type GetApiWatchTogetherByIdResponse = GetApiWatchTogetherByIdResponses[keyof GetApiWatchTogetherByIdResponses];
+
+export type GetApiWatchTogetherByIdEventsData = {
+  body?: never;
+  path: {
+    /**
+     * Room id
+     */
+    id: string;
+  };
+  query?: never;
+  url: '/api/watch-together/{id}/events';
+};
+
+export type GetApiWatchTogetherByIdEventsErrors = {
+  /**
+   * Not Found
+   */
+  404: InternalHttpapiErrorResponse;
+};
+
+export type GetApiWatchTogetherByIdEventsError = GetApiWatchTogetherByIdEventsErrors[keyof GetApiWatchTogetherByIdEventsErrors];
+
+export type GetApiWatchTogetherByIdEventsResponses = {
+  /**
+   * OK
+   */
+  200: string;
+};
+
+export type GetApiWatchTogetherByIdEventsResponse = GetApiWatchTogetherByIdEventsResponses[keyof GetApiWatchTogetherByIdEventsResponses];
+
+export type PostApiWatchTogetherByIdJoinData = {
+  /**
+   * Optional member id
+   */
+  body?: InternalHttpapiWatchTogetherMemberRequest;
+  path: {
+    /**
+     * Room id
+     */
+    id: string;
+  };
+  query?: never;
+  url: '/api/watch-together/{id}/join';
+};
+
+export type PostApiWatchTogetherByIdJoinErrors = {
+  /**
+   * Not Found
+   */
+  404: InternalHttpapiErrorResponse;
+  /**
+   * Conflict
+   */
+  409: InternalHttpapiErrorResponse;
+};
+
+export type PostApiWatchTogetherByIdJoinError = PostApiWatchTogetherByIdJoinErrors[keyof PostApiWatchTogetherByIdJoinErrors];
+
+export type PostApiWatchTogetherByIdJoinResponses = {
+  /**
+   * OK
+   */
+  200: InternalHttpapiWatchTogetherRoom;
+};
+
+export type PostApiWatchTogetherByIdJoinResponse = PostApiWatchTogetherByIdJoinResponses[keyof PostApiWatchTogetherByIdJoinResponses];
+
+export type PostApiWatchTogetherByIdLeaveData = {
+  /**
+   * Member id
+   */
+  body: InternalHttpapiWatchTogetherMemberRequest;
+  path: {
+    /**
+     * Room id
+     */
+    id: string;
+  };
+  query?: never;
+  url: '/api/watch-together/{id}/leave';
+};
+
+export type PostApiWatchTogetherByIdLeaveErrors = {
+  /**
+   * Bad Request
+   */
+  400: InternalHttpapiErrorResponse;
+  /**
+   * Not Found
+   */
+  404: InternalHttpapiErrorResponse;
+};
+
+export type PostApiWatchTogetherByIdLeaveError = PostApiWatchTogetherByIdLeaveErrors[keyof PostApiWatchTogetherByIdLeaveErrors];
+
+export type PostApiWatchTogetherByIdLeaveResponses = {
+  /**
+   * No Content
+   */
+  204: void;
+};
+
+export type PostApiWatchTogetherByIdLeaveResponse = PostApiWatchTogetherByIdLeaveResponses[keyof PostApiWatchTogetherByIdLeaveResponses];
+
+export type PostApiWatchTogetherByIdPlayheadData = {
+  /**
+   * Playhead
+   */
+  body: InternalHttpapiWatchTogetherPlayheadRequest;
+  path: {
+    /**
+     * Room id
+     */
+    id: string;
+  };
+  query?: never;
+  url: '/api/watch-together/{id}/playhead';
+};
+
+export type PostApiWatchTogetherByIdPlayheadErrors = {
+  /**
+   * Bad Request
+   */
+  400: InternalHttpapiErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: InternalHttpapiErrorResponse;
+  /**
+   * Not Found
+   */
+  404: InternalHttpapiErrorResponse;
+};
+
+export type PostApiWatchTogetherByIdPlayheadError = PostApiWatchTogetherByIdPlayheadErrors[keyof PostApiWatchTogetherByIdPlayheadErrors];
+
+export type PostApiWatchTogetherByIdPlayheadResponses = {
+  /**
+   * OK
+   */
+  200: SudoStreamInternalTogetherPlayhead;
+};
+
+export type PostApiWatchTogetherByIdPlayheadResponse = PostApiWatchTogetherByIdPlayheadResponses[keyof PostApiWatchTogetherByIdPlayheadResponses];
 
 export type GetApiWatchByPathData = {
   body?: never;

@@ -22,7 +22,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { absoluteApiUrl, playerPath } from "@/lib/media-urls";
 import { isPlaybackComplete, shouldSaveProgress } from "@/lib/watch-progress";
 
-import { useRoomSync } from "./use-room-sync";
+import { LAG_VISIBLE_SECONDS, useRoomSync } from "./use-room-sync";
 
 function mediaTitle(mediaPath: string): string {
   const parts = mediaPath.split("/").filter(Boolean);
@@ -190,7 +190,7 @@ export default function WatchTogetherPage() {
             {t("watchTogether.members", { count: memberCount })}
           </span>
           {isHost ? <span className="text-sm">{t("watchTogether.youHost")}</span> : null}
-          {sync.lagSeconds >= 0.5 ? (
+          {sync.lagSeconds >= LAG_VISIBLE_SECONDS ? (
             <span className="text-muted-foreground text-sm">
               {t("watchTogether.lag", { seconds: sync.lagSeconds.toFixed(1) })}
             </span>

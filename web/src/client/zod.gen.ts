@@ -238,6 +238,21 @@ export const zInternalHttpapiWatchResponse = z.object({
   watched: z.boolean().optional()
 });
 
+export const zInternalHttpapiWatchTogetherCreateRequest = z.object({
+  path: z.string().optional(),
+  playMethod: z.string().optional()
+});
+
+export const zInternalHttpapiWatchTogetherMemberRequest = z.object({
+  memberId: z.string().optional()
+});
+
+export const zInternalHttpapiWatchTogetherPlayheadRequest = z.object({
+  memberId: z.string().optional(),
+  playing: z.boolean().optional(),
+  positionSeconds: z.number().optional()
+});
+
 export const zSudoStreamInternalAccessLibraryPermissions = z.object({
   create: z.boolean().optional(),
   delete: z.boolean().optional(),
@@ -767,6 +782,27 @@ export const zSudoStreamInternalSkipsegmentIntro = z.object({
   endMs: z.int().optional(),
   source: z.string().optional(),
   startMs: z.int().optional()
+});
+
+export const zSudoStreamInternalTogetherPlayhead = z.object({
+  playing: z.boolean().optional(),
+  positionSeconds: z.number().optional(),
+  seq: z.int().optional(),
+  updatedAt: z.string().optional()
+});
+
+export const zInternalHttpapiWatchTogetherRoom = z.object({
+  expiresAt: z.string().optional(),
+  hostUserId: z.string().optional(),
+  id: z.string().optional(),
+  masterUrl: z.string().optional(),
+  mediaPath: z.string().optional(),
+  memberCount: z.int().optional(),
+  memberId: z.string().optional(),
+  playMethod: z.string().optional(),
+  playhead: zSudoStreamInternalTogetherPlayhead.optional(),
+  status: z.string().optional(),
+  streamUrl: z.string().optional()
 });
 
 export const zSudoStreamInternalTranscodeChapterInfo = z.object({
@@ -1854,6 +1890,89 @@ export const zPutApiUserSubtitleByPathPath = z.object({
  * OK
  */
 export const zPutApiUserSubtitleByPathResponse = zInternalHttpapiUserSubtitleTrack;
+
+/**
+ * Media path and play method
+ */
+export const zPostApiWatchTogetherBody = zInternalHttpapiWatchTogetherCreateRequest;
+
+/**
+ * Created
+ */
+export const zPostApiWatchTogetherResponse = zInternalHttpapiWatchTogetherRoom;
+
+export const zDeleteApiWatchTogetherByIdPath = z.object({
+  id: z.string()
+});
+
+/**
+ * No Content
+ */
+export const zDeleteApiWatchTogetherByIdResponse = z.void();
+
+export const zGetApiWatchTogetherByIdPath = z.object({
+  id: z.string()
+});
+
+export const zGetApiWatchTogetherByIdQuery = z.object({
+  delivery: z.string().optional()
+});
+
+/**
+ * OK
+ */
+export const zGetApiWatchTogetherByIdResponse = zInternalHttpapiWatchTogetherRoom;
+
+export const zGetApiWatchTogetherByIdEventsPath = z.object({
+  id: z.string()
+});
+
+/**
+ * OK
+ */
+export const zGetApiWatchTogetherByIdEventsResponse = z.string();
+
+/**
+ * Optional member id
+ */
+export const zPostApiWatchTogetherByIdJoinBody = zInternalHttpapiWatchTogetherMemberRequest;
+
+export const zPostApiWatchTogetherByIdJoinPath = z.object({
+  id: z.string()
+});
+
+/**
+ * OK
+ */
+export const zPostApiWatchTogetherByIdJoinResponse = zInternalHttpapiWatchTogetherRoom;
+
+/**
+ * Member id
+ */
+export const zPostApiWatchTogetherByIdLeaveBody = zInternalHttpapiWatchTogetherMemberRequest;
+
+export const zPostApiWatchTogetherByIdLeavePath = z.object({
+  id: z.string()
+});
+
+/**
+ * No Content
+ */
+export const zPostApiWatchTogetherByIdLeaveResponse = z.void();
+
+/**
+ * Playhead
+ */
+export const zPostApiWatchTogetherByIdPlayheadBody = zInternalHttpapiWatchTogetherPlayheadRequest;
+
+export const zPostApiWatchTogetherByIdPlayheadPath = z.object({
+  id: z.string()
+});
+
+/**
+ * OK
+ */
+export const zPostApiWatchTogetherByIdPlayheadResponse = zSudoStreamInternalTogetherPlayhead;
 
 export const zGetApiWatchByPathPath = z.object({
   path: z.string()

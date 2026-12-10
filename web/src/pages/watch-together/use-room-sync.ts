@@ -6,12 +6,30 @@ import { postWatchPlayhead, type WatchPlayhead } from "@/api/watch-together";
 const SEGMENT_LENGTH_SECONDS = 6;
 const ECHO_SECONDS = 1;
 
+/** Hide the apart label while playback is within a second of the shared playhead. */
+export const LAG_VISIBLE_SECONDS = 1;
+
+function playheadLagSeconds(
+  currentTime: number,
+  head: WatchPlayhead,
+  heardAtMs: number,
+  nowMs: number,
+): number {
+  let expected = head.positionSeconds;
+  if (head.playing) {
+    expected += Math.max(0, (nowMs - heardAtMs) / 1000);
+  }
+
+  return Math.abs(currentTime - expected);
+}
+
 export function useRoomSync(roomID: string, memberID: string, video: HTMLVideoElement | null) {
   const [playhead, setPlayhead] = useState<WatchPlayhead | null>(null);
   const [memberCount, setMemberCount] = useState<number | null>(null);
   const [closed, setClosed] = useState(false);
   const [lagSeconds, setLagSeconds] = useState(0);
   const serverHead = useRef<WatchPlayhead | null>(null);
+  const heardAt = useRef(0);
   const lastApplied = useRef(0);
   const primed = useRef(false);
   const sendEnabled = useRef(false);
@@ -25,6 +43,7 @@ export function useRoomSync(roomID: string, memberID: string, video: HTMLVideoEl
     const onPlayhead = (event: MessageEvent<string>) => {
       const next = JSON.parse(event.data) as WatchPlayhead;
       serverHead.current = next;
+      heardAt.current = Date.now();
       setPlayhead(next);
     };
     const onMembers = (event: MessageEvent<string>) => {
@@ -111,6 +130,7 @@ export function useRoomSync(roomID: string, memberID: string, video: HTMLVideoEl
 
       void postWatchPlayhead(roomID, memberID, playing, video.currentTime).then((head) => {
         serverHead.current = head;
+        heardAt.current = Date.now();
         lastApplied.current = head.seq;
         setPlayhead(head);
       });
@@ -121,7 +141,7 @@ export function useRoomSync(roomID: string, memberID: string, video: HTMLVideoEl
         return;
       }
 
-      setLagSeconds(Math.abs(video.currentTime - server.positionSeconds));
+      setLagSeconds(playheadLagSeconds(video.currentTime, server, heardAt.current, Date.now()));
     };
 
     video.addEventListener("play", send);

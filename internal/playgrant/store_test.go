@@ -47,6 +47,35 @@ func TestStore_MintReusesUntilExpiry(t *testing.T) {
 	})
 }
 
+func TestStore_IssueSkipsMintReuse(t *testing.T) {
+	t.Parallel()
+
+	allure.Test(t, "issued play grants expire on the caller's deadline and are not reused", func(a *allure.Context) {
+		t := a.T()
+		store := NewStore(2 * time.Hour)
+		now := time.Date(2026, 6, 1, 12, 0, 0, 0, time.UTC)
+		deadline := now.Add(30 * time.Minute)
+
+		issued, ok := store.Issue("user-1", "films/a.mkv", ModeDirect, now, deadline)
+		if !ok || !issued.ExpiresAt.Equal(deadline) {
+			t.Fatalf("issue: ok=%v expires=%s", ok, issued.ExpiresAt)
+		}
+
+		minted, created := store.Mint("user-1", "films/a.mkv", ModeDirect, now)
+		if !created || minted.ID == issued.ID {
+			t.Fatalf("mint reused an issued grant: %+v created=%v", minted, created)
+		}
+
+		if _, found := store.Lookup(issued.ID, deadline); found {
+			t.Fatal("expected the issued grant to miss at its deadline")
+		}
+
+		if _, found := store.Issue("user-1", "films/a.mkv", ModeHLS, now, now); found {
+			t.Fatal("expected a non-positive lifetime to be rejected")
+		}
+	})
+}
+
 func TestStore_LookupUnknownMisses(t *testing.T) {
 	t.Parallel()
 

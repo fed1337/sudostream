@@ -9,6 +9,7 @@ sudoStream expects **you** to terminate TLS.
 | `SUDOSTREAM_BASE_URL` | Exact public URL users type (scheme + host + port if non-default) |
 | `SUDOSTREAM_COOKIE_SECURE` | `true` when the UI is HTTPS |
 | WebSocket / long requests | Allow normal HTTP/1.1 or HTTP/2 to the app |
+| Watch-together | Do not buffer `text/event-stream` (`/api/watch-together/…/events`) |
 | Forwarded headers | Set `X-Forwarded-*` / `Forwarded` as your stack requires for absolute URLs |
 
 !!! warning

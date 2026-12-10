@@ -675,6 +675,52 @@ components:
         watched:
           type: boolean
       type: object
+    internal_httpapi.WatchTogetherCreateRequest:
+      properties:
+        path:
+          type: string
+        playMethod:
+          type: string
+      type: object
+    internal_httpapi.WatchTogetherMemberRequest:
+      properties:
+        memberId:
+          type: string
+      type: object
+    internal_httpapi.WatchTogetherPlayheadRequest:
+      properties:
+        memberId:
+          type: string
+        playing:
+          type: boolean
+        positionSeconds:
+          type: number
+      type: object
+    internal_httpapi.WatchTogetherRoom:
+      properties:
+        expiresAt:
+          type: string
+        hostUserId:
+          type: string
+        id:
+          type: string
+        masterUrl:
+          type: string
+        mediaPath:
+          type: string
+        memberCount:
+          type: integer
+        memberId:
+          type: string
+        playMethod:
+          type: string
+        playhead:
+          $ref: '#/components/schemas/sudoStream_internal_together.Playhead'
+        status:
+          type: string
+        streamUrl:
+          type: string
+      type: object
     sudoStream_internal_access.GrantInput:
       properties:
         libraryId:
@@ -1414,6 +1460,17 @@ components:
           type: string
         startMs:
           type: integer
+      type: object
+    sudoStream_internal_together.Playhead:
+      properties:
+        playing:
+          type: boolean
+        positionSeconds:
+          type: number
+        seq:
+          type: integer
+        updatedAt:
+          type: string
       type: object
     sudoStream_internal_transcode.ChapterInfo:
       properties:
@@ -5081,6 +5138,273 @@ paths:
                 $ref: '#/components/schemas/internal_httpapi.ErrorResponse'
           description: Internal Server Error
       summary: Upload user subtitle
+      tags:
+      - media
+  /api/watch-together:
+    post:
+      description: Auth required. The host must be able to read the file. Returns
+        the room URL id.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/internal_httpapi.WatchTogetherCreateRequest'
+              description: Media path and play method
+              summary: body
+        description: Media path and play method
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/internal_httpapi.WatchTogetherRoom'
+          description: Created
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/internal_httpapi.ErrorResponse'
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/internal_httpapi.ErrorResponse'
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/internal_httpapi.ErrorResponse'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/internal_httpapi.ErrorResponse'
+          description: Not Found
+      summary: Create a watch-together room
+      tags:
+      - media
+  /api/watch-together/{id}:
+    delete:
+      description: Auth required. The signed-in user must be the host. Logout does
+        not end the room.
+      parameters:
+      - description: Room id
+        in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      responses:
+        "204":
+          description: No Content
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/internal_httpapi.ErrorResponse'
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/internal_httpapi.ErrorResponse'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/internal_httpapi.ErrorResponse'
+          description: Not Found
+      summary: End a watch-together room
+      tags:
+      - media
+    get:
+      description: Public. Unknown or expired ids are 404. delivery=hls starts the
+        shared HLS job.
+      parameters:
+      - description: Room id
+        in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      - description: hls starts the shared transcode
+        in: query
+        name: delivery
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/internal_httpapi.WatchTogetherRoom'
+          description: OK
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/internal_httpapi.ErrorResponse'
+          description: Not Found
+      summary: Get a watch-together room
+      tags:
+      - media
+  /api/watch-together/{id}/events:
+    get:
+      description: Public SSE. Events are playhead, members, and closed. No media
+        bytes.
+      parameters:
+      - description: Room id
+        in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            text/event-stream:
+              schema:
+                type: string
+          description: OK
+        "404":
+          content:
+            text/event-stream:
+              schema:
+                $ref: '#/components/schemas/internal_httpapi.ErrorResponse'
+          description: Not Found
+      summary: Watch-together events
+      tags:
+      - media
+  /api/watch-together/{id}/join:
+    post:
+      description: Public. Send the saved memberId to avoid counting a refresh twice.
+        Cap is 8.
+      parameters:
+      - description: Room id
+        in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/internal_httpapi.WatchTogetherMemberRequest'
+              description: Optional member id
+              summary: body
+        description: Optional member id
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/internal_httpapi.WatchTogetherRoom'
+          description: OK
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/internal_httpapi.ErrorResponse'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/internal_httpapi.ErrorResponse'
+          description: Conflict
+      summary: Join a watch-together room
+      tags:
+      - media
+  /api/watch-together/{id}/leave:
+    post:
+      description: Public. Host leave deletes the room. A repeated guest leave is
+        a no-op.
+      parameters:
+      - description: Room id
+        in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/internal_httpapi.WatchTogetherMemberRequest'
+              description: Member id
+              summary: body
+        description: Member id
+        required: true
+      responses:
+        "204":
+          description: No Content
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/internal_httpapi.ErrorResponse'
+          description: Bad Request
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/internal_httpapi.ErrorResponse'
+          description: Not Found
+      summary: Leave a watch-together room
+      tags:
+      - media
+  /api/watch-together/{id}/playhead:
+    post:
+      description: Public to members. Latest update wins. Quality, audio, and subtitles
+        are not accepted.
+      parameters:
+      - description: Room id
+        in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/internal_httpapi.WatchTogetherPlayheadRequest'
+              description: Playhead
+              summary: body
+        description: Playhead
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/sudoStream_internal_together.Playhead'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/internal_httpapi.ErrorResponse'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/internal_httpapi.ErrorResponse'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/internal_httpapi.ErrorResponse'
+          description: Not Found
+      summary: Update the shared playhead
       tags:
       - media
   /api/watch/{path}:

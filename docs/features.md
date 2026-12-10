@@ -31,6 +31,7 @@ Latest Video.js plus sudoStream chrome *inside* the player.
 | **Quality** | Instant-VOD HLS; Auto prefers original / high rung; manual pick stays pinned |
 | **Resume** | Continue from per-user watch progress |
 | **Chromecast** | Web sender |
+| **Watch together** | Room link. Shared play / pause / seek. Each browser keeps its own quality, audio, and subtitles |
 | **Picture-in-picture** | One-click PiP |
 | **Per-user settings**| Optional per-user [settings](#player-ux-prefs): auto next episode, language prefs, etc | 
 

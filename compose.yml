@@ -22,6 +22,8 @@ services:
       SUDOSTREAM_JWT_REFRESH_TTL: "168h"
       # Play grant lifetime (web player, Chromecast, other devices). One URL until it expires.
       SUDOSTREAM_PLAY_GRANT_TTL: "8h"
+      # Watch-together room lifetime. The room can outlive one file URL.
+      SUDOSTREAM_WATCH_TOGETHER_TTL: "8h"
       # Generate (base64 32-byte AES key): openssl rand -base64 32
       SUDOSTREAM_TOTP_ENCRYPTION_KEY: ""
       SUDOSTREAM_BASE_URL: "http://localhost:8080"

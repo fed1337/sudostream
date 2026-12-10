@@ -87,6 +87,18 @@ var (
 		},
 		[]string{metricLabelMethod},
 	)
+	watchTogetherRoomsActive = promauto.NewGauge(
+		prometheus.GaugeOpts{
+			Name: "watch_together_rooms_active",
+			Help: "Watch-together rooms currently in memory.",
+		},
+	)
+	watchTogetherPlayheadUpdatesTotal = promauto.NewCounter(
+		prometheus.CounterOpts{
+			Name: "watch_together_playhead_updates_total",
+			Help: "Shared playhead updates accepted by watch-together rooms.",
+		},
+	)
 
 	metadataProbeTotal = promauto.NewCounterVec(
 		prometheus.CounterOpts{
@@ -387,6 +399,21 @@ func RecordVideoPlayerOpen(libraryType string) {
 // RecordPlayGrantMint counts a newly issued play grant. Reused grants are not counted.
 func RecordPlayGrantMint(mode string) {
 	playGrantMintsTotal.WithLabelValues(labelOrUnknown(mode)).Inc()
+}
+
+// IncWatchTogetherRooms counts a room that was just created.
+func IncWatchTogetherRooms() {
+	watchTogetherRoomsActive.Inc()
+}
+
+// DecWatchTogetherRooms counts a room that ended, expired, or lost its file.
+func DecWatchTogetherRooms() {
+	watchTogetherRoomsActive.Dec()
+}
+
+// RecordWatchTogetherPlayhead counts one accepted play, pause, or seek.
+func RecordWatchTogetherPlayhead() {
+	watchTogetherPlayheadUpdatesTotal.Inc()
 }
 
 // RecordPlaybackDecision counts a Direct Play / remux / HLS decision.

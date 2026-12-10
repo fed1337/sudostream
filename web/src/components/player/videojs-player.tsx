@@ -67,6 +67,8 @@ type VideoJSPlayerProps = {
   onHlsAuthFailure?: () => void | Promise<void>;
   /** Play-grant URL returned 404. Parent mints a new grant once, then surfaces an error. */
   onGrantExpired?: (src: string) => void;
+  /** The underlying media element, for a parent that syncs play and pause. */
+  onVideoElement?: (element: HTMLVideoElement | null) => void;
   providerSubtitleTracks?: Array<{ lang: string; label: string; url: string }>;
   userSubtitleTrack?: { lang: string; label: string; url: string } | null;
   chapters?: ChapterCue[];
@@ -97,6 +99,7 @@ export function VideoJSPlayer({
   onProgress,
   onHlsAuthFailure,
   onGrantExpired,
+  onVideoElement,
   providerSubtitleTracks,
   userSubtitleTrack,
   chapters,
@@ -118,6 +121,12 @@ export function VideoJSPlayer({
     () => subtitleLanguages.map((code) => code.trim().toLowerCase()).filter(Boolean),
     [subtitleLanguages],
   );
+
+  useEffect(() => {
+    onVideoElement?.(videoEl);
+
+    return () => onVideoElement?.(null);
+  }, [videoEl, onVideoElement]);
 
   const handleError = useCallback(() => {
     if (isPlayGrantUrl(src) && onGrantExpired) {

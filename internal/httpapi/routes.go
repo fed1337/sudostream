@@ -25,6 +25,7 @@ import (
 	"sudoStream/internal/playgrant"
 	"sudoStream/internal/skipsegment"
 	"sudoStream/internal/thumbnail"
+	"sudoStream/internal/together"
 	"sudoStream/internal/transcode"
 	"sudoStream/internal/trash"
 	"sudoStream/internal/usersub"
@@ -63,6 +64,7 @@ type handler struct {
 	usersub    *usersub.Service
 	skipIntro  *skipsegment.Service
 	playGrants *playgrant.Store
+	together   *together.Store
 	posters    *posterCache
 	dbPing     func(context.Context) error
 }
@@ -130,6 +132,7 @@ func RegisterRoutes(
 		usersub:    cfg.UserSubtitle,
 		skipIntro:  cfg.SkipIntro,
 		playGrants: playgrant.NewStore(cfg.PlayGrantTTL),
+		together:   newWatchTogetherStore(cfg.WatchTogetherTTL),
 		dbPing:     cfg.DBPing,
 	}
 	if mediaHandler.usersub == nil {
@@ -211,6 +214,14 @@ func RegisterRoutes(
 	// Path-based play and stream still authenticate inside the handler.
 	api.GET("/stream/*path", mediaHandler.stream)
 	api.GET("/play/*path", mediaHandler.play)
+	// Registered before JWT. The room id is the secret. Create and end check auth themselves.
+	api.POST("/watch-together", mediaHandler.createWatchTogether)
+	api.GET("/watch-together/:id", mediaHandler.getWatchTogether)
+	api.POST("/watch-together/:id/join", mediaHandler.joinWatchTogether)
+	api.POST("/watch-together/:id/leave", mediaHandler.leaveWatchTogether)
+	api.DELETE("/watch-together/:id", mediaHandler.endWatchTogether)
+	api.POST("/watch-together/:id/playhead", mediaHandler.updateWatchPlayhead)
+	api.GET("/watch-together/:id/events", mediaHandler.watchTogetherEvents)
 	if authService != nil {
 		api.Use(jwtMiddleware(authService))
 	}

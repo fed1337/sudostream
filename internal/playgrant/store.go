@@ -94,6 +94,44 @@ func (s *Store) Mint(userID, mediaPath string, mode Mode, now time.Time) (Grant,
 	return grant, true
 }
 
+// TTL is the lifetime used by Mint. Issue uses the caller's deadline instead.
+func (s *Store) TTL() time.Duration {
+	if s == nil {
+		return DefaultTTL
+	}
+
+	return s.ttl
+}
+
+// Issue creates a grant that expires at expiresAt and is not reused by Mint.
+// A room uses this so the host's normal play URL stays a different secret, and
+// so the media URL cannot outlive the room.
+func (s *Store) Issue(userID, mediaPath string, mode Mode, now, expiresAt time.Time) (Grant, bool) {
+	if s == nil {
+		return Grant{}, false
+	}
+
+	now = now.UTC()
+	expiresAt = expiresAt.UTC()
+	if !expiresAt.After(now) {
+		return Grant{}, false
+	}
+
+	grant := Grant{
+		ID:        uuid.NewString(),
+		UserID:    userID,
+		MediaPath: normalizeMediaPath(mediaPath),
+		Mode:      mode,
+		ExpiresAt: expiresAt,
+	}
+
+	s.mu.Lock()
+	s.byID[grant.ID] = grant
+	s.mu.Unlock()
+
+	return grant, true
+}
+
 // Lookup returns a grant that has not expired. Unknown and expired ids both miss.
 func (s *Store) Lookup(grantID string, now time.Time) (Grant, bool) {
 	if s == nil || grantID == "" {

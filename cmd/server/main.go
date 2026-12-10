@@ -36,6 +36,7 @@ import (
 	"sudoStream/internal/provider/tvdb"
 	"sudoStream/internal/provider/tvmaze"
 	"sudoStream/internal/skipsegment"
+	"sudoStream/internal/together"
 	"sudoStream/internal/transcode"
 	"sudoStream/internal/trash"
 	"sudoStream/internal/version"
@@ -174,6 +175,7 @@ func main() { //nolint:funlen,cyclop // composition root wiring
 			DLNAController:    authBundle.dlnaController,
 			OIDC:              oidcProvider,
 			PlayGrantTTL:      envDuration("SUDOSTREAM_PLAY_GRANT_TTL", playgrant.DefaultTTL),
+			WatchTogetherTTL:  envDuration("SUDOSTREAM_WATCH_TOGETHER_TTL", together.DefaultTTL),
 		},
 	)
 

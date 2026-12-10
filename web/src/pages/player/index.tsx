@@ -10,9 +10,10 @@ import {
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { ArrowLeftIcon, DownloadIcon } from "lucide-react";
+import { ArrowLeftIcon, DownloadIcon, UsersIcon } from "lucide-react";
 
 import { fetchPlayback, isHlsPlaybackReady, uploadUserSubtitle } from "@/api/playback";
+import { createWatchRoom, watchMemberStorageKey } from "@/api/watch-together";
 import { fetchWatchState, patchWatchState } from "@/api/watch";
 import { getApiCatalogByLibrarySlugShowsByShowKey } from "@/client";
 import {
@@ -347,6 +348,24 @@ export default function PlayerPage() {
     showQuery.isLoading,
   ]);
 
+  const watchTogether = useMutation({
+    mutationFn: async () => {
+      if (!mediaPath) {
+        throw new Error("missing media");
+      }
+
+      const direct = playback?.playMethod === "directPlay" && Boolean(playback.streamUrl);
+
+      return createWatchRoom(mediaPath, direct ? "directPlay" : "hls");
+    },
+    onSuccess: (room) => {
+      if (room.memberId) {
+        sessionStorage.setItem(watchMemberStorageKey(room.id), room.memberId);
+      }
+      void navigate(`/watch-together/${room.id}`);
+    },
+  });
+
   if (!mediaPath) {
     return (
       <div className="flex min-h-svh items-center justify-center p-4">
@@ -412,6 +431,14 @@ export default function PlayerPage() {
         </h1>
         <div className="ml-auto flex shrink-0 items-center gap-1 md:gap-2">
           <SubtitleStyleMenu />
+          <Button
+            variant="outline"
+            disabled={!playerReady || watchTogether.isPending}
+            onClick={() => watchTogether.mutate()}
+          >
+            <UsersIcon data-icon="inline-start" />
+            {t("watchTogether.start")}
+          </Button>
           <Button asChild variant="outline">
             <a href={downloadUrl} download={media.name}>
               <DownloadIcon data-icon="inline-start" />

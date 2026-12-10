@@ -51,6 +51,7 @@
 | `SUDOSTREAM_JWT_ACCESS_TTL`           | `15m`          | Bearer access token lifetime |
 | `SUDOSTREAM_JWT_REFRESH_TTL`          | `168h`         | Refresh cookie lifetime      |
 | `SUDOSTREAM_PLAY_GRANT_TTL`           | `8h`           | Web/Cast play URL lifetime. Web remints on expiry; a TV reopens the file |
+| `SUDOSTREAM_WATCH_TOGETHER_TTL`       | `8h`           | Watch-together room lifetime. Not the play-grant TTL. A restart drops the room |
 | `SUDOSTREAM_INVITE_TTL_HOURS`         | `24`           | Invite link validity         |
 | `SUDOSTREAM_CONFIRM_EMAIL_TTL_HOURS`  | `24`           | Email confirm link           |
 | `SUDOSTREAM_RESET_PASSWORD_TTL_HOURS` | `24`           | Password reset link          |

@@ -196,7 +196,8 @@ func (s *Store) Join(roomID, memberID string, now time.Time) (Room, string, erro
 	return snap, memberID, nil
 }
 
-// Leave removes a guest. The host leaving ends the room.
+// Leave removes a guest. The host leaving does not end the room: the link
+// stays until the lifetime set at create, an explicit end, or a missing file.
 // A member that is already gone is a no-op so a repeated leave is safe.
 func (s *Store) Leave(roomID, memberID string, now time.Time) (bool, error) {
 	if s == nil || memberID == "" {
@@ -219,11 +220,9 @@ func (s *Store) Leave(roomID, memberID string, now time.Time) (bool, error) {
 	}
 
 	if memberID == session.hostMemberID {
-		targets = s.dropLocked(roomID)
 		s.mu.Unlock()
-		s.afterDrop(targets)
 
-		return true, nil
+		return false, nil
 	}
 
 	delete(session.members, memberID)

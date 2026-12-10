@@ -8363,7 +8363,7 @@
         },
         "/api/watch-together/{id}/leave": {
             "post": {
-                "description": "Public. Host leave deletes the room. A repeated guest leave is a no-op.",
+                "description": "Public. Host leave keeps the room. A repeated guest leave is a no-op.",
                 "parameters": [
                     {
                         "description": "Room id",

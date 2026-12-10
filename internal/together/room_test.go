@@ -10,7 +10,7 @@ import (
 func TestStore_RoomLifecycle(t *testing.T) {
 	t.Parallel()
 
-	allure.Test(t, "watch room join cap, guest leave, and host leave", func(a *allure.Context) {
+	allure.Test(t, "watch room join cap stays when the host leaves", func(a *allure.Context) {
 		t := a.T()
 		store := NewStore(time.Hour)
 		now := time.Date(2026, 6, 1, 12, 0, 0, 0, time.UTC)
@@ -47,14 +47,14 @@ func TestStore_RoomLifecycle(t *testing.T) {
 			t.Fatalf("count: found=%v %+v", found, current)
 		}
 
-		// The room is full, so open one seat, then fill it and leave it.
 		ended, err := store.Leave(room.ID, room.HostMemberID, now)
-		if err != nil || !ended {
+		if err != nil || ended {
 			t.Fatalf("host leave: ended=%v err=%v", ended, err)
 		}
 
-		if _, found = store.Get(room.ID, now); found {
-			t.Fatal("expected host leave to delete the room")
+		current, found = store.Get(room.ID, now)
+		if !found || current.MemberCount != MaxMembers || current.MediaPath != "films/a.mkv" {
+			t.Fatalf("host leave should keep the same file: found=%v %+v", found, current)
 		}
 	})
 }

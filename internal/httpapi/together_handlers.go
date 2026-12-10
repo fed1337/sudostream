@@ -185,10 +185,10 @@ func (h *handler) joinWatchTogether(c *gin.Context) {
 	h.writeWatchRoom(c, joined, memberID, http.StatusOK)
 }
 
-// leaveWatchTogether drops a guest. The host leaving deletes the room.
+// leaveWatchTogether drops a guest. The host leaving keeps the room until its TTL.
 //
 //	@Summary		Leave a watch-together room
-//	@Description	Public. Host leave deletes the room. A repeated guest leave is a no-op.
+//	@Description	Public. Host leave keeps the room. A repeated guest leave is a no-op.
 //	@Tags			media
 //	@Accept			json
 //	@Produce		json
@@ -209,15 +209,11 @@ func (h *handler) leaveWatchTogether(c *gin.Context) {
 		return
 	}
 
-	ended, err := h.together.Leave(room.ID, memberID, time.Now())
+	_, err := h.together.Leave(room.ID, memberID, time.Now())
 	if err != nil {
 		writeTogetherErr(c, err)
 
 		return
-	}
-
-	if ended {
-		logWatchRoomEnded(room, "host_leave")
 	}
 
 	c.Status(http.StatusNoContent)

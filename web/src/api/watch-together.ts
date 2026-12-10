@@ -104,12 +104,12 @@ export async function fetchOptionalMe(): Promise<{ id: string } | null> {
     return null;
   }
 
-  const body = (await response.json()) as { id?: string };
-  if (!body.id) {
+  const body = (await response.json()) as { user?: { id?: string } };
+  if (!body.user?.id) {
     return null;
   }
 
-  return { id: body.id };
+  return { id: body.user.id };
 }
 
 async function sendJSON<T>(url: string, method: string, body?: unknown, auth = false): Promise<T> {

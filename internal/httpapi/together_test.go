@@ -144,7 +144,7 @@ func TestWatchWantsHLS(t *testing.T) {
 func TestWatchTogether_Leave(t *testing.T) {
 	t.Parallel()
 
-	allure.Test(t, "a guest can leave and the host leaving ends the watch room", func(a *allure.Context) {
+	allure.Test(t, "a guest can leave and the host leaving keeps the same file", func(a *allure.Context) {
 		t := a.T()
 		_, router := newWatchTestRouter(t, "movies/room.webm", time.Hour, time.Hour)
 		created := watchJSON(t, router, http.MethodPost, "/api/watch-together",
@@ -175,15 +175,16 @@ func TestWatchTogether_Leave(t *testing.T) {
 			t.Fatalf("empty leave: %d", empty.Code)
 		}
 
-		ended := watchJSON(t, router, http.MethodPost, "/api/watch-together/"+room.ID+"/leave",
+		stayed := watchJSON(t, router, http.MethodPost, "/api/watch-together/"+room.ID+"/leave",
 			`{"memberId":"`+room.MemberID+`"}`)
-		if ended.Code != http.StatusNoContent {
-			t.Fatalf("host leave: %d %s", ended.Code, ended.Body.String())
+		if stayed.Code != http.StatusNoContent {
+			t.Fatalf("host leave: %d %s", stayed.Code, stayed.Body.String())
 		}
 
-		gone := watchJSON(t, router, http.MethodGet, "/api/watch-together/"+room.ID, "")
-		if gone.Code != http.StatusNotFound {
-			t.Fatalf("after host leave: %d", gone.Code)
+		still := watchJSON(t, router, http.MethodGet, "/api/watch-together/"+room.ID, "")
+		kept := decodeWatchRoom(t, still.Body)
+		if still.Code != http.StatusOK || kept.MediaPath != room.MediaPath || kept.MemberCount != 1 {
+			t.Fatalf("after host leave: %d %+v", still.Code, kept)
 		}
 	})
 }

@@ -11,8 +11,6 @@
     "lag": "{{seconds}}s apart",
     "full": "This room is full",
     "ended": "This watch room has ended",
-    "original": "Original",
-    "adaptive": "Adaptive",
     "copyLink": "Copy link",
     "copied": "Link copied"
   },

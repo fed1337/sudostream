@@ -517,11 +517,14 @@ func (h *handler) watchDeliveryStatus(
 }
 
 func watchWantsHLS(c *gin.Context, room together.Room) bool {
-	if c.Query(watchDelivery) == watchPlayHLS {
+	switch c.Query(watchDelivery) {
+	case watchPlayHLS:
 		return true
+	case "direct":
+		return false
+	default:
+		return room.PlayMethod != watchPlayDirect
 	}
-
-	return room.PlayMethod != watchPlayDirect
 }
 
 func watchHostUser(c *gin.Context) (auth.PublicUser, bool) {

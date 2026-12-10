@@ -112,6 +112,35 @@ func TestWatchTogether_PublicRoom(t *testing.T) {
 	})
 }
 
+func TestWatchWantsHLS(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		name       string
+		query      string
+		playMethod string
+		want       bool
+	}{
+		{name: "hls room", playMethod: "hls", want: true},
+		{name: "direct room", playMethod: "directPlay", want: false},
+		{name: "direct query overrides an hls room", query: "direct", playMethod: "hls", want: false},
+		{name: "hls query overrides a direct room", query: "hls", playMethod: "directPlay", want: true},
+	} {
+		allure.Test(t, "watch together delivery — "+tc.name, func(a *allure.Context) {
+			t := a.T()
+			gin.SetMode(gin.TestMode)
+			recorder := httptest.NewRecorder()
+			ctx, _ := gin.CreateTestContext(recorder)
+			ctx.Request = httptest.NewRequest(http.MethodGet, "/api/watch-together/x?delivery="+tc.query, nil)
+			room := together.Room{PlayMethod: tc.playMethod}
+			got := watchWantsHLS(ctx, room)
+			if got != tc.want {
+				t.Fatalf("got %v want %v", got, tc.want)
+			}
+		})
+	}
+}
+
 func TestWatchTogether_Leave(t *testing.T) {
 	t.Parallel()
 

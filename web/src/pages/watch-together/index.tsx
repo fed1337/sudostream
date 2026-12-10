@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { LinkIcon, UsersIcon } from "lucide-react";
+import { ArrowLeftIcon, LinkIcon, UsersIcon } from "lucide-react";
 
 import { patchWatchState } from "@/api/watch";
 import {
@@ -19,18 +19,10 @@ import { VideoJSPlayer } from "@/components/player/videojs-player";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { absoluteApiUrl } from "@/lib/media-urls";
+import { absoluteApiUrl, playerPath } from "@/lib/media-urls";
 import { isPlaybackComplete, shouldSaveProgress } from "@/lib/watch-progress";
 
 import { useRoomSync } from "./use-room-sync";
-
-function roomPlaybackMode(playMethod: string | undefined): "direct" | "hls" | null {
-  if (!playMethod) {
-    return null;
-  }
-
-  return playMethod === "directPlay" ? "direct" : "hls";
-}
 
 function mediaTitle(mediaPath: string): string {
   const parts = mediaPath.split("/").filter(Boolean);
@@ -43,7 +35,6 @@ export default function WatchTogetherPage() {
   const navigate = useNavigate();
   const { id = "" } = useParams<{ id: string }>();
   const [video, setVideo] = useState<HTMLVideoElement | null>(null);
-  const [modeOverride, setModeOverride] = useState<"direct" | "hls" | null>(null);
   const [playerError, setPlayerError] = useState(false);
   const [copied, setCopied] = useState(false);
   const grantRetried = useRef(false);
@@ -72,16 +63,17 @@ export default function WatchTogetherPage() {
   const isHost = Boolean(
     meQuery.data && joinQuery.data && meQuery.data.id === joinQuery.data.hostUserId,
   );
-  const localMode = modeOverride ?? roomPlaybackMode(joinQuery.data?.playMethod);
+  const playMethod = joinQuery.data?.playMethod;
+  const directPlay = playMethod === "directPlay";
 
   const roomQuery = useQuery({
-    queryKey: ["watch-together", id, localMode, grantEpoch],
-    queryFn: () => fetchWatchRoom(id, localMode === "hls" ? "hls" : "direct"),
-    enabled: Boolean(id) && localMode !== null && joinQuery.isSuccess,
+    queryKey: ["watch-together", id, playMethod, grantEpoch],
+    queryFn: () => fetchWatchRoom(id, directPlay ? "direct" : "hls"),
+    enabled: Boolean(id) && playMethod !== undefined && joinQuery.isSuccess,
     retry: false,
     refetchInterval: (query) => {
       const status = query.state.data?.status;
-      if (localMode === "hls" && status !== "ready" && status !== "error") {
+      if (!directPlay && status !== "ready" && status !== "error") {
         return 1000;
       }
 
@@ -98,14 +90,13 @@ export default function WatchTogetherPage() {
     (joinQuery.error instanceof WatchRoomError && joinQuery.error.status === 404) ||
     (roomQuery.error instanceof WatchRoomError && roomQuery.error.status === 404);
   const full = joinQuery.error instanceof WatchRoomError && joinQuery.error.status === 409;
-  const ready =
-    localMode === "direct"
-      ? Boolean(room?.streamUrl)
-      : room?.status === "ready" && Boolean(room.masterUrl);
-  const src =
-    localMode === "direct"
-      ? absoluteApiUrl(room?.streamUrl ?? "")
-      : absoluteApiUrl(room?.masterUrl ?? "");
+  const ready = directPlay
+    ? Boolean(room?.streamUrl)
+    : room?.status === "ready" && Boolean(room.masterUrl);
+  const src = directPlay
+    ? absoluteApiUrl(room?.streamUrl ?? "")
+    : absoluteApiUrl(room?.masterUrl ?? "");
+  const mediaPath = room?.mediaPath ?? joinQuery.data?.mediaPath;
 
   useEffect(() => {
     if (!memberID || meQuery.isLoading || isHost || ended) {
@@ -175,6 +166,21 @@ export default function WatchTogetherPage() {
   return (
     <div className="flex h-svh flex-col">
       <header className="flex h-14 shrink-0 items-center gap-2 border-b px-4 md:h-16 md:px-5">
+        {isHost ? (
+          <Button
+            variant="ghost"
+            onClick={() => {
+              if (!mediaPath) {
+                void navigate(-1);
+                return;
+              }
+              void navigate(playerPath(mediaPath, "/"));
+            }}
+          >
+            <ArrowLeftIcon data-icon="inline-start" />
+            {t("player.back")}
+          </Button>
+        ) : null}
         <h1 className="min-w-0 truncate text-base font-semibold md:text-lg">
           {title ? title : <Skeleton className="h-6 w-48" />}
         </h1>
@@ -189,18 +195,6 @@ export default function WatchTogetherPage() {
               {t("watchTogether.lag", { seconds: sync.lagSeconds.toFixed(1) })}
             </span>
           ) : null}
-          <Button
-            variant={localMode === "direct" ? "default" : "outline"}
-            onClick={() => setModeOverride("direct")}
-          >
-            {t("watchTogether.original")}
-          </Button>
-          <Button
-            variant={localMode === "hls" ? "default" : "outline"}
-            onClick={() => setModeOverride("hls")}
-          >
-            {t("watchTogether.adaptive")}
-          </Button>
           <Button variant="outline" onClick={copyLink}>
             <LinkIcon data-icon="inline-start" />
             {copied ? t("watchTogether.copied") : t("watchTogether.copyLink")}
@@ -224,7 +218,7 @@ export default function WatchTogetherPage() {
           <VideoJSPlayer
             className="h-full w-full"
             src={src}
-            playbackMode={localMode === "direct" ? "direct" : "hls"}
+            playbackMode={directPlay ? "direct" : "hls"}
             resumeAtSeconds={playhead?.positionSeconds}
             autoPlay={Boolean(playhead?.playing)}
             onVideoElement={setVideo}

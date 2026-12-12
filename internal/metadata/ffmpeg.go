@@ -37,7 +37,9 @@ func fileTagUpdates( //nolint:cyclop,funlen // explicit field-to-tag mapping mir
 		case fieldSeason:
 			tags["season_number"] = intTagValue(fields.Season)
 		case fieldEpisode:
-			tags["episode_id"] = intTagValue(fields.Episode)
+			// MP4 stores the episode number in episode_sort (tves). episode_id is a
+			// code string ("S01E05") and is not the number.
+			tags["episode_sort"] = intTagValue(fields.Episode)
 		case fieldYear:
 			tags["year"] = intTagValue(fields.Year)
 		case fieldReleaseDate:
@@ -71,7 +73,28 @@ func fileTagUpdates( //nolint:cyclop,funlen // explicit field-to-tag mapping mir
 		}
 	}
 
+	applyContainerDateTag(tags, patch, fields)
+
 	return tags
+}
+
+// applyContainerDateTag writes the MP4/AVI date atom. release_date wins when
+// both year and release_date are in the same patch so map iteration cannot
+// pick the value.
+func applyContainerDateTag(
+	tags map[string]string,
+	patch map[string]*jsonValue,
+	fields VideoFields,
+) {
+	if _, ok := patch[fieldReleaseDate]; ok {
+		tags["date"] = stringTagValue(fields.ReleaseDate)
+
+		return
+	}
+
+	if _, ok := patch[fieldYear]; ok {
+		tags["date"] = intTagValue(fields.Year)
+	}
 }
 
 func stringTagValue(value *string) string {

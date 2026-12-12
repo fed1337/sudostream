@@ -65,6 +65,70 @@ func TestParseFFProbeJSON_MapsTagsAndStreams(t *testing.T) {
 	})
 }
 
+func TestParseFFProbeJSON_EpisodeSortAndISOYear(t *testing.T) {
+	t.Parallel()
+
+	allure.Test(t, "ffprobe reads episode_sort and year from ISO dates", func(a *allure.Context) {
+		t := a.T()
+
+		cases := []struct {
+			name        string
+			tags        string
+			wantEpisode int
+			wantYear    int
+			checkEp     bool
+			checkYear   bool
+		}{
+			{
+				name:        "episode code skipped for episode_sort",
+				tags:        `"episode_id": "S01E05", "episode_sort": "5"`,
+				wantEpisode: 5,
+				checkEp:     true,
+			},
+			{
+				name:        "legacy numeric episode_id",
+				tags:        `"episode_id": "2"`,
+				wantEpisode: 2,
+				checkEp:     true,
+			},
+			{
+				name:      "iso timestamp year",
+				tags:      `"date": "2011-05-04T07:00:00Z"`,
+				wantYear:  2011,
+				checkYear: true,
+			},
+			{
+				name:      "explicit year wins over date",
+				tags:      `"year": "1999", "date": "2011-05-04"`,
+				wantYear:  1999,
+				checkYear: true,
+			},
+			{
+				name:      "year from release_date",
+				tags:      `"release_date": "2011-05-04"`,
+				wantYear:  2011,
+				checkYear: true,
+			},
+		}
+
+		for _, tc := range cases {
+			t.Run(tc.name, func(t *testing.T) {
+				raw := []byte(`{"format":{"tags":{` + tc.tags + `}},"streams":[]}`)
+				fields, err := ParseFFProbeJSON(raw)
+				if err != nil {
+					t.Fatalf("parse: %v", err)
+				}
+				if tc.checkEp {
+					assertIntField(t, "episode", fields.Episode, tc.wantEpisode)
+				}
+				if tc.checkYear {
+					assertIntField(t, "year", fields.Year, tc.wantYear)
+				}
+			})
+		}
+	})
+}
+
 func TestParseFFProbeJSON_IgnoresStreamTitles(t *testing.T) {
 	t.Parallel()
 

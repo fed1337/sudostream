@@ -711,6 +711,11 @@ export type SudoStreamInternalMetadataMetadataResponse = {
   display_name?: string;
   effective?: SudoStreamInternalMetadataVideoFields;
   filename_hint?: SudoStreamInternalMetadataFilenameHint;
+  /**
+   * LibraryOnly lists patched keys the container did not store on a file write.
+   * They remain in the DB override. Empty on GET and on library-only saves.
+   */
+  library_only?: Array<string>;
   library_type?: SudoStreamInternalAccessLibraryType;
   overridden_by?: string;
   path?: string;

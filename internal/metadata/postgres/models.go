@@ -19,6 +19,7 @@ type metadataModel struct {
 	OverrideAt          *time.Time     `gorm:"column:override_updated_at"`
 	OverriddenBy        *string        `gorm:"column:overridden_by"`
 	SearchDocument      string         `gorm:"column:search_document"`
+	SearchFoldVersion   int            `gorm:"column:search_fold_version"`
 	CatalogShowKey      string         `gorm:"column:catalog_show_key"`
 	CatalogSeason       *int           `gorm:"column:catalog_season"`
 	CatalogEpisode      *int           `gorm:"column:catalog_episode"`

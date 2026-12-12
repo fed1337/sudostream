@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"strings"
 	"sudoStream/internal/access"
 	"sudoStream/internal/metadata"
 
@@ -13,8 +12,7 @@ import (
 )
 
 type searchCapabilities struct {
-	pgTrgm   bool
-	unaccent bool
+	pgTrgm bool
 }
 
 func (s *Store) refreshSearchDocument(ctx context.Context, libraryID, relPath string) error {
@@ -44,6 +42,7 @@ func (s *Store) refreshDerivedColumns(ctx context.Context, libraryID, relPath st
 		Where("library_id = ? AND rel_path = ?", libraryID, relPath).
 		Updates(map[string]any{
 			"search_document":       document,
+			"search_fold_version":   metadata.SearchFoldVersion,
 			"catalog_show_key":      denorm.ShowKey,
 			"catalog_season":        denorm.Season,
 			"catalog_episode":       denorm.Episode,
@@ -76,8 +75,9 @@ func (s *Store) libraryType(ctx context.Context, libraryID string) (access.Libra
 	return access.LibraryType(libType), nil
 }
 
-// BackfillCatalogDenorm recomputes catalog_* (+ search_document) for rows still at
-// migration defaults (empty sort title). Safe to call on every startup.
+// BackfillCatalogDenorm recomputes catalog_* and search_document for rows still at
+// migration defaults (empty sort title) or an older FoldSearchText generation.
+// Safe to call on every startup.
 func (s *Store) BackfillCatalogDenorm(ctx context.Context) (int, error) {
 	var keys []struct {
 		LibraryID string
@@ -86,7 +86,10 @@ func (s *Store) BackfillCatalogDenorm(ctx context.Context) (int, error) {
 	err := s.db.WithContext(ctx).
 		Model(&metadataModel{}).
 		Select("library_id", "rel_path").
-		Where("catalog_sort_title = ''").
+		Where(
+			"catalog_sort_title = '' OR search_fold_version < ?",
+			metadata.SearchFoldVersion,
+		).
 		Find(&keys).Error
 	if err != nil {
 		return 0, fmt.Errorf("list metadata for catalog denorm backfill: %w", err)
@@ -110,13 +113,12 @@ func (s *Store) BackfillCatalogDenorm(ctx context.Context) (int, error) {
 func (s *Store) searchCaps(ctx context.Context) searchCapabilities {
 	s.capsOnce.Do(func() {
 		s.pgTrgm = extensionInstalled(s.db.WithContext(ctx), "pg_trgm")
-		s.unaccent = extensionInstalled(s.db.WithContext(ctx), "unaccent")
 		if !s.pgTrgm {
 			slog.Warn("pg_trgm extension missing; search uses ILIKE without trigram ranking")
 		}
 	})
 
-	return searchCapabilities{pgTrgm: s.pgTrgm, unaccent: s.unaccent}
+	return searchCapabilities{pgTrgm: s.pgTrgm}
 }
 
 func extensionInstalled(db *gorm.DB, name string) bool {
@@ -132,6 +134,8 @@ func extensionInstalled(db *gorm.DB, name string) bool {
 }
 
 // Search returns metadata rows matching all query tokens.
+// tokens and rawQuery must already be folded with metadata.FoldSearchText
+// (metadata.NormalizeSearchQuery does this).
 func (s *Store) Search(
 	ctx context.Context,
 	libraryIDs []string,
@@ -144,10 +148,6 @@ func (s *Store) Search(
 	}
 
 	caps := s.searchCaps(ctx)
-	tokens, rawQuery = s.foldSearchQuery(ctx, caps, tokens, rawQuery)
-	if len(tokens) == 0 {
-		return nil, 0, nil
-	}
 
 	base := s.db.WithContext(ctx).
 		Model(&metadataModel{}).
@@ -193,65 +193,4 @@ func (s *Store) Search(
 	}
 
 	return rows, int(total), nil
-}
-
-func (s *Store) foldSearchQuery(
-	ctx context.Context,
-	caps searchCapabilities,
-	tokens []string,
-	rawQuery string,
-) ([]string, string) {
-	if !caps.unaccent {
-		return tokens, rawQuery
-	}
-
-	folded := s.unaccentBatch(ctx, append([]string{rawQuery}, tokens...))
-	if len(folded) != len(tokens)+1 {
-		return tokens, rawQuery
-	}
-
-	return nonEmptyStrings(folded[1:]), folded[0]
-}
-
-// unaccentBatch folds values in one SQL round-trip via VALUES (preserves input order).
-func (s *Store) unaccentBatch(ctx context.Context, values []string) []string {
-	if len(values) == 0 {
-		return nil
-	}
-
-	args := make([]any, len(values))
-	var query strings.Builder
-	query.WriteString(`SELECT public.unaccent(v.t) FROM (VALUES `)
-	for i, value := range values {
-		if i > 0 {
-			query.WriteByte(',')
-		}
-		query.WriteString("(?)")
-		args[i] = value
-	}
-	query.WriteString(`) AS v(t)`)
-
-	var folded []string
-	err := s.db.WithContext(ctx).Raw(query.String(), args...).Scan(&folded).Error
-	if err != nil || len(folded) != len(values) {
-		return values
-	}
-	for i, value := range folded {
-		if value == "" {
-			folded[i] = values[i]
-		}
-	}
-
-	return folded
-}
-
-func nonEmptyStrings(values []string) []string {
-	out := make([]string, 0, len(values))
-	for _, value := range values {
-		if value != "" {
-			out = append(out, value)
-		}
-	}
-
-	return out
 }

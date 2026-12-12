@@ -518,6 +518,112 @@ func TestStore_CatalogDenormQueries( //nolint:cyclop,funlen,paralleltest // inte
 	)
 }
 
+func TestStore_Search_AccentFold(t *testing.T) {
+	if os.Getenv("SUDOSTREAM_DATABASE_URL") == "" {
+		t.Skip("SUDOSTREAM_DATABASE_URL not set")
+	}
+
+	allure.Test(t, "search folds accents in the document and the query", func(a *allure.Context) {
+		t := a.T()
+		ctx := context.Background()
+		database := setupMetadataTestDatabase(ctx, t)
+		accessStore := accesspostgres.NewStore(database.GORM)
+		store := NewStore(database.GORM)
+
+		library, err := accessStore.UpsertLibrary(ctx, access.Library{
+			Slug:    "films-fold",
+			RelPath: "films-fold",
+			Name:    "Films",
+			Type:    access.LibraryTypeFilm,
+		})
+		if err != nil {
+			t.Fatalf("upsert library: %v", err)
+		}
+
+		relPath := "cafe.mkv"
+		title := "Café de Flore"
+		err = store.UpsertOriginal(
+			ctx,
+			library.ID,
+			relPath,
+			metadata.VideoFields{Title: &title},
+			time.Now().UTC(),
+			4,
+			time.Now().UTC(),
+		)
+		if err != nil {
+			t.Fatalf("upsert: %v", err)
+		}
+
+		tokens := metadata.NormalizeSearchQuery("café")
+		rows, total, err := store.Search(ctx, []string{library.ID}, tokens, "cafe", 20, 0)
+		if err != nil {
+			t.Fatalf("search folded query: %v", err)
+		}
+		if total != 1 || len(rows) != 1 || rows[0].Title != title {
+			t.Fatalf("fresh row: rows=%+v total=%d", rows, total)
+		}
+
+		err = store.db.WithContext(ctx).Exec(
+			`UPDATE media_metadata
+			 SET search_document = ?, search_fold_version = 0
+			 WHERE library_id = ? AND rel_path = ?`,
+			"café de flore",
+			library.ID,
+			relPath,
+		).Error
+		if err != nil {
+			t.Fatalf("reset fold: %v", err)
+		}
+
+		rows, total, err = store.Search(ctx, []string{library.ID}, tokens, "cafe", 20, 0)
+		if err != nil {
+			t.Fatalf("search stale document: %v", err)
+		}
+		if total != 0 || len(rows) != 0 {
+			t.Fatalf("stale accented document matched cafe: rows=%+v total=%d", rows, total)
+		}
+
+		updated, err := store.BackfillCatalogDenorm(ctx)
+		if err != nil {
+			t.Fatalf("backfill: %v", err)
+		}
+		if updated != 1 {
+			t.Fatalf("backfill rows: %d", updated)
+		}
+
+		rows, total, err = store.Search(ctx, []string{library.ID}, tokens, "cafe", 20, 0)
+		if err != nil {
+			t.Fatalf("search after backfill: %v", err)
+		}
+		if total != 1 || len(rows) != 1 || rows[0].Title != title {
+			t.Fatalf("after backfill: rows=%+v total=%d", rows, total)
+		}
+
+		var stored metadataModel
+		err = store.db.WithContext(ctx).
+			Where("library_id = ? AND rel_path = ?", library.ID, relPath).
+			First(&stored).Error
+		if err != nil {
+			t.Fatalf("reload: %v", err)
+		}
+		if stored.SearchFoldVersion != metadata.SearchFoldVersion {
+			t.Fatalf("fold version: %d", stored.SearchFoldVersion)
+		}
+		if stored.CatalogDisplayName != title {
+			t.Fatalf("display name folded: %q", stored.CatalogDisplayName)
+		}
+
+		again, err := store.BackfillCatalogDenorm(ctx)
+		if err != nil {
+			t.Fatalf("second backfill: %v", err)
+		}
+		if again != 0 {
+			t.Fatalf("second backfill rows: %d", again)
+		}
+	})
+}
+
 // setupMetadataTestDatabase provisions an isolated Postgres schema per test.
 func setupMetadataTestDatabase(ctx context.Context, t *testing.T) *db.Database {
 	t.Helper()

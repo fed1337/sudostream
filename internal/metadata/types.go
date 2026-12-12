@@ -114,6 +114,9 @@ type MetadataResponse struct {
 	OverriddenBy           *string            `json:"overridden_by,omitempty"`
 	FilenameHint           *FilenameHint      `json:"filename_hint,omitempty"`
 	ProbedAt               *time.Time         `json:"probed_at,omitempty"`
+	// LibraryOnly lists patched keys the container did not store on a file write.
+	// They remain in the DB override. Empty on GET and on library-only saves.
+	LibraryOnly []string `json:"library_only,omitempty"`
 }
 
 // PatchRequest updates metadata for a file.

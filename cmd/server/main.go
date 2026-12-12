@@ -258,9 +258,9 @@ func initAuthServices( //nolint:funlen // composition root: DB + services wiring
 	metadataStore := metadatapostgres.NewStore(pool.GORM)
 	backfilled, backfillErr := metadataStore.BackfillCatalogDenorm(context.Background())
 	if backfillErr != nil {
-		slog.Warn("catalog denorm backfill failed", "err", backfillErr)
+		slog.Warn("metadata derived column backfill failed", "err", backfillErr)
 	} else if backfilled > 0 {
-		slog.Info("catalog denorm backfill complete", "rows", backfilled)
+		slog.Info("metadata derived column backfill complete", "rows", backfilled)
 	}
 	watchStore := watchpostgres.NewStore(pool.GORM)
 	favoriteStore := favoritepostgres.NewStore(pool.GORM)

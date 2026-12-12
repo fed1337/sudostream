@@ -1108,12 +1108,28 @@ func (s *Service) patchFile( //nolint:cyclop // file-tag patch handles many fiel
 		return MetadataResponse{}, err
 	}
 
-	err = s.persistAfterFileWrite(ctx, library.ID, relPath, absPath, override, fields, overriddenBy)
+	libraryOnly, err := s.persistAfterFileWrite(
+		ctx,
+		library.ID,
+		relPath,
+		absPath,
+		override,
+		fields,
+		updated.VideoFields,
+		overriddenBy,
+	)
 	if err != nil {
 		return MetadataResponse{}, err
 	}
 
-	return s.Get(ctx, relPath)
+	response, err := s.Get(ctx, relPath)
+	if err != nil {
+		return MetadataResponse{}, err
+	}
+
+	response.LibraryOnly = libraryOnly
+
+	return response, nil
 }
 
 func (s *Service) persistAfterFileWrite(
@@ -1121,21 +1137,22 @@ func (s *Service) persistAfterFileWrite(
 	libraryID, relPath, absPath string,
 	override StoredOverride,
 	fields map[string]*jsonValue,
+	intended VideoFields,
 	overriddenBy string,
-) error {
+) ([]string, error) {
 	start := time.Now()
 	probed, err := s.probeFile(ctx, absPath)
 	if err != nil {
 		observability.RecordMetadataProbe("error", time.Since(start))
 
-		return fmt.Errorf("probe rewritten file: %w", err)
+		return nil, fmt.Errorf("probe rewritten file: %w", err)
 	}
 
 	observability.RecordMetadataProbe("success", time.Since(start))
 
 	info, err := os.Stat(absPath)
 	if err != nil {
-		return fmt.Errorf("stat rewritten file: %w", err)
+		return nil, fmt.Errorf("stat rewritten file: %w", err)
 	}
 
 	err = s.store.UpsertOriginal(
@@ -1148,23 +1165,30 @@ func (s *Service) persistAfterFileWrite(
 		time.Now().UTC(),
 	)
 	if err != nil {
-		return fmt.Errorf("update original metadata: %w", err)
+		return nil, fmt.Errorf("update original metadata: %w", err)
 	}
 
-	cleared := ClearOverrideKeys(override, fields)
+	kept, libraryOnly := retainUnstoredFileFields(override, fields, intended, probed)
 	err = s.store.UpdateOverride(
 		ctx,
 		libraryID,
 		relPath,
-		cleared,
+		kept,
 		time.Now().UTC(),
 		overriddenBy,
 	)
 	if err != nil {
-		return fmt.Errorf("clear override after file write: %w", err)
+		return nil, fmt.Errorf("clear override after file write: %w", err)
 	}
 
-	return nil
+	if len(libraryOnly) > 0 {
+		slog.Info("metadata file tags kept in library",
+			"path", relPath,
+			"library_only", libraryOnly,
+		)
+	}
+
+	return libraryOnly, nil
 }
 
 func (s *Service) writeFileTags(

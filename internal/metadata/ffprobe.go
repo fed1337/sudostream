@@ -186,17 +186,14 @@ func applyTagMappings(fields *VideoFields, tags map[string]string) {
 
 	if episode := firstIntTag(
 		tags,
-		"episode_id",
-		"EPISODE_ID",
+		"episode_sort",
+		"EPISODE_SORT",
 		"episode",
 		"EPISODE",
-		"episode_sort",
+		"episode_id",
+		"EPISODE_ID",
 	); episode != nil {
 		fields.Episode = episode
-	}
-
-	if year := firstIntTag(tags, "year", "YEAR", "date", "DATE"); year != nil {
-		fields.Year = year
 	}
 
 	if release := firstNonEmpty(
@@ -208,6 +205,15 @@ func applyTagMappings(fields *VideoFields, tags map[string]string) {
 		normalized := normalizeReleaseDate(release)
 		if normalized != "" {
 			fields.ReleaseDate = &normalized
+		}
+	}
+
+	if year := firstYearTag(tags, "year", "YEAR", "date", "DATE"); year != nil {
+		fields.Year = year
+	}
+	if fields.Year == nil && fields.ReleaseDate != nil {
+		if year, ok := parseYearValue(*fields.ReleaseDate); ok {
+			fields.Year = &year
 		}
 	}
 
@@ -258,24 +264,99 @@ func firstNonEmpty(values ...string) string {
 }
 
 func firstIntTag(tags map[string]string, keys ...string) *int {
-	raw := firstNonEmptyLookup(tags, keys...)
-	if raw == "" {
-		return nil
+	for _, key := range keys {
+		raw := strings.TrimSpace(tags[key])
+		if raw == "" {
+			continue
+		}
+
+		parsed, ok := parseIntTag(raw)
+		if !ok {
+			continue
+		}
+
+		return &parsed
+	}
+
+	return nil
+}
+
+func parseIntTag(raw string) (int, bool) {
+	if raw == "" || !isAllDigits(raw) {
+		return 0, false
 	}
 
 	digits := strings.TrimLeft(raw, "0")
 	if digits == "" {
-		zero := 0
-
-		return &zero
+		return 0, true
 	}
 
 	parsed, err := strconv.Atoi(digits)
 	if err != nil {
-		return nil
+		return 0, false
 	}
 
-	return &parsed
+	return parsed, true
+}
+
+func isAllDigits(raw string) bool {
+	if raw == "" {
+		return false
+	}
+
+	for _, r := range raw {
+		if r < '0' || r > '9' {
+			return false
+		}
+	}
+
+	return true
+}
+
+func firstYearTag(tags map[string]string, keys ...string) *int {
+	for _, key := range keys {
+		raw := strings.TrimSpace(tags[key])
+		if raw == "" {
+			continue
+		}
+
+		year, ok := parseYearValue(raw)
+		if !ok {
+			continue
+		}
+
+		return &year
+	}
+
+	return nil
+}
+
+// parseYearValue accepts a plain integer or an ISO date/timestamp whose year
+// is the first four digits (2011, 2011-05-04, 2011-05-04T07:00:00Z).
+func parseYearValue(raw string) (int, bool) {
+	raw = strings.TrimSpace(raw)
+	if year, ok := parseIntTag(raw); ok {
+		return year, true
+	}
+
+	if len(raw) < yearPrefixLength || !isAllDigits(raw[:yearPrefixLength]) {
+		return 0, false
+	}
+
+	if len(raw) > yearPrefixLength {
+		switch raw[yearPrefixLength] {
+		case '-', 'T', 't':
+		default:
+			return 0, false
+		}
+	}
+
+	parsed, err := strconv.Atoi(raw[:yearPrefixLength])
+	if err != nil {
+		return 0, false
+	}
+
+	return parsed, true
 }
 
 func splitList(raw string) []string {

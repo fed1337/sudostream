@@ -19,7 +19,6 @@ import (
 type Store struct {
 	db       *gorm.DB
 	pgTrgm   bool
-	unaccent bool
 	capsOnce sync.Once
 }
 

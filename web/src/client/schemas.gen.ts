@@ -1935,6 +1935,14 @@ export const sudoStream_internal_metadata_MetadataResponseSchema = {
     filename_hint: {
       $ref: '#/components/schemas/sudoStream_internal_metadata.FilenameHint'
     },
+    library_only: {
+      description: 'LibraryOnly lists patched keys the container did not store on a file write.\nThey remain in the DB override. Empty on GET and on library-only saves.',
+      items: {
+        type: 'string'
+      },
+      type: 'array',
+      uniqueItems: false
+    },
     library_type: {
       $ref: '#/components/schemas/sudoStream_internal_access.LibraryType'
     },

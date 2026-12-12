@@ -35,7 +35,7 @@ func BuildSearchDocument(relPath string, original, override VideoFields) string 
 	seen := make(map[string]struct{}, len(parts))
 	out := make([]string, 0, len(parts))
 	for _, part := range parts {
-		normalized := strings.ToLower(strings.TrimSpace(part))
+		normalized := FoldSearchText(strings.TrimSpace(part))
 		if normalized == "" {
 			continue
 		}
@@ -67,7 +67,7 @@ func NormalizeSearchQuery(raw string) []string {
 }
 
 func normalizeSearchText(value string) string { //nolint:cyclop // punctuation folding is explicit
-	value = strings.ToLower(strings.TrimSpace(value))
+	value = FoldSearchText(strings.TrimSpace(value))
 	var builder strings.Builder
 	prevSpace := false
 	for _, runeValue := range value {

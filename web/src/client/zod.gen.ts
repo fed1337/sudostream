@@ -704,6 +704,7 @@ export const zSudoStreamInternalMetadataMetadataResponse = z.object({
   display_name: z.string().optional(),
   effective: zSudoStreamInternalMetadataVideoFields.optional(),
   filename_hint: zSudoStreamInternalMetadataFilenameHint.optional(),
+  library_only: z.array(z.string()).optional(),
   library_type: zSudoStreamInternalAccessLibraryType.optional(),
   overridden_by: z.string().optional(),
   path: z.string().optional(),

@@ -878,6 +878,77 @@ func TestService_PatchFileTarget_HappyPath(t *testing.T) {
 					patched.Source.Override.Title,
 				)
 			}
+			if len(patched.LibraryOnly) != 0 {
+				t.Fatalf("expected no library-only keys, got %#v", patched.LibraryOnly)
+			}
+		},
+	)
+}
+
+func TestService_PatchFileTarget_KeepsDroppedContainerTags(t *testing.T) {
+	t.Parallel()
+
+	allure.Test(
+		t,
+		"file write keeps override when the container drops tags",
+		func(a *allure.Context) {
+			t := a.T()
+			service, relPath := newSeriesServiceWithMedia(t)
+			studio := "Keep Studio"
+			_, err := service.Patch(context.Background(), relPath, PatchRequest{
+				Target: PatchTargetOverride,
+				Fields: map[string]*jsonValue{fieldStudio: {raw: studio}},
+			}, "user-1")
+			if err != nil {
+				t.Fatalf("seed override: %v", err)
+			}
+
+			title := testFilePatchTitle
+			actor := "Matt LeBlanc"
+			var written map[string]string
+			service.writeTags = func(_ context.Context, _ string, tags map[string]string) error {
+				written = tags
+
+				return nil
+			}
+			service.probe = func(context.Context, string) (VideoFields, error) {
+				return VideoFields{Title: &title}, nil
+			}
+
+			patched, err := service.Patch(context.Background(), relPath, PatchRequest{
+				Target: PatchTargetFile,
+				Fields: map[string]*jsonValue{
+					fieldTitle:  {raw: title},
+					fieldActors: {raw: []any{actor}},
+				},
+			}, "user-1")
+			if err != nil {
+				t.Fatalf("patch file: %v", err)
+			}
+			if written["title"] != title || written["actor"] != actor {
+				t.Fatalf("tags sent to the file: %#v", written)
+			}
+			if patched.Source.Original.Title == nil || *patched.Source.Original.Title != title {
+				t.Fatalf("original title: %#v", patched.Source.Original.Title)
+			}
+			if patched.Source.Override.Title != nil {
+				t.Fatalf("round-tripped title should leave the override, got %#v", patched.Source.Override.Title)
+			}
+			if len(patched.Source.Override.Actors) != 1 || patched.Source.Override.Actors[0] != actor {
+				t.Fatalf("dropped actors should stay in the override, got %#v", patched.Source.Override.Actors)
+			}
+			if patched.Source.Override.Studio == nil || *patched.Source.Override.Studio != studio {
+				t.Fatalf("unpatched override studio: %#v", patched.Source.Override.Studio)
+			}
+			if len(patched.LibraryOnly) != 1 || patched.LibraryOnly[0] != fieldActors {
+				t.Fatalf("library_only: %#v", patched.LibraryOnly)
+			}
+			if patched.Effective.Title == nil || *patched.Effective.Title != title {
+				t.Fatalf("effective title: %#v", patched.Effective.Title)
+			}
+			if len(patched.Effective.Actors) != 1 || patched.Effective.Actors[0] != actor {
+				t.Fatalf("effective actors: %#v", patched.Effective.Actors)
+			}
 		},
 	)
 }

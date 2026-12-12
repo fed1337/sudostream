@@ -15,8 +15,8 @@ dependencies.
 git clone https://github.com/fed1337/sudostream.git
 cd sudostream
 
-mkdir -p cache logs
-# `cache` and `logs` binds must be writable by runtime user`
+mkdir -p cache logs trash
+# cache and logs binds must be writable by the runtime user
 # Defaults to uid/gid 65532
 sudo chown 65532:65532 cache logs
 ```

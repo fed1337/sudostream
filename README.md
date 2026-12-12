@@ -14,15 +14,15 @@ Streams, remuxes and transcodes, while keeping your folder structure browsable -
 
 1. Clone this repository
 2. Adjust [`compose.yml`](compose.yml) per your needs
-    - Check volumes, ports and secrets
+    - Check volumes, ports and envs
     - Add a hardware overlay if needed (see examples below)
-    - If you do not plan to use direct metadata editing feature on files, mount your volumes as read-only
+    - If you do not plan to use direct metadata editing feature on files, mount media volumes as read-only
 3. Prepare cache/logs directories and run 
 
 ```shell
 # Host directories cache and logs must be writable by the container uid/gid (default 65532)
 # media directory must be at least readable
-    mkdir -p cache logs media && sudo chown 65532:65532 cache logs
+    mkdir -p cache logs trash && sudo chown 65532:65532 cache logs trash
 # Hardware acceleration: add ONE vendor overlay, e.g.
     docker compose -f compose.yml -f compose.qsv.yml up -d
     docker compose -f compose.yml -f compose.vaapi.yml up -d

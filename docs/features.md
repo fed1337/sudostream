@@ -130,6 +130,8 @@ Some fields cannot be stored in every format — those stay **library only** and
 
 Provider jobs can target **database** or **file** independently of manual edits. User-edited files stay protected from automation unless you allow overrides on the provider card.
 
+Per library, **Admin → library → File metadata writes** sets the dialog default (Library / File), whether file rewrites are allowed at all, and the size threshold for background remux jobs.
+
 ---
 
 ## Libraries & ACL

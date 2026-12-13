@@ -528,8 +528,15 @@ export const internal_httpapi_PatchPlaybackPreferencesRequestSchema = {
 
 export const internal_httpapi_PatchProviderSettingsRequestSchema = {
   properties: {
+    allowFileWrites: {
+      type: 'boolean'
+    },
     allowOverrideUserMetadata: {
       type: 'boolean'
+    },
+    dialogWriteTarget: {
+      description: 'Omitted metadata write fields keep their stored values.',
+      type: 'string'
     },
     metadataApplyMode: {
       type: 'string'
@@ -542,6 +549,9 @@ export const internal_httpapi_PatchProviderSettingsRequestSchema = {
     },
     posterProvider: {
       type: 'string'
+    },
+    remuxAsyncMb: {
+      type: 'integer'
     },
     subtitleLanguages: {
       items: {
@@ -2373,6 +2383,10 @@ export const sudoStream_internal_metadata_MediaStreamSchema = {
 
 export const sudoStream_internal_metadata_MetadataResponseSchema = {
   properties: {
+    default_target: {
+      $ref: '#/components/schemas/sudoStream_internal_metadata.PatchTarget',
+      description: 'DefaultTarget is the dialog\'s preselected destination (library or file).'
+    },
     display_name: {
       type: 'string'
     },
@@ -2405,11 +2419,19 @@ export const sudoStream_internal_metadata_MetadataResponseSchema = {
       description: 'FileWritable is the set of keys this container can store.',
       type: 'object'
     },
+    file_writes_allowed: {
+      description: 'FileWritesAllowed is false when the library disables file rewrites.',
+      type: 'boolean'
+    },
     filename_hint: {
       $ref: '#/components/schemas/sudoStream_internal_metadata.FilenameHint'
     },
     identity_conflict: {
       type: 'boolean'
+    },
+    job_id: {
+      description: 'JobID is the maintenance run writing the file in the background.',
+      type: 'string'
     },
     library_only: {
       description: 'LibraryOnly lists patched keys the container did not store on a file write.\nThey remain in the DB override. Empty on GET and on library-only saves.',
@@ -2984,8 +3006,16 @@ export const sudoStream_internal_playback_PlayMethodSchema = {
 
 export const sudoStream_internal_provider_SettingsSchema = {
   properties: {
+    allowFileWrites: {
+      description: 'AllowFileWrites lets users and providers rewrite media files in this library.',
+      type: 'boolean'
+    },
     allowOverrideUserMetadata: {
       type: 'boolean'
+    },
+    dialogWriteTarget: {
+      description: 'DialogWriteTarget is the metadata dialog\'s default destination (db or file).',
+      type: 'string'
     },
     libraryId: {
       type: 'string'
@@ -3001,6 +3031,10 @@ export const sudoStream_internal_provider_SettingsSchema = {
     },
     posterProvider: {
       type: 'string'
+    },
+    remuxAsyncMb: {
+      description: 'RemuxAsyncMB moves remuxes of larger files to a background job; 0 keeps them inline.',
+      type: 'integer'
     },
     subtitleLanguages: {
       items: {

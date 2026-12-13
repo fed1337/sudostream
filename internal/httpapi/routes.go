@@ -30,6 +30,7 @@ import (
 	"sudoStream/internal/trash"
 	"sudoStream/internal/usersub"
 	"sudoStream/internal/watch"
+	"time"
 
 	"github.com/gin-gonic/gin"
 )
@@ -412,6 +413,7 @@ func (h *handler) browse(c *gin.Context) {
 }
 
 func (h *handler) browseWithPath(c *gin.Context, rawPath string) {
+	started := time.Now()
 	if !h.ensureBrowseAccess(c, rawPath) {
 		return
 	}
@@ -457,6 +459,7 @@ func (h *handler) browseWithPath(c *gin.Context, rawPath string) {
 		}
 	}
 
+	observability.RecordBrowse(time.Since(started), response.Total)
 	c.JSON(http.StatusOK, response)
 }
 

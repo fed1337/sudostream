@@ -123,11 +123,14 @@ export const zInternalHttpapiPatchLibraryRequest = z.object({
 });
 
 export const zInternalHttpapiPatchProviderSettingsRequest = z.object({
+  allowFileWrites: z.boolean().optional(),
   allowOverrideUserMetadata: z.boolean().optional(),
+  dialogWriteTarget: z.string().optional(),
   metadataApplyMode: z.string().optional(),
   metadataProvider: z.string().optional(),
   metadataWriteTarget: z.string().optional(),
   posterProvider: z.string().optional(),
+  remuxAsyncMb: z.int().optional(),
   subtitleLanguages: z.array(z.string()).optional(),
   subtitleProvider: z.string().optional()
 });
@@ -901,6 +904,7 @@ export const zSudoStreamInternalMetadataSourceFields = z.object({
 });
 
 export const zSudoStreamInternalMetadataMetadataResponse = z.object({
+  default_target: zSudoStreamInternalMetadataPatchTarget.optional(),
   display_name: z.string().optional(),
   effective: zSudoStreamInternalMetadataVideoFields.optional(),
   field_sources: z.record(z.string(), z.string()).optional(),
@@ -908,8 +912,10 @@ export const zSudoStreamInternalMetadataMetadataResponse = z.object({
   file_size: z.int().optional(),
   file_values: z.record(z.string(), z.unknown()).optional(),
   file_writable: z.record(z.string(), z.boolean()).optional(),
+  file_writes_allowed: z.boolean().optional(),
   filename_hint: zSudoStreamInternalMetadataFilenameHint.optional(),
   identity_conflict: z.boolean().optional(),
+  job_id: z.string().optional(),
   library_only: z.array(z.string()).optional(),
   library_type: zSudoStreamInternalAccessLibraryType.optional(),
   overridden_by: z.string().optional(),
@@ -976,12 +982,15 @@ export const zSudoStreamInternalPlaybackPlayMethod = z.enum([
 ]);
 
 export const zSudoStreamInternalProviderSettings = z.object({
+  allowFileWrites: z.boolean().optional(),
   allowOverrideUserMetadata: z.boolean().optional(),
+  dialogWriteTarget: z.string().optional(),
   libraryId: z.string().optional(),
   metadataApplyMode: z.string().optional(),
   metadataProvider: z.string().optional(),
   metadataWriteTarget: z.string().optional(),
   posterProvider: z.string().optional(),
+  remuxAsyncMb: z.int().optional(),
   subtitleLanguages: z.array(z.string()).optional(),
   subtitleProvider: z.string().optional(),
   updatedAt: z.string().optional()
@@ -2005,6 +2014,20 @@ export const zPatchApiMetadataByPathPath = z.object({
  * OK
  */
 export const zPatchApiMetadataByPathResponse = zSudoStreamInternalMetadataMetadataResponse;
+
+/**
+ * Fields and track edits (target is ignored)
+ */
+export const zPostApiMetadataByPathWriteJobBody = zSudoStreamInternalMetadataPatchRequest;
+
+export const zPostApiMetadataByPathWriteJobPath = z.object({
+  path: z.string()
+});
+
+/**
+ * Accepted
+ */
+export const zPostApiMetadataByPathWriteJobResponse = zSudoStreamInternalMetadataMetadataResponse;
 
 export const zPostApiOauthTokenBody = z.record(z.string(), z.unknown());
 

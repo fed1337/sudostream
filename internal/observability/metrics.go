@@ -65,6 +65,34 @@ var (
 		},
 	)
 
+	browseRequestsTotal = promauto.NewCounter(
+		prometheus.CounterOpts{
+			Name: "sudostream_browse_requests_total",
+			Help: "Folder browse requests that returned a listing.",
+		},
+	)
+	browseDurationSeconds = promauto.NewHistogram(
+		prometheus.HistogramOpts{
+			Name:    "sudostream_browse_duration_seconds",
+			Help:    "Folder browse handler duration in seconds.",
+			Buckets: prometheus.DefBuckets,
+		},
+	)
+	browseListingEntries = promauto.NewHistogram(
+		prometheus.HistogramOpts{
+			Name:    "sudostream_browse_listing_entries",
+			Help:    "Filtered entry count per folder browse (before paging).",
+			Buckets: []float64{1, 10, 50, 100, 250, 500, 1000, 2500, 5000, 10000},
+		},
+	)
+	mediaBulkDeletePathsTotal = promauto.NewCounterVec(
+		prometheus.CounterOpts{
+			Name: "sudostream_media_bulk_delete_paths_total",
+			Help: "Paths processed by POST /api/media/delete.",
+		},
+		[]string{metricLabelResult},
+	)
+
 	videoPlayerOpensTotal = promauto.NewCounterVec(
 		prometheus.CounterOpts{
 			Name: "video_player_opens_total",
@@ -486,6 +514,25 @@ func AddPlaybackStreamBytes(method, client string, n int64) {
 func RecordSearch(duration time.Duration) {
 	searchRequestsTotal.Inc()
 	searchDurationSeconds.Observe(duration.Seconds())
+}
+
+// RecordBrowse records one successful folder listing after sort/filter.
+func RecordBrowse(duration time.Duration, entries int) {
+	browseRequestsTotal.Inc()
+	browseDurationSeconds.Observe(duration.Seconds())
+	if entries > 0 {
+		browseListingEntries.Observe(float64(entries))
+	}
+}
+
+// RecordMediaBulkDeletePaths records bulk delete outcomes by path count.
+func RecordMediaBulkDeletePaths(ok, failed int) {
+	if ok > 0 {
+		mediaBulkDeletePathsTotal.WithLabelValues("ok").Add(float64(ok))
+	}
+	if failed > 0 {
+		mediaBulkDeletePathsTotal.WithLabelValues("failed").Add(float64(failed))
+	}
 }
 
 // RecordMetadataProbe records probe count and duration.

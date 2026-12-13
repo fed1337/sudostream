@@ -315,12 +315,14 @@ export function MetadataDialog({ open, path, name, onOpenChange }: MetadataDialo
   const [target, setTarget] = useState<"library" | "file">("library");
   const [trackDrafts, setTrackDrafts] = useState<TrackDraft[]>([]);
 
+  const metadata = query.data;
+  const fileWritesAllowed = metadata?.file_writes_allowed !== false;
+  const defaultTarget = metadata?.default_target === "file" ? "file" : "library";
+
   useEffect(() => {
     setEditing(false);
-    setTarget("library");
-  }, [path]);
-
-  const metadata = query.data;
+    setTarget(defaultTarget);
+  }, [path, defaultTarget]);
   const schema = useMemo(() => {
     const shape: Record<string, z.ZodString> = {};
     for (const field of DIALOG_FIELDS) {
@@ -508,13 +510,15 @@ export function MetadataDialog({ open, path, name, onOpenChange }: MetadataDialo
               >
                 {t("metadata.destinationLibrary")}
               </Button>
-              <Button
-                type="button"
-                variant={target === "file" ? "default" : "outline"}
-                onClick={() => setTarget("file")}
-              >
-                {t("metadata.destinationFile")}
-              </Button>
+              {fileWritesAllowed ? (
+                <Button
+                  type="button"
+                  variant={target === "file" ? "default" : "outline"}
+                  onClick={() => setTarget("file")}
+                >
+                  {t("metadata.destinationFile")}
+                </Button>
+              ) : null}
             </ButtonGroup>
           ) : (
             <span />

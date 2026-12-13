@@ -77,6 +77,7 @@ func (h *handler) deleteMediaBulk(c *gin.Context) {
 		response.OK = append(response.OK, path)
 	}
 
+	observability.RecordMediaBulkDeletePaths(len(response.OK), len(response.Failed))
 	observability.LogAction(c, "media.delete.bulk",
 		slog.Int("ok", len(response.OK)),
 		slog.Int("failed", len(response.Failed)),

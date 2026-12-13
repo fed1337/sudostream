@@ -62,6 +62,10 @@ Curated app metrics (not every Go default). Names are as exported — no `sudost
 | `metadata_probe_total` / `_duration_seconds` | Scan ffprobe rate & latency |
 | `metadata_index_files_total` | Files indexed per library |
 | `metadata_file_writes_total` / `_duration_seconds` | Save-to-file and provider file writes |
+| `sudostream_search_requests_total` / `sudostream_search_duration_seconds` | Catalog search rate & latency |
+| `sudostream_browse_requests_total` / `sudostream_browse_duration_seconds` | Folder list latency |
+| `sudostream_browse_listing_entries` | Filtered children per browse (before paging) |
+| `sudostream_media_bulk_delete_paths_total{result}` | Paths soft-deleted via bulk API |
 | `video_poster_generations_total` | Thumb warm success/fail |
 | `maintenance_runs_total` / `_duration_seconds` | Job outcomes & wall time |
 | `provider_task_items_total` | Enrichment item results |

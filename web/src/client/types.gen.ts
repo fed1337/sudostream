@@ -198,11 +198,17 @@ export type InternalHttpapiPatchPlaybackPreferencesRequest = {
 };
 
 export type InternalHttpapiPatchProviderSettingsRequest = {
+  allowFileWrites?: boolean;
   allowOverrideUserMetadata?: boolean;
+  /**
+   * Omitted metadata write fields keep their stored values.
+   */
+  dialogWriteTarget?: string;
   metadataApplyMode?: string;
   metadataProvider?: string;
   metadataWriteTarget?: string;
   posterProvider?: string;
+  remuxAsyncMb?: number;
   subtitleLanguages?: Array<string>;
   subtitleProvider?: string;
 };
@@ -848,6 +854,10 @@ export type SudoStreamInternalMetadataMediaStream = {
 };
 
 export type SudoStreamInternalMetadataMetadataResponse = {
+  /**
+   * DefaultTarget is the dialog's preselected destination (library or file).
+   */
+  default_target?: SudoStreamInternalMetadataPatchTarget;
   display_name?: string;
   effective?: SudoStreamInternalMetadataVideoFields;
   field_sources?: {
@@ -873,8 +883,16 @@ export type SudoStreamInternalMetadataMetadataResponse = {
   file_writable?: {
     [key: string]: boolean;
   };
+  /**
+   * FileWritesAllowed is false when the library disables file rewrites.
+   */
+  file_writes_allowed?: boolean;
   filename_hint?: SudoStreamInternalMetadataFilenameHint;
   identity_conflict?: boolean;
+  /**
+   * JobID is the maintenance run writing the file in the background.
+   */
+  job_id?: string;
   /**
    * LibraryOnly lists patched keys the container did not store on a file write.
    * They remain in the DB override. Empty on GET and on library-only saves.
@@ -1063,12 +1081,24 @@ export type SudoStreamInternalPlaybackDirectPlayProfile = {
 export type SudoStreamInternalPlaybackPlayMethod = 'directPlay' | 'remux' | 'transcode';
 
 export type SudoStreamInternalProviderSettings = {
+  /**
+   * AllowFileWrites lets users and providers rewrite media files in this library.
+   */
+  allowFileWrites?: boolean;
   allowOverrideUserMetadata?: boolean;
+  /**
+   * DialogWriteTarget is the metadata dialog's default destination (db or file).
+   */
+  dialogWriteTarget?: string;
   libraryId?: string;
   metadataApplyMode?: string;
   metadataProvider?: string;
   metadataWriteTarget?: string;
   posterProvider?: string;
+  /**
+   * RemuxAsyncMB moves remuxes of larger files to a background job; 0 keeps them inline.
+   */
+  remuxAsyncMb?: number;
   subtitleLanguages?: Array<string>;
   subtitleProvider?: string;
   updatedAt?: string;
@@ -4404,6 +4434,55 @@ export type PatchApiMetadataByPathResponses = {
 };
 
 export type PatchApiMetadataByPathResponse = PatchApiMetadataByPathResponses[keyof PatchApiMetadataByPathResponses];
+
+export type PostApiMetadataByPathWriteJobData = {
+  /**
+   * Fields and track edits (target is ignored)
+   */
+  body: SudoStreamInternalMetadataPatchRequest;
+  path: {
+    /**
+     * Path under media root
+     */
+    path: string;
+  };
+  query?: never;
+  url: '/api/metadata/{path}/write-job';
+};
+
+export type PostApiMetadataByPathWriteJobErrors = {
+  /**
+   * Bad Request
+   */
+  400: InternalHttpapiErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: InternalHttpapiErrorResponse;
+  /**
+   * Not Found
+   */
+  404: InternalHttpapiErrorResponse;
+  /**
+   * Conflict
+   */
+  409: InternalHttpapiErrorResponse;
+  /**
+   * Service Unavailable
+   */
+  503: InternalHttpapiErrorResponse;
+};
+
+export type PostApiMetadataByPathWriteJobError = PostApiMetadataByPathWriteJobErrors[keyof PostApiMetadataByPathWriteJobErrors];
+
+export type PostApiMetadataByPathWriteJobResponses = {
+  /**
+   * Accepted
+   */
+  202: SudoStreamInternalMetadataMetadataResponse;
+};
+
+export type PostApiMetadataByPathWriteJobResponse = PostApiMetadataByPathWriteJobResponses[keyof PostApiMetadataByPathWriteJobResponses];
 
 export type PostApiOauthTokenData = {
   body?: {

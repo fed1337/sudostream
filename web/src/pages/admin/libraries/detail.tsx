@@ -61,6 +61,7 @@ import { extractApiErrorMessage, translateApiError } from "@/lib/api-error";
 import { LIBRARY_TYPES } from "@/lib/library-types";
 import {
   LIBRARY_CARD_TITLE_CLASS,
+  LibraryFileWritesCard,
   MaintenanceActionCard,
   ProviderTaskCard,
   type ProviderTaskValues,
@@ -77,6 +78,20 @@ const PROVIDERS_POSTERS_ACTION = "providers.posters";
 const PROVIDERS_SUBTITLES_ACTION = "providers.subtitles";
 const SKIP_INTRO_ACTION = "playback.skip.detect";
 const NONE_PROVIDER = "none";
+const DEFAULT_REMUX_ASYNC_MB = 2048;
+
+type ProvidersSaveBody = {
+  metadataProvider: string;
+  posterProvider: string;
+  subtitleProvider: string;
+  subtitleLanguages: string[];
+  allowOverrideUserMetadata: boolean;
+  metadataApplyMode: string;
+  metadataWriteTarget: string;
+  dialogWriteTarget: string;
+  allowFileWrites: boolean;
+  remuxAsyncMb: number;
+};
 const PROVIDER_LIBRARY_TYPES: LibraryType[] = ["film", "series"];
 
 export { MaintenanceActionCard } from "@/pages/admin/libraries/maintenance-cards";
@@ -143,6 +158,10 @@ export default function AdminLibraryDetailPage() {
   const [allowOverrideUserMetadata, setAllowOverrideUserMetadata] = useState(false);
   const [metadataApplyMode, setMetadataApplyMode] = useState("fill_missing");
   const [metadataWriteTarget, setMetadataWriteTarget] = useState("db");
+  const [dialogWriteTarget, setDialogWriteTarget] = useState("db");
+  const [allowFileWrites, setAllowFileWrites] = useState(true);
+  const [remuxAsyncMb, setRemuxAsyncMb] = useState(DEFAULT_REMUX_ASYNC_MB);
+  const [fileWritesSaveError, setFileWritesSaveError] = useState<string | null>(null);
   const [hydratedLibraryId, setHydratedLibraryId] = useState<string | null>(null);
   const [hydratedMaintenanceId, setHydratedMaintenanceId] = useState<string | null>(null);
   const [hydratedProvidersId, setHydratedProvidersId] = useState<string | null>(null);
@@ -214,8 +233,26 @@ export default function AdminLibraryDetailPage() {
       setAllowOverrideUserMetadata(Boolean(settings.allowOverrideUserMetadata));
       setMetadataApplyMode(settings.metadataApplyMode ?? "fill_missing");
       setMetadataWriteTarget(settings.metadataWriteTarget ?? "db");
+      setDialogWriteTarget(settings.dialogWriteTarget ?? "db");
+      setAllowFileWrites(settings.allowFileWrites ?? true);
+      setRemuxAsyncMb(settings.remuxAsyncMb ?? DEFAULT_REMUX_ASYNC_MB);
     }
   }
+
+  const buildProvidersSaveBody = (
+    overrides: Partial<ProvidersSaveBody> = {},
+  ): ProvidersSaveBody => ({
+    metadataProvider: overrides.metadataProvider ?? metadataProvider,
+    posterProvider: overrides.posterProvider ?? posterProvider,
+    subtitleProvider: overrides.subtitleProvider ?? subtitleProvider,
+    subtitleLanguages: overrides.subtitleLanguages ?? subtitleLanguages,
+    allowOverrideUserMetadata: overrides.allowOverrideUserMetadata ?? allowOverrideUserMetadata,
+    metadataApplyMode: overrides.metadataApplyMode ?? metadataApplyMode,
+    metadataWriteTarget: overrides.metadataWriteTarget ?? metadataWriteTarget,
+    dialogWriteTarget: overrides.dialogWriteTarget ?? dialogWriteTarget,
+    allowFileWrites: overrides.allowFileWrites ?? allowFileWrites,
+    remuxAsyncMb: overrides.remuxAsyncMb ?? remuxAsyncMb,
+  });
 
   const saveLibraryMutation = useMutation({
     mutationFn: async (values: LibrarySettingsValues) => {
@@ -256,15 +293,7 @@ export default function AdminLibraryDetailPage() {
   });
 
   const saveProvidersMutation = useMutation({
-    mutationFn: async (body: {
-      metadataProvider: string;
-      posterProvider: string;
-      subtitleProvider: string;
-      subtitleLanguages: string[];
-      allowOverrideUserMetadata: boolean;
-      metadataApplyMode: string;
-      metadataWriteTarget: string;
-    }) => {
+    mutationFn: async (body: ProvidersSaveBody) => {
       const response = await patchApiAdminLibrariesByIdProviders({
         path: { id },
         body: {
@@ -277,6 +306,9 @@ export default function AdminLibraryDetailPage() {
           allowOverrideUserMetadata: body.allowOverrideUserMetadata,
           metadataApplyMode: body.metadataApplyMode,
           metadataWriteTarget: body.metadataWriteTarget,
+          dialogWriteTarget: body.dialogWriteTarget,
+          allowFileWrites: body.allowFileWrites,
+          remuxAsyncMb: body.remuxAsyncMb,
         },
       });
       if (response.error || !response.data) {
@@ -390,21 +422,13 @@ export default function AdminLibraryDetailPage() {
   const saveMaintenance = async (
     schedule: ScheduleInput,
     setValidationError: (value: string | null) => void,
-    providersBody?: {
-      metadataProvider: string;
-      posterProvider: string;
-      subtitleProvider: string;
-      subtitleLanguages: string[];
-      allowOverrideUserMetadata: boolean;
-      metadataApplyMode: string;
-      metadataWriteTarget: string;
-    },
+    providersBody?: Partial<ProvidersSaveBody>,
   ) => {
     setValidationError(null);
 
     try {
       if (providersBody) {
-        await saveProvidersMutation.mutateAsync(providersBody);
+        await saveProvidersMutation.mutateAsync(buildProvidersSaveBody(providersBody));
       }
       await saveScheduleMutation.mutateAsync([schedule]);
     } catch (error) {
@@ -751,6 +775,32 @@ export default function AdminLibraryDetailPage() {
           }}
           canceling={cancelMutation.isPending}
           onCancel={cancelForStatus(skipIntroStatus)}
+        />
+      ) : null}
+
+      {supportsProviders ? (
+        <LibraryFileWritesCard
+          dialogWriteTarget={dialogWriteTarget}
+          allowFileWrites={allowFileWrites}
+          remuxAsyncMb={remuxAsyncMb}
+          saving={saveProvidersMutation.isPending}
+          saveError={fileWritesSaveError}
+          onSave={(values) => {
+            setFileWritesSaveError(null);
+            setDialogWriteTarget(values.dialogWriteTarget);
+            setAllowFileWrites(values.allowFileWrites);
+            setRemuxAsyncMb(values.remuxAsyncMb);
+            void saveProvidersMutation.mutateAsync(buildProvidersSaveBody(values), {
+              onError: (error) => {
+                setFileWritesSaveError(
+                  translateApiError(error, t, { fallbackKey: "admin.providersSaveFailed" }),
+                );
+              },
+              onSuccess: () => {
+                setFileWritesSaveError(null);
+              },
+            });
+          }}
         />
       ) : null}
 

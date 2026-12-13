@@ -93,9 +93,6 @@ func normalizeSettingsDefaults(input Settings) Settings {
 	if input.DialogWriteTarget == "" {
 		input.DialogWriteTarget = WriteTargetDB
 	}
-	if input.RemuxAsyncMB == 0 {
-		input.RemuxAsyncMB = DefaultRemuxAsyncMB
-	}
 
 	return input
 }

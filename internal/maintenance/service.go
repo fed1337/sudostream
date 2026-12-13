@@ -57,6 +57,12 @@ type Deps struct {
 	Purger    CachePurger
 	Providers ProviderTasks
 	SkipIntro SkipIntroDetector
+	Remap     MetadataRemapper
+}
+
+// MetadataRemapper rebuilds container fields from stored raw tags.
+type MetadataRemapper interface {
+	RemapLibrary(ctx context.Context, library access.Library) (int, error)
 }
 
 // SkipIntroDetector runs offline intro detection for one library (E-23).
@@ -230,7 +236,7 @@ func (s *Service) GetLibraryMaintenance(
 	libraryID string,
 ) ([]ActionStatus, error) {
 	return s.actionStatuses(ctx, []string{
-		ActionMetadataScan, ActionThumbnailsWarm,
+		ActionMetadataScan, ActionMetadataRemap, ActionThumbnailsWarm,
 		ActionProvidersMetadata, ActionProvidersPosters, ActionProvidersSubtitles,
 		ActionPlaybackSkipDetect,
 	}, &libraryID)

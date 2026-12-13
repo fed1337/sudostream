@@ -21,24 +21,22 @@ func UsesMetadataForDisplay(libraryType access.LibraryType) bool {
 	return false
 }
 
-// EffectiveFields merges override over original, then fills empty identity
-// fields from path heuristics for film/series (not persisted until Save).
+// EffectiveFields merges the user override over the container, then fills empty
+// identity fields from the filename layer. A filename parse does not replace a tag.
 func EffectiveFields(
 	libraryType access.LibraryType,
 	relPath string,
 	original VideoFields,
 	override StoredOverride,
 ) VideoFields {
-	effective := cloneFields(original)
-	applyOverride(&effective, override.VideoFields)
-
-	if libraryType != access.LibraryTypeFilm && libraryType != access.LibraryTypeSeries {
-		return effective
-	}
-
-	applyPathHeuristics(&effective, libraryType, relPath)
-
-	return effective
+	return ResolveFields(
+		libraryType,
+		relPath,
+		original,
+		override.VideoFields,
+		VideoFields{},
+		"",
+	).Video
 }
 
 // DisplayName computes the UI label for a file path.
@@ -116,44 +114,6 @@ func pad2(value int) string {
 	return strconv.Itoa(value)
 }
 
-func applyPathHeuristics( //nolint:cyclop // fill empty identity fields per library type
-	fields *VideoFields,
-	libraryType access.LibraryType,
-	relPath string,
-) {
-	switch libraryType {
-	case access.LibraryTypeFilm:
-		identity := ParseFilmIdentity(relPath)
-		if fields.Title == nil && identity.Title != "" {
-			title := identity.Title
-			fields.Title = &title
-		}
-		if fields.Year == nil && identity.Year != nil {
-			fields.Year = identity.Year
-		}
-	case access.LibraryTypeSeries:
-		// Path parse wins for S/E/episode title when confident. Embedded file tags (already in
-		// fields from Original) are kept when the filename cannot be parsed.
-		identity := ParseSeriesIdentity(relPath)
-		if identity.Season != nil {
-			fields.Season = identity.Season
-		}
-		if identity.Episode != nil {
-			fields.Episode = identity.Episode
-		}
-		if identity.EpisodeTitle != "" {
-			episodeTitle := identity.EpisodeTitle
-			fields.EpisodeTitle = &episodeTitle
-		}
-		if fields.Show == nil && identity.Show != "" {
-			show := identity.Show
-			fields.Show = &show
-		}
-	case access.LibraryTypeMusic, access.LibraryTypePhotos, access.LibraryTypeOther:
-		return
-	}
-}
-
 // FilenameHintForPath returns a filename hint for a media relative path, if any.
 func FilenameHintForPath(relPath string) *FilenameHint {
 	basename := strings.TrimSuffix(filepath.Base(relPath), filepath.Ext(relPath))
@@ -183,73 +143,6 @@ func cloneStringSlice(values []string) []string {
 	copy(cloned, values)
 
 	return cloned
-}
-
-func applyOverride(target *VideoFields, override VideoFields) {
-	setStringPtr(&target.Title, override.Title)
-	setStringPtr(&target.SortTitle, override.SortTitle)
-	setStringPtr(&target.OriginalTitle, override.OriginalTitle)
-	setStringPtr(&target.EpisodeTitle, override.EpisodeTitle)
-	setStringPtr(&target.Show, override.Show)
-	setIntPtr(&target.Season, override.Season)
-	setIntPtr(&target.Episode, override.Episode)
-	setIntPtr(&target.Year, override.Year)
-	setStringPtr(&target.ReleaseDate, override.ReleaseDate)
-	setStringPtr(&target.Description, override.Description)
-	setStringSlice(&target.Genres, override.Genres)
-	setStringSlice(&target.Tags, override.Tags)
-	setStringSlice(&target.Directors, override.Directors)
-	setStringSlice(&target.Actors, override.Actors)
-	setStringSlice(&target.Writers, override.Writers)
-	setStringSlice(&target.Producers, override.Producers)
-	setStringSlice(&target.AudioLanguages, override.AudioLanguages)
-	setStringPtr(&target.Studio, override.Studio)
-	setStringPtr(&target.Composer, override.Composer)
-	setStringPtr(&target.Language, override.Language)
-	setStringPtr(&target.Country, override.Country)
-	setStringPtr(&target.ContentRating, override.ContentRating)
-	setFloatPtr(&target.DurationSeconds, override.DurationSeconds)
-	setStringPtr(&target.VideoCodec, override.VideoCodec)
-	setStringPtr(&target.AudioCodec, override.AudioCodec)
-	setIntPtr(&target.Width, override.Width)
-	setIntPtr(&target.Height, override.Height)
-	setStringPtr(&target.FrameRate, override.FrameRate)
-	setInt64Ptr(&target.Bitrate, override.Bitrate)
-	setIntPtr(&target.AudioChannels, override.AudioChannels)
-	setStringPtr(&target.IMDBID, override.IMDBID)
-	setStringPtr(&target.TMDBID, override.TMDBID)
-	setStringPtr(&target.TVDBID, override.TVDBID)
-	setStringPtr(&target.TvmazeID, override.TvmazeID)
-}
-
-func setStringPtr(target **string, value *string) {
-	if value != nil {
-		*target = value
-	}
-}
-
-func setIntPtr(target **int, value *int) {
-	if value != nil {
-		*target = value
-	}
-}
-
-func setInt64Ptr(target **int64, value *int64) {
-	if value != nil {
-		*target = value
-	}
-}
-
-func setFloatPtr(target **float64, value *float64) {
-	if value != nil {
-		*target = value
-	}
-}
-
-func setStringSlice(target *[]string, value []string) {
-	if value != nil {
-		*target = value
-	}
 }
 
 // ApplyPatchFields merges partial patch values into override fields.

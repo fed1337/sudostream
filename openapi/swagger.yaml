@@ -1218,6 +1218,141 @@ components:
         size:
           type: integer
       type: object
+    sudoStream_internal_metadata.Canonical:
+      properties:
+        absolute_episode:
+          type: integer
+        air_date:
+          type: string
+        audio_channels:
+          type: integer
+        audio_codec:
+          type: string
+        audio_languages:
+          items:
+            type: string
+          type: array
+          uniqueItems: false
+        bitrate:
+          type: integer
+        cast:
+          items:
+            $ref: '#/components/schemas/sudoStream_internal_metadata.Person'
+          type: array
+          uniqueItems: false
+        collection:
+          type: string
+        comment:
+          type: string
+        composer:
+          type: string
+        content_rating:
+          type: string
+        copyright:
+          type: string
+        countries:
+          items:
+            type: string
+          type: array
+          uniqueItems: false
+        crew:
+          items:
+            $ref: '#/components/schemas/sudoStream_internal_metadata.Person'
+          type: array
+          uniqueItems: false
+        description:
+          type: string
+        duration_seconds:
+          type: number
+        ed2k_hash:
+          type: string
+        edition:
+          type: string
+        episode:
+          type: integer
+        episode_code:
+          type: string
+        episode_end:
+          type: integer
+        episode_title:
+          type: string
+        extra_kind:
+          type: string
+        frame_rate:
+          type: string
+        genres:
+          items:
+            type: string
+          type: array
+          uniqueItems: false
+        hash_file_size:
+          type: integer
+        height:
+          type: integer
+        ids:
+          $ref: '#/components/schemas/sudoStream_internal_metadata.ExternalIDs'
+        keywords:
+          items:
+            type: string
+          type: array
+          uniqueItems: false
+        media_kind:
+          type: string
+        movie_hash:
+          type: string
+        network:
+          type: string
+        original_language:
+          type: string
+        original_title:
+          type: string
+        part:
+          type: integer
+        part_total:
+          type: integer
+        recorded_at:
+          type: string
+        release_date:
+          type: string
+        schema_version:
+          type: integer
+        season:
+          type: integer
+        show:
+          type: string
+        sort_show:
+          type: string
+        sort_title:
+          type: string
+        studios:
+          items:
+            type: string
+          type: array
+          uniqueItems: false
+        synopsis:
+          type: string
+        tagline:
+          type: string
+        title:
+          type: string
+        video_codec:
+          type: string
+        width:
+          type: integer
+        year:
+          type: integer
+      type: object
+    sudoStream_internal_metadata.ExternalIDs:
+      properties:
+        imdb:
+          type: string
+        tmdb:
+          type: string
+        tvdb:
+          type: string
+        tvmaze:
+          type: string
+      type: object
     sudoStream_internal_metadata.FilenameHint:
       properties:
         episode:
@@ -1231,8 +1366,18 @@ components:
           type: string
         effective:
           $ref: '#/components/schemas/sudoStream_internal_metadata.VideoFields'
+        field_sources:
+          additionalProperties:
+            type: string
+          type: object
+        fields:
+          $ref: '#/components/schemas/sudoStream_internal_metadata.Canonical'
+          description: Fields is the canonical effective document. FieldSources names
+            the winning layer per key.
         filename_hint:
           $ref: '#/components/schemas/sudoStream_internal_metadata.FilenameHint'
+        identity_conflict:
+          type: boolean
         library_only:
           description: |-
             LibraryOnly lists patched keys the container did not store on a file write.
@@ -1271,6 +1416,17 @@ components:
       x-enum-varnames:
       - PatchTargetOverride
       - PatchTargetFile
+    sudoStream_internal_metadata.Person:
+      properties:
+        character:
+          type: string
+        job:
+          type: string
+        name:
+          type: string
+        order:
+          type: integer
+      type: object
     sudoStream_internal_metadata.SearchFacetCount:
       properties:
         count:

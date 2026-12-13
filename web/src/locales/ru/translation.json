@@ -421,6 +421,8 @@
     "libraryNotFound": "Библиотека не найдена",
     "metadataScanTitle": "Скан метаданных",
     "metadataScanDescription": "Проб видеофайлов в этой библиотеке и обновление кэша метаданных.",
+    "metadataRemapTitle": "Пересобрать метаданные",
+    "metadataRemapDescription": "Заново собрать канонические поля из сохранённых тегов файла. Файлы повторно не пробируются.",
     "thumbnailsWarmTitle": "Прогрев превью",
     "thumbnailsWarmDescription": "Создать недостающие постеры видео для этой библиотеки.",
     "skipIntroDetectTitle": "Определение Skip intro",

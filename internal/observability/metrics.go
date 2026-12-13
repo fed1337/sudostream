@@ -128,6 +128,19 @@ var (
 			Buckets: prometheus.DefBuckets,
 		},
 	)
+	metadataRemapFilesTotal = promauto.NewCounter(
+		prometheus.CounterOpts{
+			Name: "metadata_remap_files_total",
+			Help: "Container metadata rows rebuilt from stored raw tags.",
+		},
+	)
+	metadataRemapDuration = promauto.NewHistogram(
+		prometheus.HistogramOpts{
+			Name:    "metadata_remap_duration_seconds",
+			Help:    "Time to remap one library from stored raw tags.",
+			Buckets: prometheus.DefBuckets,
+		},
+	)
 	metadataIndexFilesTotal = promauto.NewCounterVec(
 		prometheus.CounterOpts{
 			Name: "metadata_index_files_total",
@@ -464,6 +477,14 @@ func RecordSearch(duration time.Duration) {
 func RecordMetadataProbe(status string, duration time.Duration) {
 	metadataProbeTotal.WithLabelValues(labelOrUnknown(status)).Inc()
 	metadataProbeDuration.Observe(duration.Seconds())
+}
+
+// RecordMetadataRemap records one metadata.remap library run.
+func RecordMetadataRemap(files int, duration time.Duration) {
+	if files > 0 {
+		metadataRemapFilesTotal.Add(float64(files))
+	}
+	metadataRemapDuration.Observe(duration.Seconds())
 }
 
 // RecordMetadataIndexFile increments indexed file counter for a library slug.

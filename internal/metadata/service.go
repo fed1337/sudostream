@@ -924,20 +924,21 @@ func (s *Service) Get(ctx context.Context, rawPath string) (MetadataResponse, er
 
 	row, err := s.store.Get(ctx, library.ID, relPath)
 	original := VideoFields{}
-	override := StoredOverride{}
 	var probedAt *time.Time
 	var overriddenBy *string
 
 	if err == nil {
 		original = row.Original
-		override = row.Override
 		probedAt = row.ProbedAt
 		overriddenBy = row.OverriddenBy
 	} else if !errors.Is(err, ErrNotFound) {
 		return MetadataResponse{}, fmt.Errorf("load metadata: %w", err)
 	}
 
-	effective := EffectiveFields(libraryType, relPath, original, override)
+	user, provider, providerSource := SplitRowLayers(row)
+	resolved := ResolveFields(
+		libraryType, relPath, original, user, provider, providerSource,
+	)
 
 	return MetadataResponse{
 		Path:                   relPath,
@@ -945,13 +946,16 @@ func (s *Service) Get(ctx context.Context, rawPath string) (MetadataResponse, er
 		UsesMetadataForDisplay: UsesMetadataForDisplay(libraryType),
 		Source: SourceFields{
 			Original: original,
-			Override: override.VideoFields,
+			Override: user,
 		},
-		Effective:    effective,
-		DisplayName:  DisplayName(libraryType, relPath, original, override),
-		OverriddenBy: overriddenBy,
-		FilenameHint: FilenameHintForPath(relPath),
-		ProbedAt:     probedAt,
+		Effective:        resolved.Video,
+		Fields:           resolved.Fields,
+		FieldSources:     resolved.Sources,
+		IdentityConflict: resolved.Conflict,
+		DisplayName:      DisplayName(libraryType, relPath, resolved.Video, StoredOverride{}),
+		OverriddenBy:     overriddenBy,
+		FilenameHint:     FilenameHintForPath(relPath),
+		ProbedAt:         probedAt,
 	}, nil
 }
 
@@ -967,6 +971,35 @@ func (s *Service) Patch(
 	}
 
 	return s.patch(ctx, rawPath, request, FormatUserOverriddenBy(userID))
+}
+
+// RemapLibrary rebuilds container fields from stored raw tags. It does not run ffprobe.
+func (s *Service) RemapLibrary(ctx context.Context, library access.Library) (int, error) {
+	if s == nil || s.store == nil {
+		return 0, ErrServiceUnavailable
+	}
+
+	paths, err := s.store.ListActiveIndexedPaths(ctx, library.ID)
+	if err != nil {
+		return 0, fmt.Errorf("list metadata for remap: %w", err)
+	}
+
+	start := time.Now()
+	remapped := 0
+	for _, relPath := range paths {
+		if s.remapPath(ctx, library.ID, relPath) {
+			remapped++
+		}
+	}
+
+	observability.RecordMetadataRemap(remapped, time.Since(start))
+	slog.Info("metadata remap finished",
+		slog.String("action", "metadata.remap"),
+		slog.String("library_id", library.ID),
+		slog.Int("files", remapped),
+	)
+
+	return remapped, nil
 }
 
 func (s *Service) patch(
@@ -1011,6 +1044,9 @@ func (s *Service) patchOverride(
 	row, err := s.store.Get(ctx, library.ID, relPath)
 	if err == nil {
 		current = row.Override
+		if strings.HasPrefix(overriddenBy, overriddenByProviderPrefix) {
+			current = StoredOverride{VideoFields: row.Provider}
+		}
 	} else if !errors.Is(err, ErrNotFound) {
 		return MetadataResponse{}, fmt.Errorf("load metadata: %w", err)
 	}
@@ -1165,6 +1201,53 @@ func (s *Service) persistAfterFileWrite(
 	}
 
 	return libraryOnly, nil
+}
+
+func (s *Service) remapPath(ctx context.Context, libraryID, relPath string) bool {
+	row, err := s.store.Get(ctx, libraryID, relPath)
+	if err != nil {
+		return false
+	}
+	raw := row.ContainerRaw
+	if len(raw) == 0 {
+		raw = row.Original.ProbeRaw
+	}
+	if len(raw) == 0 {
+		return false
+	}
+	scheme := row.Scheme
+	if scheme == "" {
+		scheme = row.Original.ProbeScheme
+	}
+	if scheme == "" {
+		scheme = SchemeGeneric
+	}
+	fields := RemapContainer(scheme, raw, row.Original)
+	infoSize := int64(0)
+	if row.FileSize != nil {
+		infoSize = *row.FileSize
+	}
+	mtime := time.Now().UTC()
+	if row.FileMtime != nil {
+		mtime = *row.FileMtime
+	}
+	probed := time.Now().UTC()
+	if row.ProbedAt != nil {
+		probed = *row.ProbedAt
+	}
+	err = s.store.UpsertOriginal(ctx, libraryID, relPath, fields, mtime, infoSize, probed)
+	if err != nil {
+		slog.Warn("metadata remap failed",
+			slog.String("action", "metadata.remap"),
+			slog.String("library_id", libraryID),
+			slog.String("path", relPath),
+			slog.String("error", err.Error()),
+		)
+
+		return false
+	}
+
+	return true
 }
 
 func (s *Service) writeFileTags(

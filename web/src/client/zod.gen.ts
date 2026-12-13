@@ -644,12 +644,79 @@ export const zInternalHttpapiTrashTreeResponse = z.object({
   path: z.string().optional()
 });
 
+export const zSudoStreamInternalMetadataExternalIds = z.object({
+  imdb: z.string().optional(),
+  tmdb: z.string().optional(),
+  tvdb: z.string().optional(),
+  tvmaze: z.string().optional()
+});
+
 export const zSudoStreamInternalMetadataFilenameHint = z.object({
   episode: z.int().optional(),
   season: z.int().optional()
 });
 
 export const zSudoStreamInternalMetadataPatchTarget = z.enum(['override', 'file']);
+
+export const zSudoStreamInternalMetadataPerson = z.object({
+  character: z.string().optional(),
+  job: z.string().optional(),
+  name: z.string().optional(),
+  order: z.int().optional()
+});
+
+export const zSudoStreamInternalMetadataCanonical = z.object({
+  absolute_episode: z.int().optional(),
+  air_date: z.string().optional(),
+  audio_channels: z.int().optional(),
+  audio_codec: z.string().optional(),
+  audio_languages: z.array(z.string()).optional(),
+  bitrate: z.int().optional(),
+  cast: z.array(zSudoStreamInternalMetadataPerson).optional(),
+  collection: z.string().optional(),
+  comment: z.string().optional(),
+  composer: z.string().optional(),
+  content_rating: z.string().optional(),
+  copyright: z.string().optional(),
+  countries: z.array(z.string()).optional(),
+  crew: z.array(zSudoStreamInternalMetadataPerson).optional(),
+  description: z.string().optional(),
+  duration_seconds: z.number().optional(),
+  ed2k_hash: z.string().optional(),
+  edition: z.string().optional(),
+  episode: z.int().optional(),
+  episode_code: z.string().optional(),
+  episode_end: z.int().optional(),
+  episode_title: z.string().optional(),
+  extra_kind: z.string().optional(),
+  frame_rate: z.string().optional(),
+  genres: z.array(z.string()).optional(),
+  hash_file_size: z.int().optional(),
+  height: z.int().optional(),
+  ids: zSudoStreamInternalMetadataExternalIds.optional(),
+  keywords: z.array(z.string()).optional(),
+  media_kind: z.string().optional(),
+  movie_hash: z.string().optional(),
+  network: z.string().optional(),
+  original_language: z.string().optional(),
+  original_title: z.string().optional(),
+  part: z.int().optional(),
+  part_total: z.int().optional(),
+  recorded_at: z.string().optional(),
+  release_date: z.string().optional(),
+  schema_version: z.int().optional(),
+  season: z.int().optional(),
+  show: z.string().optional(),
+  sort_show: z.string().optional(),
+  sort_title: z.string().optional(),
+  studios: z.array(z.string()).optional(),
+  synopsis: z.string().optional(),
+  tagline: z.string().optional(),
+  title: z.string().optional(),
+  video_codec: z.string().optional(),
+  width: z.int().optional(),
+  year: z.int().optional()
+});
 
 export const zSudoStreamInternalMetadataSearchFacetCount = z.object({
   count: z.int().optional(),
@@ -740,7 +807,10 @@ export const zSudoStreamInternalMetadataSourceFields = z.object({
 export const zSudoStreamInternalMetadataMetadataResponse = z.object({
   display_name: z.string().optional(),
   effective: zSudoStreamInternalMetadataVideoFields.optional(),
+  field_sources: z.record(z.string(), z.string()).optional(),
+  fields: zSudoStreamInternalMetadataCanonical.optional(),
   filename_hint: zSudoStreamInternalMetadataFilenameHint.optional(),
+  identity_conflict: z.boolean().optional(),
   library_only: z.array(z.string()).optional(),
   library_type: zSudoStreamInternalAccessLibraryType.optional(),
   overridden_by: z.string().optional(),

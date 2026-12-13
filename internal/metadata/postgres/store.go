@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"sudoStream/internal/metadata"
 	"sudoStream/internal/watch"
 	"sync"
@@ -42,7 +43,20 @@ func (s *Store) Get(ctx context.Context, libraryID, relPath string) (metadata.Ro
 		return metadata.Row{}, fmt.Errorf("get metadata: %w", err)
 	}
 
-	return modelToRow(model)
+	row, err := modelToRow(model)
+	if err != nil {
+		return metadata.Row{}, err
+	}
+	layers, err := s.loadLayers(ctx, libraryID, relPath)
+	if err != nil {
+		return metadata.Row{}, err
+	}
+	err = applyLayers(&row, layers)
+	if err != nil {
+		return metadata.Row{}, err
+	}
+
+	return row, nil
 }
 
 // UpsertOriginal inserts or updates cached original metadata for a file.
@@ -66,18 +80,20 @@ func (s *Store) UpsertOriginal(
 
 	indexedAt := probedAt
 	model := metadataModel{
-		LibraryID:   libraryID,
-		RelPath:     relPath,
-		OriginalRaw: originalRaw,
-		OverrideRaw: overrideRaw,
-		FileMtime:   &fileMtime,
-		FileSize:    &fileSize,
-		ProbedAt:    &probedAt,
-		IndexedAt:   &indexedAt,
+		LibraryID:       libraryID,
+		RelPath:         relPath,
+		OriginalRaw:     originalRaw,
+		OverrideRaw:     overrideRaw,
+		EffectiveRaw:    overrideRaw,
+		FieldSourcesRaw: overrideRaw,
+		FileMtime:       &fileMtime,
+		FileSize:        &fileSize,
+		ProbedAt:        &probedAt,
+		IndexedAt:       &indexedAt,
 	}
 
 	err = s.db.WithContext(ctx).Clauses(clause.OnConflict{
-		Columns: []clause.Column{{Name: "library_id"}, {Name: "rel_path"}},
+		Columns: []clause.Column{{Name: columnLibraryID}, {Name: columnRelPath}},
 		DoUpdates: clause.Assignments(map[string]any{
 			"original_fields": originalRaw,
 			"file_mtime":      fileMtime,
@@ -87,6 +103,24 @@ func (s *Store) UpsertOriginal(
 	}).Create(&model).Error
 	if err != nil {
 		return fmt.Errorf("upsert original metadata: %w", err)
+	}
+
+	scheme := original.ProbeScheme
+	if scheme == "" {
+		scheme = metadata.SchemeGeneric
+	}
+	err = s.upsertLayer(
+		ctx,
+		libraryID,
+		relPath,
+		metadata.SourceContainer,
+		scheme,
+		metadata.CanonicalFromVideo(original),
+		original.ProbeRaw,
+		probedAt,
+	)
+	if err != nil {
+		return err
 	}
 
 	return s.refreshSearchDocument(ctx, libraryID, relPath)
@@ -100,6 +134,10 @@ func (s *Store) UpdateOverride(
 	updatedAt time.Time,
 	overriddenBy string,
 ) error {
+	if strings.HasPrefix(overriddenBy, "provider:") {
+		return s.updateProviderLayer(ctx, libraryID, relPath, override, updatedAt, overriddenBy)
+	}
+
 	overrideRaw, err := encodeFields(override)
 	if err != nil {
 		return fmt.Errorf("marshal override fields: %w", err)
@@ -111,16 +149,18 @@ func (s *Store) UpdateOverride(
 	}
 
 	model := metadataModel{
-		LibraryID:    libraryID,
-		RelPath:      relPath,
-		OriginalRaw:  originalRaw,
-		OverrideRaw:  overrideRaw,
-		OverrideAt:   &updatedAt,
-		OverriddenBy: &overriddenBy,
+		LibraryID:       libraryID,
+		RelPath:         relPath,
+		OriginalRaw:     originalRaw,
+		OverrideRaw:     overrideRaw,
+		EffectiveRaw:    originalRaw,
+		FieldSourcesRaw: originalRaw,
+		OverrideAt:      &updatedAt,
+		OverriddenBy:    &overriddenBy,
 	}
 
 	err = s.db.WithContext(ctx).Clauses(clause.OnConflict{
-		Columns: []clause.Column{{Name: "library_id"}, {Name: "rel_path"}},
+		Columns: []clause.Column{{Name: columnLibraryID}, {Name: columnRelPath}},
 		DoUpdates: clause.Assignments(map[string]any{
 			"override_fields":     overrideRaw,
 			"override_updated_at": updatedAt,
@@ -129,6 +169,20 @@ func (s *Store) UpdateOverride(
 	}).Create(&model).Error
 	if err != nil {
 		return fmt.Errorf("update override metadata: %w", err)
+	}
+
+	err = s.upsertLayer(
+		ctx,
+		libraryID,
+		relPath,
+		metadata.SourceUser,
+		"",
+		metadata.CanonicalFromVideo(override.VideoFields),
+		nil,
+		updatedAt,
+	)
+	if err != nil {
+		return err
 	}
 
 	return s.refreshSearchDocument(ctx, libraryID, relPath)
@@ -187,7 +241,7 @@ func (s *Store) CountByLibraries(
 		Select("library_id, COUNT(*) AS count").
 		Where("library_id IN ?", libraryIDs).
 		Scopes(activeMetadataFilter).
-		Group("library_id").
+		Group(columnLibraryID).
 		Scan(&rows).Error
 	if err != nil {
 		return nil, fmt.Errorf("count indexed metadata: %w", err)
@@ -219,6 +273,7 @@ func (s *Store) ListUnwatched(
 		Select(
 			`metadata.library_id, metadata.rel_path,
 			COALESCE(
+				NULLIF(metadata.effective_fields->>'title', ''),
 				NULLIF(metadata.override_fields->>'title', ''),
 				NULLIF(metadata.original_fields->>'title', ''),
 				''
@@ -270,6 +325,7 @@ func (s *Store) ListShelfItems(
 		Select(
 			`library_id, rel_path,
 			COALESCE(
+				NULLIF(effective_fields->>'title', ''),
 				NULLIF(override_fields->>'title', ''),
 				NULLIF(original_fields->>'title', ''),
 				''
@@ -286,7 +342,12 @@ func (s *Store) ListShelfItems(
 
 // DeletePath removes a metadata row.
 func (s *Store) DeletePath(ctx context.Context, libraryID, relPath string) error {
-	err := s.db.WithContext(ctx).
+	err := s.deleteLayers(ctx, libraryID, relPath)
+	if err != nil {
+		return err
+	}
+
+	err = s.db.WithContext(ctx).
 		Where("library_id = ? AND (rel_path = ? OR rel_path LIKE ?)", libraryID, relPath, relPath+"/%").
 		Delete(&metadataModel{}).Error
 	if err != nil {

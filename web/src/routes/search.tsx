@@ -10,6 +10,7 @@ import { ListPager } from "@/components/list-pager";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Empty,
   EmptyDescription,
@@ -57,7 +58,7 @@ function Highlighted({ text, terms }: { text: string; terms?: string[] }) {
     <>
       {parts.map((part, index) =>
         part.hit ? (
-          <mark key={`${part.text}-${index}`} className="bg-transparent font-semibold">
+          <mark key={`${part.text}-${index}`} className="search-hit">
             {part.text}
           </mark>
         ) : (
@@ -226,7 +227,7 @@ export default function SearchPage() {
       </div>
 
       <div className="flex flex-wrap items-end gap-3">
-        <label className="flex flex-col gap-1 text-sm">
+        <label className="flex flex-col gap-1 text-sm md:text-base">
           {t("search.sort")}
           <NativeSelect
             value={sort || "relevance"}
@@ -247,7 +248,7 @@ export default function SearchPage() {
             <NativeSelectOption value="duration">{t("search.sortDuration")}</NativeSelectOption>
           </NativeSelect>
         </label>
-        <label className="flex flex-col gap-1 text-sm">
+        <label className="flex flex-col gap-1 text-sm md:text-base">
           {t("search.libraryType")}
           <NativeSelect
             value={libraryType}
@@ -270,13 +271,13 @@ export default function SearchPage() {
             ))}
           </NativeSelect>
         </label>
-        <label className="flex flex-col gap-1 text-sm">
+        <label className="flex flex-col gap-1 text-sm md:text-base">
           {t("search.yearFrom")}
           <Input
             key={`from-${yearFrom}`}
             defaultValue={yearFrom}
             inputMode="numeric"
-            className="w-28"
+            className="w-28 md:w-32"
             aria-label={t("search.yearFrom")}
             onBlur={(event) =>
               replaceParams((params) => {
@@ -290,13 +291,13 @@ export default function SearchPage() {
             }
           />
         </label>
-        <label className="flex flex-col gap-1 text-sm">
+        <label className="flex flex-col gap-1 text-sm md:text-base">
           {t("search.yearTo")}
           <Input
             key={`to-${yearTo}`}
             defaultValue={yearTo}
             inputMode="numeric"
-            className="w-28"
+            className="w-28 md:w-32"
             aria-label={t("search.yearTo")}
             onBlur={(event) =>
               replaceParams((params) => {
@@ -337,17 +338,16 @@ export default function SearchPage() {
       </div>
 
       {(facets?.library ?? []).length > 0 ? (
-        <div className="flex flex-wrap gap-3 text-sm">
+        <div className="flex flex-wrap items-center gap-3 text-sm md:text-base">
           <span className="text-muted-foreground">{t("search.library")}</span>
           {(facets?.library ?? []).map((entry) => {
             const value = entry.value ?? "";
             const checked = libraries.includes(value);
             return (
-              <label key={value} className="flex items-center gap-1">
-                <input
-                  type="checkbox"
+              <label key={value} className="flex items-center gap-2">
+                <Checkbox
                   checked={checked}
-                  onChange={() =>
+                  onCheckedChange={() =>
                     replaceParams((params) => {
                       const next = new Set(params.getAll("library"));
                       if (next.has(value)) {
@@ -370,16 +370,15 @@ export default function SearchPage() {
       ) : null}
 
       {(facets?.fileType ?? []).length > 0 ? (
-        <div className="flex flex-wrap gap-3 text-sm">
+        <div className="flex flex-wrap items-center gap-3 text-sm md:text-base">
           <span className="text-muted-foreground">{t("search.fileType")}</span>
           {(facets?.fileType ?? []).map((entry) => {
             const value = entry.value ?? "";
             return (
-              <label key={value} className="flex items-center gap-1">
-                <input
-                  type="checkbox"
+              <label key={value} className="flex items-center gap-2">
+                <Checkbox
                   checked={fileTypes.includes(value)}
-                  onChange={() =>
+                  onCheckedChange={() =>
                     replaceParams((params) => {
                       const next = new Set(params.getAll("fileType"));
                       if (next.has(value)) {
@@ -452,7 +451,7 @@ export default function SearchPage() {
                           />
                         </Link>
                       </div>
-                      <p className="text-sm text-muted-foreground">
+                      <p className="text-sm text-muted-foreground md:text-base">
                         {item.librarySlug}
                         {item.year ? ` · ${item.year}` : ""}
                         {code ? ` · ${code}` : ""}
@@ -460,14 +459,14 @@ export default function SearchPage() {
                         {item.matchField ? ` · ${fieldLabel(item.matchField)}` : ""}
                       </p>
                       {item.snippet ? (
-                        <p className="line-clamp-2 text-sm">
+                        <p className="line-clamp-2 text-sm md:text-base">
                           <Highlighted text={item.snippet} terms={item.matchedTerms} />
                         </p>
                       ) : null}
                       {item.kind === "series" && item.showKey ? (
                         <button
                           type="button"
-                          className="w-fit text-sm text-primary hover:underline"
+                          className="w-fit text-sm text-primary hover:underline md:text-base"
                           onClick={() =>
                             replaceParams((params) => {
                               params.set("show", item.showKey ?? "");

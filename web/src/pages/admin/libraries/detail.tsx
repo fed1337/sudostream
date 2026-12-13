@@ -70,6 +70,7 @@ type ScheduleInput = SudoStreamInternalMaintenanceScheduleInput;
 type ProviderAvailability = InternalHttpapiProviderAvailability;
 
 const METADATA_ACTION = "metadata.scan";
+const METADATA_REMAP_ACTION = "metadata.remap";
 const THUMBS_ACTION = "thumbnails.warm";
 const PROVIDERS_METADATA_ACTION = "providers.metadata";
 const PROVIDERS_POSTERS_ACTION = "providers.posters";
@@ -122,6 +123,8 @@ export default function AdminLibraryDetailPage() {
 
   const [metadataCron, setMetadataCron] = useState("");
   const [metadataEnabled, setMetadataEnabled] = useState(false);
+  const [remapCron, setRemapCron] = useState("");
+  const [remapEnabled, setRemapEnabled] = useState(false);
   const [thumbsCron, setThumbsCron] = useState("");
   const [thumbsEnabled, setThumbsEnabled] = useState(false);
   const [providersMetadataCron, setProvidersMetadataCron] = useState("");
@@ -176,6 +179,7 @@ export default function AdminLibraryDetailPage() {
     setHydratedMaintenanceId(id);
     const actions = maintenanceQuery.data.actions ?? [];
     const metadata = actions.find((action) => action.action === METADATA_ACTION);
+    const remap = actions.find((action) => action.action === METADATA_REMAP_ACTION);
     const thumbs = actions.find((action) => action.action === THUMBS_ACTION);
     const providersMetadata = actions.find((action) => action.action === PROVIDERS_METADATA_ACTION);
     const providersPosters = actions.find((action) => action.action === PROVIDERS_POSTERS_ACTION);
@@ -185,6 +189,8 @@ export default function AdminLibraryDetailPage() {
     const skipIntro = actions.find((action) => action.action === SKIP_INTRO_ACTION);
     setMetadataCron(metadata?.schedule?.cron ?? "");
     setMetadataEnabled(Boolean(metadata?.schedule?.enabled));
+    setRemapCron(remap?.schedule?.cron ?? "");
+    setRemapEnabled(Boolean(remap?.schedule?.enabled));
     setThumbsCron(thumbs?.schedule?.cron ?? "");
     setThumbsEnabled(Boolean(thumbs?.schedule?.enabled));
     setProvidersMetadataCron(providersMetadata?.schedule?.cron ?? "");
@@ -425,6 +431,7 @@ export default function AdminLibraryDetailPage() {
 
   const actions = maintenanceQuery.data?.actions ?? [];
   const metadataStatus = actions.find((action) => action.action === METADATA_ACTION);
+  const remapStatus = actions.find((action) => action.action === METADATA_REMAP_ACTION);
   const thumbsStatus = actions.find((action) => action.action === THUMBS_ACTION);
   const providersMetadataStatus = actions.find(
     (action) => action.action === PROVIDERS_METADATA_ACTION,
@@ -662,6 +669,33 @@ export default function AdminLibraryDetailPage() {
         }}
         canceling={cancelMutation.isPending}
         onCancel={cancelForStatus(metadataStatus)}
+      />
+
+      <MaintenanceActionCard
+        title={t("admin.metadataRemapTitle")}
+        description={t("admin.metadataRemapDescription")}
+        cron={remapCron}
+        enabled={remapEnabled}
+        status={remapStatus}
+        saving={saving}
+        running={Boolean(remapStatus?.running) || running}
+        onSave={(values) => {
+          setRemapCron(values.cron);
+          setRemapEnabled(values.enabled);
+          void saveMaintenance(
+            {
+              action: METADATA_REMAP_ACTION,
+              cron: values.cron,
+              enabled: values.enabled,
+            },
+            () => undefined,
+          );
+        }}
+        onRun={() => {
+          runMutation.mutate(METADATA_REMAP_ACTION);
+        }}
+        canceling={cancelMutation.isPending}
+        onCancel={cancelForStatus(remapStatus)}
       />
 
       <MaintenanceActionCard

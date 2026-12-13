@@ -327,6 +327,7 @@ func initAuthServices( //nolint:funlen // composition root: DB + services wiring
 			Indexer:   indexer,
 			Providers: providerEnricher,
 			SkipIntro: skipIntroService,
+			Remap:     metadataService,
 		},
 	)
 

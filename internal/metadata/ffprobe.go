@@ -20,9 +20,10 @@ type ffprobeOutput struct {
 }
 
 type ffprobeFormat struct {
-	Duration string            `json:"duration"`
-	BitRate  string            `json:"bit_rate"` //nolint:tagliatelle // ffprobe JSON
-	Tags     map[string]string `json:"tags"`
+	FormatName string            `json:"format_name"` //nolint:tagliatelle // ffprobe JSON
+	Duration   string            `json:"duration"`
+	BitRate    string            `json:"bit_rate"` //nolint:tagliatelle // ffprobe JSON
+	Tags       map[string]string `json:"tags"`
 }
 
 type ffprobeStream struct {
@@ -75,15 +76,16 @@ func ParseFFProbeJSON(raw []byte) (VideoFields, error) {
 	return mapFFProbe(parsed), nil
 }
 
-func mapFFProbe( //nolint:cyclop,gocognit // ffprobe tag mapping is intentionally explicit
+func mapFFProbe( //nolint:cyclop,gocognit // stream selection stays explicit
 	parsed ffprobeOutput,
 ) VideoFields {
-	fields := VideoFields{}
+	scheme := SchemeFromFormat(parsed.Format.FormatName)
+	fields := VideoFromCanonical(AdaptTags(scheme, parsed.Format.Tags))
+	fields.ProbeScheme = scheme
+	fields.ProbeRaw = cloneTagMap(parsed.Format.Tags)
 
 	// Editorial tags come from the container/format only. Stream titles are
 	// track labels (e.g. "DD 2.0 @ 192 kbps") and must not become the file title.
-	tags := cloneTagMap(parsed.Format.Tags)
-	applyTagMappings(&fields, tags)
 
 	if parsed.Format.Duration != "" {
 		seconds, parseErr := strconv.ParseFloat(parsed.Format.Duration, 64)
@@ -141,118 +143,6 @@ func mapFFProbe( //nolint:cyclop,gocognit // ffprobe tag mapping is intentionall
 	return fields
 }
 
-func applyTagMappings(fields *VideoFields, tags map[string]string) {
-	setString(fields, &fields.Title, tags, "title", "TITLE", "Title")
-	setString(fields, &fields.SortTitle, tags, "sort_name", "SORT_NAME")
-	setString(fields, &fields.OriginalTitle, tags, "original_title", "ORIGINAL_TITLE")
-	setString(fields, &fields.EpisodeTitle, tags, "episode_title", "EPISODE_TITLE", "subtitle")
-	setString(fields, &fields.Show, tags, "show", "SHOW", "series", "SERIES", "tvshow", "TVSHOW")
-	setString(
-		fields,
-		&fields.Description,
-		tags,
-		"description",
-		"DESCRIPTION",
-		"synopsis",
-		"SYNOPSIS",
-		"comment",
-		"COMMENT",
-	)
-	setString(fields, &fields.Studio, tags, "studio", "STUDIO", "publisher", "PUBLISHER")
-	setString(fields, &fields.Composer, tags, "composer", "COMPOSER")
-	setString(fields, &fields.Language, tags, "language", "LANGUAGE", "lang", "LANG")
-	setString(fields, &fields.Country, tags, "country", "COUNTRY")
-	setString(
-		fields,
-		&fields.ContentRating,
-		tags,
-		"content_rating",
-		"CONTENT_RATING",
-		"rating",
-		"RATING",
-	)
-	setString(fields, &fields.IMDBID, tags, "imdb_id", "IMDB_ID", "IMDB")
-	setString(fields, &fields.TMDBID, tags, "tmdb_id", "TMDB_ID", "TMDB")
-
-	if season := firstIntTag(
-		tags,
-		"season_number",
-		"SEASON_NUMBER",
-		"season",
-		"SEASON",
-	); season != nil {
-		fields.Season = season
-	}
-
-	if episode := firstIntTag(
-		tags,
-		"episode_sort",
-		"EPISODE_SORT",
-		"episode",
-		"EPISODE",
-		"episode_id",
-		"EPISODE_ID",
-	); episode != nil {
-		fields.Episode = episode
-	}
-
-	if release := firstNonEmpty(
-		tags["release_date"],
-		tags["RELEASE_DATE"],
-		tags["date"],
-		tags["DATE"],
-	); release != "" {
-		normalized := normalizeReleaseDate(release)
-		if normalized != "" {
-			fields.ReleaseDate = &normalized
-		}
-	}
-
-	if year := firstYearTag(tags, "year", "YEAR", "date", "DATE"); year != nil {
-		fields.Year = year
-	}
-	if fields.Year == nil && fields.ReleaseDate != nil {
-		if year, ok := parseYearValue(*fields.ReleaseDate); ok {
-			fields.Year = &year
-		}
-	}
-
-	fields.Genres = splitList(firstNonEmpty(tags["genre"], tags["GENRE"]))
-	fields.Directors = splitList(firstNonEmpty(tags["director"], tags["DIRECTOR"]))
-	fields.Actors = splitList(
-		firstNonEmpty(tags["actor"], tags["ACTOR"], tags["actors"], tags["ACTORS"]),
-	)
-	fields.Writers = splitList(firstNonEmpty(tags["writer"], tags["WRITER"]))
-	fields.Producers = splitList(firstNonEmpty(tags["producer"], tags["PRODUCER"]))
-	fields.Tags = splitList(
-		firstNonEmpty(tags["keywords"], tags["KEYWORDS"], tags["tags"], tags["TAGS"]),
-	)
-}
-
-func setString(fields *VideoFields, target **string, tags map[string]string, keys ...string) {
-	if *target != nil {
-		return
-	}
-
-	value := firstNonEmptyLookup(tags, keys...)
-	if value == "" {
-		return
-	}
-
-	*target = &value
-	_ = fields
-}
-
-func firstNonEmptyLookup(tags map[string]string, keys ...string) string {
-	for _, key := range keys {
-		if value := strings.TrimSpace(tags[key]); value != "" {
-			return value
-		}
-	}
-
-	return ""
-}
-
 func firstNonEmpty(values ...string) string {
 	for _, value := range values {
 		if trimmed := strings.TrimSpace(value); trimmed != "" {
@@ -261,24 +151,6 @@ func firstNonEmpty(values ...string) string {
 	}
 
 	return ""
-}
-
-func firstIntTag(tags map[string]string, keys ...string) *int {
-	for _, key := range keys {
-		raw := strings.TrimSpace(tags[key])
-		if raw == "" {
-			continue
-		}
-
-		parsed, ok := parseIntTag(raw)
-		if !ok {
-			continue
-		}
-
-		return &parsed
-	}
-
-	return nil
 }
 
 func parseIntTag(raw string) (int, bool) {
@@ -313,24 +185,6 @@ func isAllDigits(raw string) bool {
 	return true
 }
 
-func firstYearTag(tags map[string]string, keys ...string) *int {
-	for _, key := range keys {
-		raw := strings.TrimSpace(tags[key])
-		if raw == "" {
-			continue
-		}
-
-		year, ok := parseYearValue(raw)
-		if !ok {
-			continue
-		}
-
-		return &year
-	}
-
-	return nil
-}
-
 // parseYearValue accepts a plain integer or an ISO date/timestamp whose year
 // is the first four digits (2011, 2011-05-04, 2011-05-04T07:00:00Z).
 func parseYearValue(raw string) (int, bool) {
@@ -360,12 +214,15 @@ func parseYearValue(raw string) (int, bool) {
 }
 
 func splitList(raw string) []string {
-	if strings.TrimSpace(raw) == "" {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
 		return nil
 	}
 
+	// A spaced slash is a list separator. "Face/Off" and "AC/DC" stay one value.
+	raw = strings.ReplaceAll(raw, " / ", ",")
 	parts := strings.FieldsFunc(raw, func(r rune) bool {
-		return r == ',' || r == ';' || r == '/'
+		return r == ',' || r == ';' || r == '|'
 	})
 
 	out := make([]string, 0, len(parts))

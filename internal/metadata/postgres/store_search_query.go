@@ -22,10 +22,15 @@ catalog_season,
 catalog_episode,
 catalog_episode_title,
 indexed_at,
-LEFT(COALESCE(NULLIF(override_fields->>'description', ''), original_fields->>'description', ''), 180) AS snippet,
+LEFT(COALESCE(
+    NULLIF(effective_fields->>'description', ''),
+    NULLIF(override_fields->>'description', ''),
+    original_fields->>'description',
+    ''
+), 180) AS snippet,
 CASE
-    WHEN jsonb_typeof(override_fields->'duration_seconds') = 'number'
-        THEN (override_fields->>'duration_seconds')::double precision
+    WHEN jsonb_typeof(effective_fields->'duration_seconds') = 'number'
+        THEN (effective_fields->>'duration_seconds')::double precision
     WHEN jsonb_typeof(original_fields->'duration_seconds') = 'number'
         THEN (original_fields->>'duration_seconds')::double precision
     ELSE NULL

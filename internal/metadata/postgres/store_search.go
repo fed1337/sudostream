@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"sudoStream/internal/access"
 	"sudoStream/internal/metadata"
+	"time"
 
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
@@ -29,15 +30,42 @@ func (s *Store) refreshDerivedColumns(ctx context.Context, libraryID, relPath st
 		return err
 	}
 
-	document := metadata.BuildSearchDocument(relPath, row.Original, row.Override.VideoFields)
 	libraryType, typeErr := s.libraryType(ctx, libraryID)
 	if typeErr != nil {
 		slog.Warn("catalog denorm: library type lookup failed",
-			"library_id", libraryID, "err", typeErr)
+			columnLibraryID, libraryID, "err", typeErr)
 		libraryType = access.LibraryTypeOther
 	}
-	denorm := metadata.CatalogDenormFrom(libraryType, relPath, row.Original, row.Override)
-	index := metadata.BuildSearchIndex(libraryType, relPath, row.Original, row.Override.VideoFields)
+	user, provider, providerSource := metadata.SplitRowLayers(row)
+	resolved := metadata.ResolveFields(
+		libraryType, relPath, row.Original, user, provider, providerSource,
+	)
+	err = s.upsertLayer(
+		ctx,
+		libraryID,
+		relPath,
+		metadata.SourceFilename,
+		"",
+		metadata.FilenameCanonical(libraryType, relPath),
+		nil,
+		time.Now().UTC(),
+	)
+	if err != nil {
+		return err
+	}
+	effectiveRaw, err := encodeFields(resolved.Fields)
+	if err != nil {
+		return err
+	}
+	sourcesRaw, err := encodeFields(resolved.Sources)
+	if err != nil {
+		return err
+	}
+	document := metadata.BuildSearchDocument(relPath, resolved.Video, metadata.VideoFields{})
+	denorm := metadata.CatalogDenormFrom(
+		libraryType, relPath, resolved.Video, metadata.StoredOverride{},
+	)
+	index := metadata.BuildSearchIndex(libraryType, relPath, resolved.Video, metadata.VideoFields{})
 
 	err = s.db.WithContext(ctx).
 		Model(&metadataModel{}).
@@ -56,6 +84,9 @@ func (s *Store) refreshDerivedColumns(ctx context.Context, libraryID, relPath st
 			"catalog_year":          denorm.Year,
 			"catalog_episode_title": denorm.EpisodeTitle,
 			"catalog_display_name":  denorm.DisplayName,
+			"effective_fields":      effectiveRaw,
+			"field_sources":         sourcesRaw,
+			"identity_conflict":     resolved.Conflict,
 		}).Error
 	if err != nil {
 		return fmt.Errorf("update derived metadata columns: %w", err)
@@ -91,9 +122,9 @@ func (s *Store) BackfillCatalogDenorm(ctx context.Context) (int, error) {
 	}
 	err := s.db.WithContext(ctx).
 		Model(&metadataModel{}).
-		Select("library_id", "rel_path").
+		Select(columnLibraryID, columnRelPath).
 		Where(
-			"catalog_sort_title = '' OR search_fold_version < ?",
+			"catalog_sort_title = '' OR search_fold_version < ? OR effective_fields = '{}'::jsonb",
 			metadata.SearchFoldVersion,
 		).
 		Find(&keys).Error
@@ -106,7 +137,7 @@ func (s *Store) BackfillCatalogDenorm(ctx context.Context) (int, error) {
 		refreshErr := s.refreshDerivedColumns(ctx, key.LibraryID, key.RelPath)
 		if refreshErr != nil {
 			slog.Warn("catalog denorm backfill row failed",
-				"library_id", key.LibraryID, "path", key.RelPath, "err", refreshErr)
+				columnLibraryID, key.LibraryID, "path", key.RelPath, "err", refreshErr)
 
 			continue
 		}

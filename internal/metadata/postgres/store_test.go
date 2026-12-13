@@ -162,6 +162,116 @@ func TestStore_MetadataCRUD(t *testing.T) {
 	)
 }
 
+func TestStore_LayersKeepUserTitle(t *testing.T) { //nolint:paralleltest
+	if os.Getenv("SUDOSTREAM_DATABASE_URL") == "" {
+		t.Skip("SUDOSTREAM_DATABASE_URL not set")
+	}
+
+	allure.Test(t, "postgres layers keep a user title when a provider writes a plot", func(a *allure.Context) {
+		t := a.T()
+		ctx := context.Background()
+		database := setupMetadataTestDatabase(ctx, t)
+		accessStore := accesspostgres.NewStore(database.GORM)
+		store := NewStore(database.GORM)
+
+		library, err := accessStore.UpsertLibrary(ctx, access.Library{
+			Slug:    "layers",
+			RelPath: "layers",
+			Name:    "Layers",
+			Type:    access.LibraryTypeSeries,
+		})
+		if err != nil {
+			t.Fatalf("upsert library: %v", err)
+		}
+
+		fileTitle := "File Title"
+		relPath := "layers/Show.S02E05E06.mkv"
+		now := time.Date(2024, 3, 4, 5, 6, 7, 0, time.UTC)
+		err = store.UpsertOriginal(ctx, library.ID, relPath, metadata.VideoFields{
+			Title:       &fileTitle,
+			ProbeScheme: metadata.SchemeMatroska,
+			ProbeRaw:    map[string]string{"TITLE": fileTitle},
+		}, now, 8, now)
+		if err != nil {
+			t.Fatalf("upsert: %v", err)
+		}
+
+		row, err := store.Get(ctx, library.ID, relPath)
+		if err != nil {
+			t.Fatalf("get: %v", err)
+		}
+		if row.Scheme != metadata.SchemeMatroska || row.ContainerRaw["TITLE"] != fileTitle {
+			t.Fatalf("container capture scheme=%s raw=%#v", row.Scheme, row.ContainerRaw)
+		}
+
+		userTitle := "User Title"
+		err = store.UpdateOverride(
+			ctx,
+			library.ID,
+			relPath,
+			metadata.StoredOverride{VideoFields: metadata.VideoFields{Title: &userTitle}},
+			now,
+			"user:1",
+		)
+		if err != nil {
+			t.Fatalf("user override: %v", err)
+		}
+
+		plot := "Provider plot"
+		err = store.UpdateOverride(
+			ctx,
+			library.ID,
+			relPath,
+			metadata.StoredOverride{VideoFields: metadata.VideoFields{Description: &plot}},
+			now,
+			"provider:tmdb",
+		)
+		if err != nil {
+			t.Fatalf("provider override: %v", err)
+		}
+
+		row, err = store.Get(ctx, library.ID, relPath)
+		if err != nil {
+			t.Fatalf("get layers: %v", err)
+		}
+		if row.Override.Title == nil || *row.Override.Title != userTitle {
+			t.Fatalf("user title=%v", row.Override.Title)
+		}
+		if row.Provider.Description == nil || *row.Provider.Description != plot {
+			t.Fatalf("provider description=%v", row.Provider.Description)
+		}
+		if row.ProviderKey != "provider:tmdb" {
+			t.Fatalf("provider key=%s", row.ProviderKey)
+		}
+		if row.OverriddenBy == nil || *row.OverriddenBy != "user:1" {
+			t.Fatalf("overridden_by=%v", row.OverriddenBy)
+		}
+
+		missing := "layers/missing.mkv"
+		err = store.UpdateOverride(
+			ctx,
+			library.ID,
+			missing,
+			metadata.StoredOverride{VideoFields: metadata.VideoFields{Description: &plot}},
+			now,
+			"provider:tmdb",
+		)
+		if err != nil {
+			t.Fatalf("provider on new path: %v", err)
+		}
+		row, err = store.Get(ctx, library.ID, missing)
+		if err != nil {
+			t.Fatalf("get missing: %v", err)
+		}
+		if row.Provider.Description == nil || *row.Provider.Description != plot {
+			t.Fatalf("new provider description=%v", row.Provider.Description)
+		}
+		if row.OverriddenBy == nil || *row.OverriddenBy != "provider:tmdb" {
+			t.Fatalf("new overridden_by=%v", row.OverriddenBy)
+		}
+	})
+}
+
 func TestStore_ListUnwatchedHidesCompletedAndContinue( //nolint:cyclop,paralleltest
 	t *testing.T,
 ) {

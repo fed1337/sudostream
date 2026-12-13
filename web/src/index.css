@@ -149,3 +149,11 @@
     @apply font-sans;
   }
 }
+
+/* Unlayered: the user-agent mark color is not in a cascade layer and paints over utilities. */
+.search-hit {
+  background-color: color-mix(in oklch, var(--primary) 22%, transparent);
+  color: inherit;
+  font-weight: inherit;
+  border-radius: 0.2rem;
+}

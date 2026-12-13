@@ -62,9 +62,17 @@ func (m *memoryRepository) UpdateOverride(
 	row := m.rows[key]
 	row.LibraryID = libraryID
 	row.RelPath = relPath
-	row.Override = override
 	row.OverrideAt = &updatedAt
-	row.OverriddenBy = &overriddenBy
+	if strings.HasPrefix(overriddenBy, overriddenByProviderPrefix) {
+		row.Provider = override.VideoFields
+		row.ProviderKey = overriddenBy
+		if row.OverriddenBy == nil || !strings.HasPrefix(*row.OverriddenBy, overriddenByUserPrefix) {
+			row.OverriddenBy = &overriddenBy
+		}
+	} else {
+		row.Override = override
+		row.OverriddenBy = &overriddenBy
+	}
 	m.rows[key] = row
 
 	return nil
@@ -87,6 +95,8 @@ func (m *memoryRepository) UpsertOriginal(
 	row.LibraryID = libraryID
 	row.RelPath = relPath
 	row.Original = original
+	row.ContainerRaw = original.ProbeRaw
+	row.Scheme = original.ProbeScheme
 	row.FileMtime = &fileMtime
 	row.FileSize = &fileSize
 	row.ProbedAt = &probedAt

@@ -49,10 +49,10 @@ func BuildSearchIndex(
 	index := SearchIndex{
 		Kind:    SearchKindVideo,
 		Title:   FoldSearchText(basename),
-		WeightA: weightA(libraryType, effective, film.Title, series.Show),
-		WeightB: joinFolded(derefString(effective.EpisodeTitle), basename, film.Title, series.Show, series.EpisodeTitle),
-		WeightC: weightC(effective),
-		WeightD: joinFolded(derefString(effective.Description), folderPath(relPath)),
+		WeightA: joinFolded(weightedFields(effective, searchWeightA), filmIdentity(libraryType, film.Title, series.Show)),
+		WeightB: joinFolded(weightedFields(effective, searchWeightB), basename, film.Title, series.Show, series.EpisodeTitle),
+		WeightC: weightedFields(effective, searchWeightC),
+		WeightD: joinFolded(weightedFields(effective, searchWeightD), folderPath(relPath)),
 	}
 	if libraryType == access.LibraryTypeFilm {
 		index.Kind = SearchKindFilm
@@ -68,39 +68,55 @@ func BuildSearchIndex(
 	return index
 }
 
-func weightA(libraryType access.LibraryType, fields VideoFields, filmTitle, showName string) string {
-	parts := []string{
-		derefString(fields.Title),
-		derefString(fields.SortTitle),
-		derefString(fields.OriginalTitle),
-		derefString(fields.Show),
+func filmIdentity(libraryType access.LibraryType, filmTitle, showName string) string {
+	switch libraryType {
+	case access.LibraryTypeFilm:
+		return filmTitle
+	case access.LibraryTypeSeries:
+		return showName
+	case access.LibraryTypeMusic, access.LibraryTypePhotos, access.LibraryTypeOther:
+		return ""
+	default:
+		return ""
 	}
-	if libraryType == access.LibraryTypeFilm {
-		parts = append(parts, filmTitle)
-	}
-	if libraryType == access.LibraryTypeSeries {
-		parts = append(parts, showName)
+}
+
+func weightedFields(fields VideoFields, weight string) string {
+	present := CanonicalFromVideo(fields).present()
+	parts := make([]string, 0, len(present))
+	for _, field := range Registry() {
+		if field.Weight != weight {
+			continue
+		}
+		parts = append(parts, flattenSearch(present[field.Key])...)
 	}
 
 	return joinFolded(parts...)
 }
 
-func weightC(fields VideoFields) string {
-	parts := make([]string, 0, len(fields.Actors)+len(fields.Genres)+8) //nolint:mnd // people + facts
-	parts = append(parts, fields.Actors...)
-	parts = append(parts, fields.Directors...)
-	parts = append(parts, fields.Writers...)
-	parts = append(parts, fields.Producers...)
-	parts = append(parts, fields.Genres...)
-	parts = append(parts, fields.Tags...)
-	parts = append(parts, derefString(fields.Studio))
-	parts = append(parts, derefString(fields.IMDBID), derefString(fields.TMDBID))
-	parts = append(parts, derefString(fields.TVDBID), derefString(fields.TvmazeID))
-	if fields.Year != nil {
-		parts = append(parts, strconv.Itoa(*fields.Year))
-	}
+func flattenSearch(value any) []string {
+	switch typed := value.(type) {
+	case string:
+		return []string{typed}
+	case float64:
+		return []string{strconv.FormatInt(int64(typed), 10)}
+	case []any:
+		out := make([]string, 0, len(typed))
+		for _, item := range typed {
+			out = append(out, flattenSearch(item)...)
+		}
 
-	return joinFolded(parts...)
+		return out
+	case map[string]any:
+		out := make([]string, 0, len(typed))
+		for _, item := range typed {
+			out = append(out, flattenSearch(item)...)
+		}
+
+		return out
+	default:
+		return nil
+	}
 }
 
 func folderPath(relPath string) string {

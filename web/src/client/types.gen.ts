@@ -714,6 +714,66 @@ export type SudoStreamInternalMediafsTrashTreeEntry = {
   size?: number;
 };
 
+export type SudoStreamInternalMetadataCanonical = {
+  absolute_episode?: number;
+  air_date?: string;
+  audio_channels?: number;
+  audio_codec?: string;
+  audio_languages?: Array<string>;
+  bitrate?: number;
+  cast?: Array<SudoStreamInternalMetadataPerson>;
+  collection?: string;
+  comment?: string;
+  composer?: string;
+  content_rating?: string;
+  copyright?: string;
+  countries?: Array<string>;
+  crew?: Array<SudoStreamInternalMetadataPerson>;
+  description?: string;
+  duration_seconds?: number;
+  ed2k_hash?: string;
+  edition?: string;
+  episode?: number;
+  episode_code?: string;
+  episode_end?: number;
+  episode_title?: string;
+  extra_kind?: string;
+  frame_rate?: string;
+  genres?: Array<string>;
+  hash_file_size?: number;
+  height?: number;
+  ids?: SudoStreamInternalMetadataExternalIds;
+  keywords?: Array<string>;
+  media_kind?: string;
+  movie_hash?: string;
+  network?: string;
+  original_language?: string;
+  original_title?: string;
+  part?: number;
+  part_total?: number;
+  recorded_at?: string;
+  release_date?: string;
+  schema_version?: number;
+  season?: number;
+  show?: string;
+  sort_show?: string;
+  sort_title?: string;
+  studios?: Array<string>;
+  synopsis?: string;
+  tagline?: string;
+  title?: string;
+  video_codec?: string;
+  width?: number;
+  year?: number;
+};
+
+export type SudoStreamInternalMetadataExternalIds = {
+  imdb?: string;
+  tmdb?: string;
+  tvdb?: string;
+  tvmaze?: string;
+};
+
 export type SudoStreamInternalMetadataFilenameHint = {
   episode?: number;
   season?: number;
@@ -722,7 +782,15 @@ export type SudoStreamInternalMetadataFilenameHint = {
 export type SudoStreamInternalMetadataMetadataResponse = {
   display_name?: string;
   effective?: SudoStreamInternalMetadataVideoFields;
+  field_sources?: {
+    [key: string]: string;
+  };
+  /**
+   * Fields is the canonical effective document. FieldSources names the winning layer per key.
+   */
+  fields?: SudoStreamInternalMetadataCanonical;
   filename_hint?: SudoStreamInternalMetadataFilenameHint;
+  identity_conflict?: boolean;
   /**
    * LibraryOnly lists patched keys the container did not store on a file write.
    * They remain in the DB override. Empty on GET and on library-only saves.
@@ -744,6 +812,13 @@ export type SudoStreamInternalMetadataPatchRequest = {
 };
 
 export type SudoStreamInternalMetadataPatchTarget = 'override' | 'file';
+
+export type SudoStreamInternalMetadataPerson = {
+  character?: string;
+  job?: string;
+  name?: string;
+  order?: number;
+};
 
 export type SudoStreamInternalMetadataSearchFacetCount = {
   count?: number;

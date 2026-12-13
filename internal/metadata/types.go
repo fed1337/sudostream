@@ -80,6 +80,10 @@ type VideoFields struct {
 	MovieHash    *string `json:"movie_hash,omitempty"`
 	Ed2kHash     *string `json:"ed2k_hash,omitempty"`
 	HashFileSize *int64  `json:"hash_file_size,omitempty"` // size when hashes were computed
+	// ProbeScheme and ProbeRaw are the container capture. They are not part of
+	// the stored original_fields document.
+	ProbeScheme string            `json:"-"`
+	ProbeRaw    map[string]string `json:"-"`
 }
 
 // SourceFields separates cached original tags from DB overrides.
@@ -114,6 +118,10 @@ type MetadataResponse struct {
 	OverriddenBy           *string            `json:"overridden_by,omitempty"`
 	FilenameHint           *FilenameHint      `json:"filename_hint,omitempty"`
 	ProbedAt               *time.Time         `json:"probed_at,omitempty"`
+	// Fields is the canonical effective document. FieldSources names the winning layer per key.
+	Fields           Canonical         `json:"fields"`
+	FieldSources     map[string]string `json:"field_sources,omitempty"`
+	IdentityConflict bool              `json:"identity_conflict,omitempty"`
 	// LibraryOnly lists patched keys the container did not store on a file write.
 	// They remain in the DB override. Empty on GET and on library-only saves.
 	LibraryOnly []string `json:"library_only,omitempty"`
@@ -174,6 +182,10 @@ type Row struct {
 	ProbedAt     *time.Time
 	OverrideAt   *time.Time
 	OverriddenBy *string
+	Provider     VideoFields
+	ProviderKey  string
+	ContainerRaw map[string]string
+	Scheme       string
 }
 
 const (

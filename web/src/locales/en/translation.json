@@ -421,6 +421,8 @@
     "libraryNotFound": "Library not found",
     "metadataScanTitle": "Scan metadata",
     "metadataScanDescription": "Probe video files in this library and refresh cached metadata.",
+    "metadataRemapTitle": "Remap metadata",
+    "metadataRemapDescription": "Rebuild canonical fields from stored file tags. Does not probe the files again.",
     "thumbnailsWarmTitle": "Warm thumbnails",
     "thumbnailsWarmDescription": "Generate missing video posters for this library.",
     "skipIntroDetectTitle": "Detect skip intro",

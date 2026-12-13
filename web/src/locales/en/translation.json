@@ -163,9 +163,9 @@
     "duration": "Duration",
     "size": "Size",
     "actions": "Actions",
-    "layoutList": "List layout",
+    "layoutList": "Explorer",
     "layoutGrid": "Grid layout",
-    "layoutGridDisabled": "Grid layout is not available yet",
+    "layoutGridDisabled": "Grid layout is not available",
     "markWatched": "Mark as watched",
     "markUnwatched": "Mark as unwatched",
     "favorite": "Add to favorites",
@@ -187,6 +187,14 @@
     "kindArchive": "Archive",
     "kindOther": "Other",
     "info": "Info",
+    "selectPage": "Select this page",
+    "selectRow": "Select row",
+    "selected": "{{count}} selected · {{bytes}}",
+    "delete": "Delete",
+    "deleteTitle": "Move to trash",
+    "deleteDescription": "Move {{count}} item(s) to the recycle bin.",
+    "deleteFailed": "Could not delete the selection",
+    "deletePartial": "{{count}} item(s) could not be deleted",
     "metadata": "Metadata",
     "metadataStub": "The metadata editor is not available yet.",
     "symlink": "Link"
@@ -726,7 +734,63 @@
     "matchingEpisodes": "{{count}} matching episodes",
     "clearShow": "All results",
     "watched": "Watched",
-    "clearFilters": "Clear filters"
+    "clearFilters": "Clear filters",
+    "moreFilters": "More filters",
+    "filter": {
+      "genre": "Genre",
+      "codec": "Video codec",
+      "audioLang": "Audio language",
+      "person": "Person",
+      "role": "Role",
+      "collection": "Collection",
+      "network": "Network",
+      "studio": "Studio",
+      "country": "Country",
+      "rating": "Rating",
+      "device": "Device",
+      "duration": "Duration",
+      "added": "Added",
+      "watch": "Watch",
+      "resolution": "Resolution",
+      "meta": "Metadata",
+      "sizeMin": "Size from",
+      "sizeMax": "Size to",
+      "recordedFrom": "Recorded from",
+      "recordedTo": "Recorded to",
+      "favorite": "Favorites"
+    },
+    "role": {
+      "cast": "Cast",
+      "director": "Director",
+      "writer": "Writer",
+      "producer": "Producer"
+    },
+    "duration": {
+      "lt30": "Under 30 min",
+      "30-60": "30–60 min",
+      "60-120": "1–2 hours",
+      "gt120": "Over 2 hours"
+    },
+    "added": {
+      "7d": "Last 7 days",
+      "30d": "Last 30 days",
+      "90d": "Last 90 days",
+      "1y": "Last year"
+    },
+    "watch": {
+      "unwatched": "Unwatched",
+      "in_progress": "In progress",
+      "watched": "Watched"
+    },
+    "meta": {
+      "missing_title": "Missing title",
+      "missing_year": "Missing year",
+      "missing_episode": "Missing episode",
+      "identity_conflict": "Identity conflict",
+      "no_ids": "No external IDs",
+      "edited": "Edited",
+      "nfo": "NFO"
+    }
   },
   "account": {
     "title": "User",

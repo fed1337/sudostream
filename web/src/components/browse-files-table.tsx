@@ -1,11 +1,23 @@
-import { useEffect, useMemo, useState } from "react";
-import type { ColumnDef, VisibilityState } from "@tanstack/react-table";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import type { ColumnDef, RowSelectionState, VisibilityState } from "@tanstack/react-table";
 import { useTranslation } from "react-i18next";
-import { InfoIcon } from "lucide-react";
+import { DownloadIcon, InfoIcon, Trash2Icon } from "lucide-react";
 
 import type { MediaItem } from "@/api/media";
+import { deleteMediaBulk } from "@/api/playback";
 import { DataTable } from "@/components/ui/data-table";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -14,9 +26,12 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { formatFileSize } from "@/lib/media-item";
+import { authenticatedMediaUrl } from "@/lib/media-urls";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { SudoStreamInternalMediafsFolderStats } from "@/client/types.gen";
 
 const columnStorageKey = "sudostream.files.columns";
+const typeAheadResetMs = 500;
 
 type BrowseFilesTableProps = {
   items: MediaItem[];
@@ -30,6 +45,8 @@ type BrowseFilesTableProps = {
   onNameQuery: (query: string) => void;
   onOpen: (item: MediaItem) => void;
   onInfo: (item: MediaItem) => void;
+  onParent?: () => void;
+  onChanged?: () => void;
 };
 
 function loadColumnVisibility(): VisibilityState {
@@ -86,6 +103,21 @@ function formatModified(value: string | undefined): string {
   return date.toLocaleString();
 }
 
+function rowPath(item: MediaItem): string {
+  return item.path ?? item.name ?? "";
+}
+
+function IconTooltip({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>{children}</TooltipTrigger>
+      <TooltipContent sideOffset={6}>{label}</TooltipContent>
+    </Tooltip>
+  );
+}
+
+const rowActionClass = "size-6 md:size-6";
+
 export function BrowseFilesTable({
   items,
   sort,
@@ -98,13 +130,37 @@ export function BrowseFilesTable({
   onNameQuery,
   onOpen,
   onInfo,
+  onParent,
+  onChanged,
 }: BrowseFilesTableProps) {
   const { t } = useTranslation();
   const [columnVisibility, setColumnVisibility] = useState<VisibilityState>(loadColumnVisibility);
+  const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
+  const [focusIndex, setFocusIndex] = useState(-1);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deletePending, setDeletePending] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
+  const typeAhead = useRef({ buffer: "", at: 0 });
 
   useEffect(() => {
     localStorage.setItem(columnStorageKey, JSON.stringify(columnVisibility));
   }, [columnVisibility]);
+
+  const itemKey = items.map((item) => rowPath(item)).join("\n");
+  const [selectionKey, setSelectionKey] = useState(itemKey);
+  if (selectionKey !== itemKey) {
+    setSelectionKey(itemKey);
+    setRowSelection({});
+    setFocusIndex(-1);
+  }
+
+  const selectedItems = items.filter((item) => rowSelection[rowPath(item)]);
+  const selectedBytes = selectedItems.reduce(
+    (sum, item) => sum + (item.isDir ? 0 : (item.size ?? 0)),
+    0,
+  );
+  const singleFile =
+    selectedItems.length === 1 && !selectedItems[0]?.isDir ? selectedItems[0] : undefined;
 
   const kindLabel = (kind: string | undefined) => {
     switch (kind) {
@@ -141,31 +197,38 @@ export function BrowseFilesTable({
   const columns = useMemo<ColumnDef<MediaItem>[]>(
     () => [
       {
+        id: "select",
+        header: ({ table }) => (
+          <Checkbox
+            checked={table.getIsAllPageRowsSelected()}
+            onCheckedChange={(checked) => table.toggleAllPageRowsSelected(checked === true)}
+            aria-label={t("browse.selectPage")}
+          />
+        ),
+        cell: ({ row }) => (
+          <Checkbox
+            checked={row.getIsSelected()}
+            onCheckedChange={(checked) => row.toggleSelected(checked === true)}
+            aria-label={t("browse.selectRow")}
+            onClick={(event) => event.stopPropagation()}
+          />
+        ),
+      },
+      {
         id: "name",
         accessorKey: "name",
         header: () => sortHeader("name", t("browse.name")),
         cell: ({ row }) => (
-          <div className="flex items-center gap-2">
+          <div className="flex min-w-0 items-center gap-2">
             <button
               type="button"
-              className="truncate text-left font-medium hover:underline"
+              className="min-w-0 flex-1 truncate text-left font-medium hover:underline"
               onClick={() => onOpen(row.original)}
             >
               {row.original.name}
             </button>
             {row.original.isSymlink ? (
               <span className="text-xs text-muted-foreground">{t("browse.symlink")}</span>
-            ) : null}
-            {!row.original.isDir ? (
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                aria-label={t("browse.info")}
-                onClick={() => onInfo(row.original)}
-              >
-                <InfoIcon />
-              </Button>
             ) : null}
           </div>
         ),
@@ -194,14 +257,178 @@ export function BrowseFilesTable({
         header: () => sortHeader("modified", t("browse.modified")),
         cell: ({ row }) => formatModified(row.original.modifiedAt),
       },
+      {
+        id: "actions",
+        header: () => <span className="sr-only">{t("browse.actions")}</span>,
+        cell: ({ row }) => {
+          if (row.original.isDir) {
+            return null;
+          }
+          const download = row.original.actions?.download;
+          return (
+            <div className="flex items-center justify-end gap-0.5">
+              {download ? (
+                <IconTooltip label={t("browse.download")}>
+                  <Button variant="ghost" size="icon" className={rowActionClass} asChild>
+                    <a
+                      href={authenticatedMediaUrl(download)}
+                      aria-label={t("browse.download")}
+                      onClick={(event) => event.stopPropagation()}
+                    >
+                      <DownloadIcon />
+                    </a>
+                  </Button>
+                </IconTooltip>
+              ) : null}
+              <IconTooltip label={t("browse.info")}>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className={rowActionClass}
+                  aria-label={t("browse.info")}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    onInfo(row.original);
+                  }}
+                >
+                  <InfoIcon />
+                </Button>
+              </IconTooltip>
+            </div>
+          );
+        },
+      },
     ],
     // sortHeader and kindLabel close over the latest sort labels.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [onInfo, onOpen, order, sort, t],
   );
 
+  const moveFocus = (delta: number, extend: boolean) => {
+    if (items.length === 0) {
+      return;
+    }
+    const next = Math.min(items.length - 1, Math.max(0, focusIndex + delta));
+    setFocusIndex(next);
+    const path = rowPath(items[next] ?? {});
+    if (!path) {
+      return;
+    }
+    setRowSelection((current) => (extend ? { ...current, [path]: true } : { [path]: true }));
+  };
+
+  const jumpToPrefix = (key: string) => {
+    const now = Date.now();
+    const buffer =
+      now - typeAhead.current.at < typeAheadResetMs ? typeAhead.current.buffer + key : key;
+    typeAhead.current = { buffer, at: now };
+    const needle = buffer.toLocaleLowerCase();
+    const index = items.findIndex((item) =>
+      (item.name ?? "").toLocaleLowerCase().startsWith(needle),
+    );
+    if (index < 0) {
+      return;
+    }
+    setFocusIndex(index);
+    const path = rowPath(items[index] ?? {});
+    if (path) {
+      setRowSelection({ [path]: true });
+    }
+  };
+
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const target = event.target;
+    if (
+      target instanceof HTMLElement &&
+      (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT")
+    ) {
+      return;
+    }
+    const focused = items[focusIndex];
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      moveFocus(1, event.shiftKey);
+      return;
+    }
+    if (event.altKey && event.key === "ArrowUp") {
+      event.preventDefault();
+      onParent?.();
+      return;
+    }
+    if (event.key === "ArrowUp") {
+      event.preventDefault();
+      moveFocus(-1, event.shiftKey);
+      return;
+    }
+    if (event.key === "Enter" && focused) {
+      event.preventDefault();
+      onOpen(focused);
+      return;
+    }
+    if (event.key === " " && focused && !focused.isDir) {
+      event.preventDefault();
+      onInfo(focused);
+      return;
+    }
+    if (event.key === "Backspace") {
+      event.preventDefault();
+      onParent?.();
+      return;
+    }
+    if (event.key === "Delete") {
+      event.preventDefault();
+      if (selectedItems.length || focused) {
+        setDeleteOpen(true);
+      }
+      return;
+    }
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "a") {
+      event.preventDefault();
+      const next: RowSelectionState = {};
+      for (const item of items) {
+        const path = rowPath(item);
+        if (path) {
+          next[path] = true;
+        }
+      }
+      setRowSelection(next);
+      return;
+    }
+    if (event.key.length === 1 && !event.metaKey && !event.ctrlKey && !event.altKey) {
+      jumpToPrefix(event.key);
+    }
+  };
+
+  const deleteTargets = selectedItems.length
+    ? selectedItems
+    : items[focusIndex]
+      ? [items[focusIndex]]
+      : [];
+
+  const confirmDelete = async () => {
+    const paths = deleteTargets.map((item) => rowPath(item)).filter(Boolean);
+    if (!paths.length) {
+      return;
+    }
+    setDeletePending(true);
+    setDeleteError("");
+    try {
+      const result = await deleteMediaBulk(paths);
+      if (result.failed.length) {
+        setDeleteError(t("browse.deletePartial", { count: result.failed.length }));
+      }
+      setDeleteOpen(false);
+      onChanged?.();
+    } catch {
+      setDeleteError(t("browse.deleteFailed"));
+    } finally {
+      setDeletePending(false);
+    }
+  };
+
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-3 outline-none" tabIndex={0} onKeyDown={onKeyDown}>
       <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
         <NameFilter key={nameQuery} nameQuery={nameQuery} onNameQuery={onNameQuery} />
         <div className="flex items-center gap-2">
@@ -241,23 +468,82 @@ export function BrowseFilesTable({
           </DropdownMenu>
         </div>
       </div>
-      {stats ? (
-        <p className="text-sm text-muted-foreground">
-          {t("browse.folderStats", {
-            folders: stats.folders ?? 0,
-            files: stats.files ?? 0,
-            bytes: formatFileSize(stats.bytes),
-          })}
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-sm text-muted-foreground md:text-base">
+          {stats
+            ? t("browse.folderStats", {
+                folders: stats.folders ?? 0,
+                files: stats.files ?? 0,
+                bytes: formatFileSize(stats.bytes),
+              })
+            : null}
+          {selectedItems.length
+            ? `${stats ? " · " : ""}${t("browse.selected", {
+                count: selectedItems.length,
+                bytes: formatFileSize(selectedBytes),
+              })}`
+            : ""}
         </p>
-      ) : null}
+        {selectedItems.length ? (
+          <div className="flex items-center gap-0.5">
+            {singleFile?.actions?.download ? (
+              <IconTooltip label={t("browse.download")}>
+                <Button variant="ghost" size="icon" asChild>
+                  <a
+                    href={authenticatedMediaUrl(singleFile.actions.download)}
+                    aria-label={t("browse.download")}
+                  >
+                    <DownloadIcon />
+                  </a>
+                </Button>
+              </IconTooltip>
+            ) : null}
+            <IconTooltip label={t("browse.delete")}>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label={t("browse.delete")}
+                onClick={() => setDeleteOpen(true)}
+              >
+                <Trash2Icon />
+              </Button>
+            </IconTooltip>
+          </div>
+        ) : null}
+      </div>
+      {deleteError ? <p className="text-sm text-destructive">{deleteError}</p> : null}
       <DataTable
         columns={columns}
         data={items}
-        getRowId={(row) => row.path ?? row.name ?? ""}
+        getRowId={(row) => rowPath(row)}
         columnVisibility={columnVisibility}
         onColumnVisibilityChange={setColumnVisibility}
+        rowSelection={rowSelection}
+        onRowSelectionChange={setRowSelection}
+        focusedRowId={focusIndex >= 0 ? rowPath(items[focusIndex] ?? {}) : undefined}
+        onRowClick={(item) => {
+          const index = items.findIndex((row) => rowPath(row) === rowPath(item));
+          setFocusIndex(index);
+        }}
         onRowDoubleClick={onOpen}
       />
+      <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("browse.deleteTitle")}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {t("browse.deleteDescription", { count: deleteTargets.length })}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deletePending}>{t("common.cancel")}</AlertDialogCancel>
+            <AlertDialogAction disabled={deletePending} onClick={() => void confirmDelete()}>
+              {t("browse.delete")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

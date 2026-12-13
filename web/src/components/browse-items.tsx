@@ -65,6 +65,7 @@ export function BrowseLayoutToggle({
         size="icon"
         aria-pressed={layout === "list"}
         aria-label={t("browse.layoutList")}
+        title={t("browse.layoutList")}
         onClick={() => onLayoutChange("list")}
       >
         <LayoutListIcon />

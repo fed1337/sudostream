@@ -1,4 +1,5 @@
 import { client } from "@/api/client";
+import { postApiMediaDelete } from "@/client/sdk.gen";
 import { catchAllUrl } from "@/api/catch-all-url";
 import type {
   DeleteApiMediaByPathErrors,
@@ -109,6 +110,29 @@ export async function deleteMedia(path: string, recursive = false): Promise<void
     const message = body?.error ?? "delete failed";
     throw new DeleteMediaError(message, status ?? 0);
   }
+}
+
+export type MediaBulkDeleteResult = {
+  ok: string[];
+  failed: Array<{ path: string; error: string }>;
+};
+
+export async function deleteMediaBulk(paths: string[]): Promise<MediaBulkDeleteResult> {
+  const response = await postApiMediaDelete({ body: { paths } });
+  if (response.error || !response.data) {
+    const message =
+      response.error && "error" in response.error && response.error.error
+        ? response.error.error
+        : "delete failed";
+    throw new DeleteMediaError(message, response.response?.status ?? 0);
+  }
+  return {
+    ok: response.data.ok ?? [],
+    failed: (response.data.failed ?? []).map((item) => ({
+      path: item.path ?? "",
+      error: item.error ?? "",
+    })),
+  };
 }
 
 export function isHlsPlaybackReady(status: PlaybackStatus | undefined): boolean {

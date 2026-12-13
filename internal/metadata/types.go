@@ -234,6 +234,33 @@ const (
 	SearchFileTypeVideo = "video"
 )
 
+// SearchFilters narrows an already token-matched set. Text values are folded.
+type SearchFilters struct {
+	Genres       []string
+	Resolutions  []string
+	VideoCodecs  []string
+	AudioLangs   []string
+	Duration     string
+	Added        string
+	People       []string
+	PersonRole   string
+	Collections  []string
+	Networks     []string
+	Studios      []string
+	Countries    []string
+	Ratings      []string
+	RecordedFrom string
+	RecordedTo   string
+	Devices      []string
+	Meta         []string
+	SizeMin      *int64
+	SizeMax      *int64
+	Watch        string
+	Favorite     bool
+	UserID       string
+	TitleOnly    bool
+}
+
 // SearchQuery is the store-level match request. Text and tokens are already folded.
 type SearchQuery struct {
 	LibraryIDs []string
@@ -242,6 +269,7 @@ type SearchQuery struct {
 	YearFrom   *int
 	YearTo     *int
 	ShowKey    string
+	Filters    SearchFilters
 }
 
 // SearchMatch is one indexed file that matched, before grouping.
@@ -275,6 +303,7 @@ type SearchOptions struct {
 	YearTo       *int
 	ShowKey      string
 	FileTypes    []string
+	Filters      SearchFilters
 	Limit        int
 	Offset       int
 }

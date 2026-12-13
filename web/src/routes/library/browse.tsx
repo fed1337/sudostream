@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { useNavigate, useParams, useSearchParams } from "react-router";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import { FolderOpenIcon, HardDriveIcon } from "lucide-react";
 
@@ -27,6 +27,8 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
+import { isPlayableVideo } from "@/lib/media-item";
+import { authenticatedMediaUrl, playerPath } from "@/lib/media-urls";
 import { getLibraryViewMode, setLibraryViewMode } from "@/lib/library-view";
 import { FILES_PAGE_SIZE, pageToOffset, parsePageParam } from "@/lib/pagination";
 import { cn } from "@/lib/utils";
@@ -120,6 +122,9 @@ function BrowsePageHeader({
 export default function LibraryBrowsePage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const location = useLocation();
+  const queryClient = useQueryClient();
+  const returnTo = `${location.pathname}${location.search}`;
   const { slug, "*": splatPath } = useParams<{ slug: string; "*": string | undefined }>();
   const [searchParams, setSearchParams] = useSearchParams();
   const page = parsePageParam(searchParams.get("page"));
@@ -404,16 +409,21 @@ export default function LibraryBrowsePage() {
                 openFolder(item);
                 return;
               }
-              setSearchParams(
-                (prev) => {
-                  const next = new URLSearchParams(prev);
-                  if (item.path) {
-                    next.set("meta", item.path);
-                  }
-                  return next;
-                },
-                { replace: true },
-              );
+              if (!item.path) {
+                return;
+              }
+              if (isPlayableVideo(item) || item.kind === "video") {
+                void navigate(
+                  playerPath(item.path, returnTo, {
+                    mimeType: item.mimeType,
+                    name: item.name,
+                  }),
+                );
+                return;
+              }
+              if (item.actions?.download) {
+                window.location.assign(authenticatedMediaUrl(item.actions.download));
+              }
             }}
             onInfo={(item) =>
               setSearchParams(
@@ -427,6 +437,20 @@ export default function LibraryBrowsePage() {
                 { replace: true },
               )
             }
+            onParent={() => {
+              if (!crumbs.length) {
+                void navigate("/libraries");
+                return;
+              }
+              if (crumbs.length === 1) {
+                void navigate(`/libraries/${librarySlug}/browse`);
+                return;
+              }
+              void navigate(folderHref(librarySlug, roots, crumbs[crumbs.length - 2]?.path));
+            }}
+            onChanged={() => {
+              void queryClient.invalidateQueries({ queryKey: ["browse"] });
+            }}
           />
         ) : (
           <p className="text-muted-foreground">{t("browse.layoutGridDisabled")}</p>

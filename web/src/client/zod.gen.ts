@@ -90,6 +90,20 @@ export const zInternalHttpapiLogoutResponse = z.object({
   endSessionUrl: z.string().optional()
 });
 
+export const zInternalHttpapiMediaBulkDeleteFailure = z.object({
+  error: z.string().optional(),
+  path: z.string().optional()
+});
+
+export const zInternalHttpapiMediaBulkDeleteRequest = z.object({
+  paths: z.array(z.string()).optional()
+});
+
+export const zInternalHttpapiMediaBulkDeleteResponse = z.object({
+  failed: z.array(zInternalHttpapiMediaBulkDeleteFailure).optional(),
+  ok: z.array(z.string()).optional()
+});
+
 export const zInternalHttpapiOAuthErrorResponse = z.object({
   error: z.string().optional(),
   error_description: z.string().optional(),
@@ -1855,6 +1869,16 @@ export const zGetApiMeWatchedQuery = z.object({
  */
 export const zGetApiMeWatchedResponse = zInternalHttpapiHomeItemsResponse;
 
+/**
+ * Paths
+ */
+export const zPostApiMediaDeleteBody = zInternalHttpapiMediaBulkDeleteRequest;
+
+/**
+ * OK
+ */
+export const zPostApiMediaDeleteResponse = zInternalHttpapiMediaBulkDeleteResponse;
+
 export const zDeleteApiMediaByPathPath = z.object({
   path: z.string()
 });
@@ -1973,13 +1997,43 @@ export const zGetApiSearchQuery = z.object({
   fileType: z.array(z.string()).optional(),
   yearFrom: z.int().optional(),
   yearTo: z.int().optional(),
-  show: z.string().optional()
+  show: z.string().optional(),
+  genre: z.array(z.string()).optional(),
+  resolution: z.array(z.string()).optional(),
+  codec: z.array(z.string()).optional(),
+  audioLang: z.array(z.string()).optional(),
+  duration: z.string().optional(),
+  added: z.string().optional(),
+  person: z.array(z.string()).optional(),
+  role: z.string().optional(),
+  collection: z.array(z.string()).optional(),
+  network: z.array(z.string()).optional(),
+  studio: z.array(z.string()).optional(),
+  country: z.array(z.string()).optional(),
+  rating: z.array(z.string()).optional(),
+  recordedFrom: z.string().optional(),
+  recordedTo: z.string().optional(),
+  device: z.array(z.string()).optional(),
+  meta: z.array(z.string()).optional(),
+  sizeMin: z.int().optional(),
+  sizeMax: z.int().optional(),
+  watch: z.string().optional(),
+  favorite: z.boolean().optional()
 });
 
 /**
  * OK
  */
 export const zGetApiSearchResponse = zInternalHttpapiSearchResponse;
+
+export const zGetApiSearchSuggestQuery = z.object({
+  q: z.string()
+});
+
+/**
+ * OK
+ */
+export const zGetApiSearchSuggestResponse = zInternalHttpapiSearchResponse;
 
 export const zGetApiStreamByPathPath = z.object({
   path: z.string()

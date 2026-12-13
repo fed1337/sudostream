@@ -9,9 +9,10 @@ import (
 )
 
 const (
-	columnLibraryID = "library_id"
-	columnRelPath   = "rel_path"
-	jsonNull        = "null"
+	columnLibraryID        = "library_id"
+	columnRelPath          = "rel_path"
+	columnIdentityConflict = "identity_conflict"
+	jsonNull               = "null"
 )
 
 type metadataModel struct {

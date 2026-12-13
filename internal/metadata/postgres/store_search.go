@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strings"
 	"sudoStream/internal/access"
 	"sudoStream/internal/metadata"
 	"time"
@@ -15,6 +16,23 @@ import (
 
 type searchCapabilities struct {
 	pgTrgm bool
+}
+
+func textArrayExpr(values []string) clause.Expr {
+	if len(values) == 0 {
+		return clause.Expr{SQL: "ARRAY[]::text[]"}
+	}
+	placeholders := make([]string, len(values))
+	args := make([]any, len(values))
+	for i, value := range values {
+		placeholders[i] = "?"
+		args[i] = value
+	}
+
+	return clause.Expr{
+		SQL:  "ARRAY[" + strings.Join(placeholders, ",") + "]::text[]",
+		Vars: args,
+	}
 }
 
 func (s *Store) refreshSearchDocument(ctx context.Context, libraryID, relPath string) error {
@@ -66,27 +84,42 @@ func (s *Store) refreshDerivedColumns(ctx context.Context, libraryID, relPath st
 		libraryType, relPath, resolved.Video, metadata.StoredOverride{},
 	)
 	index := metadata.BuildSearchIndex(libraryType, relPath, resolved.Video, metadata.VideoFields{})
+	filters := metadata.FilterColumnsFrom(resolved.Fields)
 
 	err = s.db.WithContext(ctx).
 		Model(&metadataModel{}).
 		Where("library_id = ? AND rel_path = ?", libraryID, relPath).
 		Updates(map[string]any{
-			"search_document":       document,
-			"search_fold_version":   metadata.SearchFoldVersion,
-			"search_title":          index.Title,
-			"search_kind":           index.Kind,
-			"search_tsv":            searchVectorExpr(index),
-			"search_episode_tsv":    episodeVectorExpr(index),
-			"catalog_show_key":      denorm.ShowKey,
-			"catalog_season":        denorm.Season,
-			"catalog_episode":       denorm.Episode,
-			"catalog_sort_title":    denorm.SortTitle,
-			"catalog_year":          denorm.Year,
-			"catalog_episode_title": denorm.EpisodeTitle,
-			"catalog_display_name":  denorm.DisplayName,
-			"effective_fields":      effectiveRaw,
-			"field_sources":         sourcesRaw,
-			"identity_conflict":     resolved.Conflict,
+			"search_document":         document,
+			"search_fold_version":     metadata.SearchFoldVersion,
+			"search_title":            index.Title,
+			"search_kind":             index.Kind,
+			"search_tsv":              searchVectorExpr(index),
+			"search_episode_tsv":      episodeVectorExpr(index),
+			"catalog_show_key":        denorm.ShowKey,
+			"catalog_season":          denorm.Season,
+			"catalog_episode":         denorm.Episode,
+			"catalog_sort_title":      denorm.SortTitle,
+			"catalog_year":            denorm.Year,
+			"catalog_episode_title":   denorm.EpisodeTitle,
+			"catalog_display_name":    denorm.DisplayName,
+			"effective_fields":        effectiveRaw,
+			"field_sources":           sourcesRaw,
+			columnIdentityConflict:    resolved.Conflict,
+			"filter_version":          metadata.SearchFilterVersion,
+			"filter_genres":           textArrayExpr(filters.Genres),
+			"filter_height":           filters.Height,
+			"filter_video_codec":      filters.VideoCodec,
+			"filter_audio_languages":  textArrayExpr(filters.AudioLanguages),
+			"filter_duration_seconds": filters.DurationSeconds,
+			"filter_people":           textArrayExpr(filters.People),
+			"filter_collection":       filters.Collection,
+			"filter_network":          filters.Network,
+			"filter_studios":          textArrayExpr(filters.Studios),
+			"filter_countries":        textArrayExpr(filters.Countries),
+			"filter_rating":           filters.Rating,
+			"filter_recorded_at":      filters.RecordedAt,
+			"filter_device":           filters.Device,
 		}).Error
 	if err != nil {
 		return fmt.Errorf("update derived metadata columns: %w", err)
@@ -124,8 +157,9 @@ func (s *Store) BackfillCatalogDenorm(ctx context.Context) (int, error) {
 		Model(&metadataModel{}).
 		Select(columnLibraryID, columnRelPath).
 		Where(
-			"catalog_sort_title = '' OR search_fold_version < ? OR effective_fields = '{}'::jsonb",
+			"catalog_sort_title = '' OR search_fold_version < ? OR effective_fields = '{}'::jsonb OR filter_version < ?",
 			metadata.SearchFoldVersion,
+			metadata.SearchFilterVersion,
 		).
 		Find(&keys).Error
 	if err != nil {

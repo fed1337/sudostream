@@ -243,6 +243,7 @@ func RegisterRoutes(
 		api.GET("/browse", mediaHandler.browseRoot)
 		api.GET("/browse/*path", mediaHandler.browse)
 		api.GET("/libraries", mediaHandler.listReadableLibraries)
+		api.GET("/search/suggest", mediaHandler.searchSuggest)
 		api.GET("/search", mediaHandler.searchMedia)
 		api.GET("/catalog/:librarySlug", mediaHandler.getLibraryCatalog)
 		api.GET("/catalog/:librarySlug/shows/:showKey", mediaHandler.getShowCatalog)
@@ -263,6 +264,7 @@ func RegisterRoutes(
 		api.PATCH("/watch/*path", mediaHandler.patchWatch)
 		api.GET("/favorite/*path", mediaHandler.getFavorite)
 		api.PATCH("/favorite/*path", mediaHandler.patchFavorite)
+		api.POST("/media/delete", mediaHandler.deleteMediaBulk)
 		api.DELETE("/media/*path", mediaHandler.deleteMedia)
 		// schema is served by getMetadata: Gin cannot register /metadata/schema beside /metadata/*path.
 		api.GET("/metadata/*path", mediaHandler.getMetadata)

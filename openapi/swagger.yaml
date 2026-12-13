@@ -236,6 +236,34 @@ components:
         user:
           $ref: '#/components/schemas/sudoStream_internal_auth.PublicUser'
       type: object
+    internal_httpapi.MediaBulkDeleteFailure:
+      properties:
+        error:
+          type: string
+        path:
+          type: string
+      type: object
+    internal_httpapi.MediaBulkDeleteRequest:
+      properties:
+        paths:
+          items:
+            type: string
+          type: array
+          uniqueItems: false
+      type: object
+    internal_httpapi.MediaBulkDeleteResponse:
+      properties:
+        failed:
+          items:
+            $ref: '#/components/schemas/internal_httpapi.MediaBulkDeleteFailure'
+          type: array
+          uniqueItems: false
+        ok:
+          items:
+            type: string
+          type: array
+          uniqueItems: false
+      type: object
     internal_httpapi.OAuthErrorResponse:
       properties:
         error:
@@ -4802,6 +4830,41 @@ paths:
       summary: Delete media file or folder
       tags:
       - media
+  /api/media/delete:
+    post:
+      description: Moves each path into trash. Paths the caller cannot delete are
+        reported in failed.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/internal_httpapi.MediaBulkDeleteRequest'
+              description: Paths
+              summary: body
+        description: Paths
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/internal_httpapi.MediaBulkDeleteResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/internal_httpapi.ErrorResponse'
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/internal_httpapi.ErrorResponse'
+          description: Unauthorized
+      summary: Delete media paths
+      tags:
+      - media
   /api/metadata/{path}:
     get:
       description: Returns cached original and override metadata for a video path.
@@ -5289,6 +5352,135 @@ paths:
         name: show
         schema:
           type: string
+      - description: Genre, repeatable (any match)
+        in: query
+        name: genre
+        schema:
+          items:
+            type: string
+          type: array
+      - description: sd, 720p, 1080p, 4k
+        in: query
+        name: resolution
+        schema:
+          items:
+            type: string
+          type: array
+      - description: Video codec
+        in: query
+        name: codec
+        schema:
+          items:
+            type: string
+          type: array
+      - description: Audio language
+        in: query
+        name: audioLang
+        schema:
+          items:
+            type: string
+          type: array
+      - description: lt30, 30-60, 60-120, gt120
+        in: query
+        name: duration
+        schema:
+          type: string
+      - description: 7d, 30d, 90d, 1y (indexed_at)
+        in: query
+        name: added
+        schema:
+          type: string
+      - description: Person name
+        in: query
+        name: person
+        schema:
+          items:
+            type: string
+          type: array
+      - description: Person role when person is set
+        in: query
+        name: role
+        schema:
+          type: string
+      - description: Collection
+        in: query
+        name: collection
+        schema:
+          items:
+            type: string
+          type: array
+      - description: Network
+        in: query
+        name: network
+        schema:
+          items:
+            type: string
+          type: array
+      - description: Studio
+        in: query
+        name: studio
+        schema:
+          items:
+            type: string
+          type: array
+      - description: Country
+        in: query
+        name: country
+        schema:
+          items:
+            type: string
+          type: array
+      - description: Content rating
+        in: query
+        name: rating
+        schema:
+          items:
+            type: string
+          type: array
+      - description: Recorded-at lower bound
+        in: query
+        name: recordedFrom
+        schema:
+          type: string
+      - description: Recorded-at upper bound
+        in: query
+        name: recordedTo
+        schema:
+          type: string
+      - description: Capture device
+        in: query
+        name: device
+        schema:
+          items:
+            type: string
+          type: array
+      - description: Metadata status
+        in: query
+        name: meta
+        schema:
+          items:
+            type: string
+          type: array
+      - description: Minimum file size in bytes
+        in: query
+        name: sizeMin
+        schema:
+          type: integer
+      - description: Maximum file size in bytes
+        in: query
+        name: sizeMax
+        schema:
+          type: integer
+      - description: unwatched, in_progress, watched
+        in: query
+        name: watch
+        schema:
+          type: string
+      - description: Only favorites
+        in: query
+        name: favorite
+        schema:
+          type: boolean
       responses:
         "200":
           content:
@@ -5309,6 +5501,39 @@ paths:
                 $ref: '#/components/schemas/internal_httpapi.ErrorResponse'
           description: Internal Server Error
       summary: Search media
+      tags:
+      - media
+  /api/search/suggest:
+    get:
+      description: Returns up to eight title matches. No facets and no description-only
+        hits.
+      parameters:
+      - description: Search query
+        in: query
+        name: q
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/internal_httpapi.SearchResponse'
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/internal_httpapi.ErrorResponse'
+          description: Unauthorized
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/internal_httpapi.ErrorResponse'
+          description: Internal Server Error
+      summary: Suggest search titles
       tags:
       - media
   /api/stream/{path}:

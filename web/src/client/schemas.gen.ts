@@ -394,6 +394,51 @@ export const internal_httpapi_MeResponseSchema = {
   type: 'object'
 } as const;
 
+export const internal_httpapi_MediaBulkDeleteFailureSchema = {
+  properties: {
+    error: {
+      type: 'string'
+    },
+    path: {
+      type: 'string'
+    }
+  },
+  type: 'object'
+} as const;
+
+export const internal_httpapi_MediaBulkDeleteRequestSchema = {
+  properties: {
+    paths: {
+      items: {
+        type: 'string'
+      },
+      type: 'array',
+      uniqueItems: false
+    }
+  },
+  type: 'object'
+} as const;
+
+export const internal_httpapi_MediaBulkDeleteResponseSchema = {
+  properties: {
+    failed: {
+      items: {
+        $ref: '#/components/schemas/internal_httpapi.MediaBulkDeleteFailure'
+      },
+      type: 'array',
+      uniqueItems: false
+    },
+    ok: {
+      items: {
+        type: 'string'
+      },
+      type: 'array',
+      uniqueItems: false
+    }
+  },
+  type: 'object'
+} as const;
+
 export const internal_httpapi_OAuthErrorResponseSchema = {
   properties: {
     error: {

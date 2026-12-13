@@ -153,6 +153,20 @@ export type InternalHttpapiMeResponse = {
   user?: SudoStreamInternalAuthPublicUser;
 };
 
+export type InternalHttpapiMediaBulkDeleteFailure = {
+  error?: string;
+  path?: string;
+};
+
+export type InternalHttpapiMediaBulkDeleteRequest = {
+  paths?: Array<string>;
+};
+
+export type InternalHttpapiMediaBulkDeleteResponse = {
+  failed?: Array<InternalHttpapiMediaBulkDeleteFailure>;
+  ok?: Array<string>;
+};
+
 export type InternalHttpapiOAuthErrorResponse = {
   error?: string;
   error_description?: string;
@@ -4084,6 +4098,38 @@ export type GetApiMeWatchedResponses = {
 
 export type GetApiMeWatchedResponse = GetApiMeWatchedResponses[keyof GetApiMeWatchedResponses];
 
+export type PostApiMediaDeleteData = {
+  /**
+   * Paths
+   */
+  body: InternalHttpapiMediaBulkDeleteRequest;
+  path?: never;
+  query?: never;
+  url: '/api/media/delete';
+};
+
+export type PostApiMediaDeleteErrors = {
+  /**
+   * Bad Request
+   */
+  400: InternalHttpapiErrorResponse;
+  /**
+   * Unauthorized
+   */
+  401: InternalHttpapiErrorResponse;
+};
+
+export type PostApiMediaDeleteError = PostApiMediaDeleteErrors[keyof PostApiMediaDeleteErrors];
+
+export type PostApiMediaDeleteResponses = {
+  /**
+   * OK
+   */
+  200: InternalHttpapiMediaBulkDeleteResponse;
+};
+
+export type PostApiMediaDeleteResponse = PostApiMediaDeleteResponses[keyof PostApiMediaDeleteResponses];
+
 export type DeleteApiMediaByPathData = {
   body?: never;
   path: {
@@ -4553,6 +4599,90 @@ export type GetApiSearchData = {
      * Show key; returns matching episodes of that show
      */
     show?: string;
+    /**
+     * Genre, repeatable (any match)
+     */
+    genre?: Array<string>;
+    /**
+     * sd, 720p, 1080p, 4k
+     */
+    resolution?: Array<string>;
+    /**
+     * Video codec
+     */
+    codec?: Array<string>;
+    /**
+     * Audio language
+     */
+    audioLang?: Array<string>;
+    /**
+     * lt30, 30-60, 60-120, gt120
+     */
+    duration?: string;
+    /**
+     * 7d, 30d, 90d, 1y (indexed_at)
+     */
+    added?: string;
+    /**
+     * Person name
+     */
+    person?: Array<string>;
+    /**
+     * Person role when person is set
+     */
+    role?: string;
+    /**
+     * Collection
+     */
+    collection?: Array<string>;
+    /**
+     * Network
+     */
+    network?: Array<string>;
+    /**
+     * Studio
+     */
+    studio?: Array<string>;
+    /**
+     * Country
+     */
+    country?: Array<string>;
+    /**
+     * Content rating
+     */
+    rating?: Array<string>;
+    /**
+     * Recorded-at lower bound
+     */
+    recordedFrom?: string;
+    /**
+     * Recorded-at upper bound
+     */
+    recordedTo?: string;
+    /**
+     * Capture device
+     */
+    device?: Array<string>;
+    /**
+     * Metadata status
+     */
+    meta?: Array<string>;
+    /**
+     * Minimum file size in bytes
+     */
+    sizeMin?: number;
+    /**
+     * Maximum file size in bytes
+     */
+    sizeMax?: number;
+    /**
+     * unwatched, in_progress, watched
+     */
+    watch?: string;
+    /**
+     * Only favorites
+     */
+    favorite?: boolean;
   };
   url: '/api/search';
 };
@@ -4578,6 +4708,40 @@ export type GetApiSearchResponses = {
 };
 
 export type GetApiSearchResponse = GetApiSearchResponses[keyof GetApiSearchResponses];
+
+export type GetApiSearchSuggestData = {
+  body?: never;
+  path?: never;
+  query: {
+    /**
+     * Search query
+     */
+    q: string;
+  };
+  url: '/api/search/suggest';
+};
+
+export type GetApiSearchSuggestErrors = {
+  /**
+   * Unauthorized
+   */
+  401: InternalHttpapiErrorResponse;
+  /**
+   * Internal Server Error
+   */
+  500: InternalHttpapiErrorResponse;
+};
+
+export type GetApiSearchSuggestError = GetApiSearchSuggestErrors[keyof GetApiSearchSuggestErrors];
+
+export type GetApiSearchSuggestResponses = {
+  /**
+   * OK
+   */
+  200: InternalHttpapiSearchResponse;
+};
+
+export type GetApiSearchSuggestResponse = GetApiSearchSuggestResponses[keyof GetApiSearchSuggestResponses];
 
 export type GetApiStreamByPathData = {
   body?: never;

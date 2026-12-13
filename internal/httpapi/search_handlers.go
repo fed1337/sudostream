@@ -28,20 +28,41 @@ type SearchResponse struct {
 //	@Description	Finds indexed videos in readable libraries. Shows group unless a match is episode-specific.
 //	@Tags			media
 //	@Produce		json
-//	@Param			q			query		string		true	"Search query"
-//	@Param			limit		query		int			false	"Page size (default 28, max 100)"
-//	@Param			offset		query		int			false	"Offset (default 0)"
-//	@Param			kind		query		string		false	"Result shape: all, series, episode, film, file"
-//	@Param			sort		query		string		false	"relevance, title, year, added, duration"
-//	@Param			library		query		[]string	false	"Library slug, repeatable"
-//	@Param			libraryType	query		string		false	"Library type"
-//	@Param			fileType	query		[]string	false	"File type (only video is indexed)"
-//	@Param			yearFrom	query		int			false	"Minimum catalog year"
-//	@Param			yearTo		query		int			false	"Maximum catalog year"
-//	@Param			show		query		string		false	"Show key; returns matching episodes of that show"
-//	@Success		200			{object}	SearchResponse
-//	@Failure		401			{object}	ErrorResponse
-//	@Failure		500			{object}	ErrorResponse
+//	@Param			q				query		string		true	"Search query"
+//	@Param			limit			query		int			false	"Page size (default 28, max 100)"
+//	@Param			offset			query		int			false	"Offset (default 0)"
+//	@Param			kind			query		string		false	"Result shape: all, series, episode, film, file"
+//	@Param			sort			query		string		false	"relevance, title, year, added, duration"
+//	@Param			library			query		[]string	false	"Library slug, repeatable"
+//	@Param			libraryType		query		string		false	"Library type"
+//	@Param			fileType		query		[]string	false	"File type (only video is indexed)"
+//	@Param			yearFrom		query		int			false	"Minimum catalog year"
+//	@Param			yearTo			query		int			false	"Maximum catalog year"
+//	@Param			show			query		string		false	"Show key; returns matching episodes of that show"
+//	@Param			genre			query		[]string	false	"Genre, repeatable (any match)"
+//	@Param			resolution		query		[]string	false	"sd, 720p, 1080p, 4k"
+//	@Param			codec			query		[]string	false	"Video codec"
+//	@Param			audioLang		query		[]string	false	"Audio language"
+//	@Param			duration		query		string		false	"lt30, 30-60, 60-120, gt120"
+//	@Param			added			query		string		false	"7d, 30d, 90d, 1y (indexed_at)"
+//	@Param			person			query		[]string	false	"Person name"
+//	@Param			role			query		string		false	"Person role when person is set"
+//	@Param			collection		query		[]string	false	"Collection"
+//	@Param			network			query		[]string	false	"Network"
+//	@Param			studio			query		[]string	false	"Studio"
+//	@Param			country			query		[]string	false	"Country"
+//	@Param			rating			query		[]string	false	"Content rating"
+//	@Param			recordedFrom	query		string		false	"Recorded-at lower bound"
+//	@Param			recordedTo		query		string		false	"Recorded-at upper bound"
+//	@Param			device			query		[]string	false	"Capture device"
+//	@Param			meta			query		[]string	false	"Metadata status"
+//	@Param			sizeMin			query		int			false	"Minimum file size in bytes"
+//	@Param			sizeMax			query		int			false	"Maximum file size in bytes"
+//	@Param			watch			query		string		false	"unwatched, in_progress, watched"
+//	@Param			favorite		query		bool		false	"Only favorites"
+//	@Success		200				{object}	SearchResponse
+//	@Failure		401				{object}	ErrorResponse
+//	@Failure		500				{object}	ErrorResponse
 //	@Router			/api/search [get]
 func (h *handler) searchMedia(c *gin.Context) {
 	if h.metadata == nil || h.access == nil {
@@ -93,6 +114,11 @@ func (h *handler) searchMedia(c *gin.Context) {
 func parseSearchOptions(c *gin.Context) metadata.SearchOptions {
 	page := parsePageOpts(c)
 
+	filters := parseSearchFilters(c)
+	if user, ok := currentUser(c); ok {
+		filters.UserID = user.ID
+	}
+
 	return metadata.SearchOptions{
 		Query:        c.Query("q"),
 		Kind:         c.Query("kind"),
@@ -103,9 +129,60 @@ func parseSearchOptions(c *gin.Context) metadata.SearchOptions {
 		YearTo:       parseOptionalInt(c.Query("yearTo")),
 		ShowKey:      c.Query("show"),
 		FileTypes:    c.QueryArray("fileType"),
+		Filters:      filters,
 		Limit:        page.Limit,
 		Offset:       page.Offset,
 	}
+}
+
+func parseSearchFilters(c *gin.Context) metadata.SearchFilters {
+	return metadata.SearchFilters{
+		Genres:       foldQueryList(c.QueryArray("genre")),
+		Resolutions:  c.QueryArray("resolution"),
+		VideoCodecs:  foldQueryList(c.QueryArray("codec")),
+		AudioLangs:   foldQueryList(c.QueryArray("audioLang")),
+		Duration:     c.Query("duration"),
+		Added:        c.Query("added"),
+		People:       foldQueryList(c.QueryArray("person")),
+		PersonRole:   c.Query("role"),
+		Collections:  foldQueryList(c.QueryArray("collection")),
+		Networks:     foldQueryList(c.QueryArray("network")),
+		Studios:      foldQueryList(c.QueryArray("studio")),
+		Countries:    foldQueryList(c.QueryArray("country")),
+		Ratings:      foldQueryList(c.QueryArray("rating")),
+		RecordedFrom: c.Query("recordedFrom"),
+		RecordedTo:   c.Query("recordedTo"),
+		Devices:      foldQueryList(c.QueryArray("device")),
+		Meta:         c.QueryArray("meta"),
+		SizeMin:      parseOptionalInt64(c.Query("sizeMin")),
+		SizeMax:      parseOptionalInt64(c.Query("sizeMax")),
+		Watch:        c.Query("watch"),
+		Favorite:     c.Query("favorite") == "1" || c.Query("favorite") == "true",
+	}
+}
+
+func foldQueryList(values []string) []string {
+	out := make([]string, 0, len(values))
+	for _, value := range values {
+		folded := metadata.FoldSearchText(value)
+		if folded != "" {
+			out = append(out, folded)
+		}
+	}
+
+	return out
+}
+
+func parseOptionalInt64(raw string) *int64 {
+	if raw == "" {
+		return nil
+	}
+	parsed, err := strconv.ParseInt(raw, 10, 64)
+	if err != nil {
+		return nil
+	}
+
+	return &parsed
 }
 
 func parseOptionalInt(raw string) *int {

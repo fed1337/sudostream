@@ -163,9 +163,9 @@
     "duration": "Длительность",
     "size": "Размер",
     "actions": "Действия",
-    "layoutList": "Список",
-    "layoutGrid": "Сетка",
-    "layoutGridDisabled": "Сетка пока недоступна",
+    "layoutList": "Проводник",
+    "layoutGrid": "Плитки",
+    "layoutGridDisabled": "Плитки недоступны",
     "markWatched": "Отметить просмотренным",
     "markUnwatched": "Отметить непросмотренным",
     "favorite": "В избранное",
@@ -187,6 +187,14 @@
     "kindArchive": "Архив",
     "kindOther": "Другое",
     "info": "Сведения",
+    "selectPage": "Выбрать страницу",
+    "selectRow": "Выбрать строку",
+    "selected": "Выбрано {{count}} · {{bytes}}",
+    "delete": "Удалить",
+    "deleteTitle": "В корзину",
+    "deleteDescription": "Переместить {{count}} элемент(ов) в корзину.",
+    "deleteFailed": "Не удалось удалить выбранное",
+    "deletePartial": "Не удалось удалить {{count}} элемент(ов)",
     "metadata": "Метаданные",
     "metadataStub": "Редактор метаданных пока недоступен.",
     "symlink": "Ссылка"
@@ -726,7 +734,63 @@
     "matchingEpisodes": "{{count}} подходящих серий",
     "clearShow": "Все результаты",
     "watched": "Просмотрено",
-    "clearFilters": "Сбросить фильтры"
+    "clearFilters": "Сбросить фильтры",
+    "moreFilters": "Ещё фильтры",
+    "filter": {
+      "genre": "Жанр",
+      "codec": "Видеокодек",
+      "audioLang": "Язык аудио",
+      "person": "Человек",
+      "role": "Роль",
+      "collection": "Коллекция",
+      "network": "Сеть",
+      "studio": "Студия",
+      "country": "Страна",
+      "rating": "Рейтинг",
+      "device": "Устройство",
+      "duration": "Длительность",
+      "added": "Добавлено",
+      "watch": "Просмотр",
+      "resolution": "Разрешение",
+      "meta": "Метаданные",
+      "sizeMin": "Размер от",
+      "sizeMax": "Размер до",
+      "recordedFrom": "Запись от",
+      "recordedTo": "Запись до",
+      "favorite": "Избранное"
+    },
+    "role": {
+      "cast": "В ролях",
+      "director": "Режиссёр",
+      "writer": "Сценарист",
+      "producer": "Продюсер"
+    },
+    "duration": {
+      "lt30": "До 30 мин",
+      "30-60": "30–60 мин",
+      "60-120": "1–2 часа",
+      "gt120": "Больше 2 часов"
+    },
+    "added": {
+      "7d": "7 дней",
+      "30d": "30 дней",
+      "90d": "90 дней",
+      "1y": "Год"
+    },
+    "watch": {
+      "unwatched": "Не просмотрено",
+      "in_progress": "В процессе",
+      "watched": "Просмотрено"
+    },
+    "meta": {
+      "missing_title": "Нет названия",
+      "missing_year": "Нет года",
+      "missing_episode": "Нет номера серии",
+      "identity_conflict": "Конфликт идентификаторов",
+      "no_ids": "Нет внешних ID",
+      "edited": "Изменено",
+      "nfo": "NFO"
+    }
   },
   "account": {
     "title": "Пользователь",

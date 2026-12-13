@@ -101,8 +101,11 @@ func (s *Store) searchBase(ctx context.Context, query metadata.SearchQuery, tsQu
 	if query.ShowKey != "" {
 		base = base.Where("catalog_show_key = ?", query.ShowKey)
 	}
+	if query.Filters.TitleOnly {
+		base = applyTitleMatch(base, query.Tokens)
+	}
 
-	return base
+	return applySearchFilters(base, query.Filters)
 }
 
 func applyTokenMatch(base *gorm.DB, tokens []string, tsQuery string) *gorm.DB {

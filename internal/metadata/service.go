@@ -872,6 +872,7 @@ func (s *Service) Search(
 		YearFrom:   opts.YearFrom,
 		YearTo:     opts.YearTo,
 		ShowKey:    opts.ShowKey,
+		Filters:    opts.Filters,
 	})
 	if err != nil {
 		return SearchPage{}, fmt.Errorf("search metadata: %w", err)

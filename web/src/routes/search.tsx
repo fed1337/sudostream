@@ -4,8 +4,14 @@ import { SearchIcon } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 
 import { getApiSearchOptions } from "@/client/@tanstack/react-query.gen";
-import type { SudoStreamInternalMetadataSearchHit } from "@/client/types.gen";
+import type { GetApiSearchData } from "@/client/types.gen";
+import {
+  clearExtendedSearchFilters,
+  extendedSearchFiltersActive,
+  searchListQuery,
+} from "@/api/search";
 import { ListPager } from "@/components/list-pager";
+import { SearchFilters } from "@/components/search-filters";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -21,28 +27,11 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatDuration } from "@/lib/media-item";
-import { playerPath } from "@/lib/media-urls";
 import { MEDIA_PAGE_SIZE, pageToOffset, parsePageParam } from "@/lib/pagination";
 import { highlightTerms } from "@/lib/search-highlight";
+import { searchResultHref } from "@/lib/search-href";
 
 const kindOrder = ["all", "series", "episode", "film", "file"] as const;
-
-function resultHref(item: SudoStreamInternalMetadataSearchHit): string {
-  const path = item.path ?? "";
-  if (item.kind === "series" && item.librarySlug && item.showKey) {
-    return `/libraries/${item.librarySlug}/series/${item.showKey}`;
-  }
-  if (path && (item.kind === "film" || item.kind === "episode" || item.kind === "file")) {
-    return playerPath(path, "/search");
-  }
-  if (item.libraryType === "film" && path) {
-    return playerPath(path, "/search");
-  }
-  if (item.librarySlug && path) {
-    return `/libraries/${item.librarySlug}/browse/${path}`;
-  }
-  return path ? playerPath(path, "/search") : "/libraries";
-}
 
 function episodeCode(season?: number, episode?: number): string {
   if (!season && !episode) {
@@ -84,19 +73,11 @@ export default function SearchPage() {
 
   const searchQuery = useQuery({
     ...getApiSearchOptions({
-      query: {
-        q: query,
-        limit: MEDIA_PAGE_SIZE,
-        offset: pageToOffset(page),
-        kind: kind || undefined,
-        sort: sort || undefined,
-        library: libraries.length ? libraries : undefined,
-        libraryType: libraryType || undefined,
-        fileType: fileTypes.length ? fileTypes : undefined,
-        yearFrom: yearFrom ? Number(yearFrom) : undefined,
-        yearTo: yearTo ? Number(yearTo) : undefined,
-        show: show || undefined,
-      },
+      query: searchListQuery(
+        searchParams,
+        pageToOffset(page),
+        MEDIA_PAGE_SIZE,
+      ) as GetApiSearchData["query"],
     }),
     enabled: Boolean(query),
   });
@@ -188,7 +169,8 @@ export default function SearchPage() {
     yearFrom ||
     yearTo ||
     libraries.length ||
-    fileTypes.length,
+    fileTypes.length ||
+    extendedSearchFiltersActive(searchParams),
   );
 
   return (
@@ -327,6 +309,7 @@ export default function SearchPage() {
                 ]) {
                   params.delete(key);
                 }
+                clearExtendedSearchFilters(params);
               })
             }
           >
@@ -334,6 +317,8 @@ export default function SearchPage() {
           </Button>
         ) : null}
       </div>
+
+      <SearchFilters params={searchParams} replaceParams={replaceParams} />
 
       {(facets?.library ?? []).length > 0 ? (
         <div className="flex flex-wrap items-center gap-3 text-sm md:text-base">
@@ -442,7 +427,7 @@ export default function SearchPage() {
                         {item.watched ? (
                           <Badge variant="secondary">{t("search.watched")}</Badge>
                         ) : null}
-                        <Link to={resultHref(item)} className="font-medium hover:underline">
+                        <Link to={searchResultHref(item)} className="font-medium hover:underline">
                           <Highlighted
                             text={item.title ?? item.path ?? ""}
                             terms={item.matchedTerms}

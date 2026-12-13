@@ -61,6 +61,7 @@ Curated app metrics (not every Go default). Names are as exported — no `sudost
 |--------|-----------|
 | `metadata_probe_total` / `_duration_seconds` | Scan ffprobe rate & latency |
 | `metadata_index_files_total` | Files indexed per library |
+| `metadata_file_writes_total` / `_duration_seconds` | Save-to-file and provider file writes |
 | `video_poster_generations_total` | Thumb warm success/fail |
 | `maintenance_runs_total` / `_duration_seconds` | Job outcomes & wall time |
 | `provider_task_items_total` | Enrichment item results |

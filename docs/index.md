@@ -22,11 +22,11 @@ Uses [Jellyfin-ffmpeg](https://github.com/jellyfin/jellyfin-ffmpeg) under the ho
 
 |                |                                                                                                  |
 |------------------|--------------------------------------------------------------------------------------------------|
-| **Browse**     | Explorer/Finder-like or tiles; Fast, powerful search                                             |
+| **Browse**     | Explorer-style files table (sort, bulk actions) or catalog tiles; rich search                    |
 | **Playback**   | Direct Play → remux → HLS (QSV / VA-API / NVENC / Rockchip / software)                           |
 | **Skip intro** | Finds intros and shows a skip button in the player, no chapters needed                           |
 | **Player**     | Better UX with season & episode picker right in the player; quality, audio and subtitle settings |
-| **Metadata**   | Manually or automated, off by default, ability to override only in DB or save to file            |
+| **Metadata**   | Layered file + library edits, bulk update, optional provider fill; save to DB or into the file     |
 | **Admin**        | OIDC, metrics, logs, cron jobs, proxy for automation providers                               |
 | **ACL**        | Per-library-per-user CRUD grants                                                                 |
 

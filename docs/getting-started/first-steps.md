@@ -78,7 +78,7 @@ Until that finishes, catalog shelves may look empty even though **browse** view 
 |------------|-----------------------------------------------------|
 | **Browse** | Real directories and files                          |
 | **Tiles**  | Film/series views from the scanned metadata         |
-| **Search** | ACL-filtered; scene-release-friendly title matching |
+| **Search** | Indexed titles and filenames; filters, episode codes, and show drill-in |
 
 ## Checklist
 

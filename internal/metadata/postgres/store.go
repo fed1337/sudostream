@@ -64,6 +64,7 @@ func (s *Store) UpsertOriginal(
 		return fmt.Errorf("marshal override fields: %w", err)
 	}
 
+	indexedAt := probedAt
 	model := metadataModel{
 		LibraryID:   libraryID,
 		RelPath:     relPath,
@@ -72,6 +73,7 @@ func (s *Store) UpsertOriginal(
 		FileMtime:   &fileMtime,
 		FileSize:    &fileSize,
 		ProbedAt:    &probedAt,
+		IndexedAt:   &indexedAt,
 	}
 
 	err = s.db.WithContext(ctx).Clauses(clause.OnConflict{

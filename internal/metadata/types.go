@@ -176,22 +176,128 @@ type Row struct {
 	OverriddenBy *string
 }
 
-// SearchRow is a metadata path that matched a search query.
-// Title/ShowKey come from denorm catalog_* columns so Search can hydrate without per-hit JSONB Get.
-type SearchRow struct {
-	LibraryID string
-	RelPath   string
-	Title     string
-	ShowKey   string
+const (
+	// SearchHitAll is the grouped default result shape.
+	SearchHitAll = "all"
+	// SearchHitSeries is one row per matching show.
+	SearchHitSeries = "series"
+	// SearchHitEpisode is one row per matching episode file.
+	SearchHitEpisode = "episode"
+	// SearchHitFilm is one row per matching film.
+	SearchHitFilm = "film"
+	// SearchHitFile is one row per matching non-catalog video.
+	SearchHitFile = "file"
+
+	// SearchSortRelevance ranks by the weighted score.
+	SearchSortRelevance = "relevance"
+	// SearchSortTitle sorts by the folded title.
+	SearchSortTitle = "title"
+	// SearchSortYear sorts by year, newest first.
+	SearchSortYear = "year"
+	// SearchSortAdded sorts by the first time the file was indexed.
+	SearchSortAdded = "added"
+	// SearchSortDuration sorts by duration, longest first.
+	SearchSortDuration = "duration"
+
+	// SearchFieldTitle is a title or show-name match.
+	SearchFieldTitle = "title"
+	// SearchFieldEpisodeTitle is an episode-title match.
+	SearchFieldEpisodeTitle = "episodeTitle"
+	// SearchFieldDescription is an episode-description match.
+	SearchFieldDescription = "description"
+	// SearchFieldFilename is a filename match.
+	SearchFieldFilename = "filename"
+
+	// SearchFileTypeVideo is the only indexed file type until folders join the index.
+	SearchFileTypeVideo = "video"
+)
+
+// SearchQuery is the store-level match request. Text and tokens are already folded.
+type SearchQuery struct {
+	LibraryIDs []string
+	Tokens     []string
+	Text       string
+	YearFrom   *int
+	YearTo     *int
+	ShowKey    string
+}
+
+// SearchMatch is one indexed file that matched, before grouping.
+type SearchMatch struct {
+	LibraryID       string
+	RelPath         string
+	DisplayName     string
+	ShowTitle       string
+	ShowKey         string
+	SearchKind      string
+	SearchTitle     string
+	Score           float64
+	EpisodeScore    float64
+	Year            *int
+	Season          *int
+	Episode         *int
+	EpisodeTitle    string
+	DurationSeconds *float64
+	IndexedAt       time.Time
+	Snippet         string
+}
+
+// SearchOptions selects the result shape. Query is the raw user string.
+type SearchOptions struct {
+	Query        string
+	Kind         string
+	Sort         string
+	LibrarySlugs []string
+	LibraryType  string
+	YearFrom     *int
+	YearTo       *int
+	ShowKey      string
+	FileTypes    []string
+	Limit        int
+	Offset       int
 }
 
 // SearchHit is a hydrated search result for the API.
 type SearchHit struct {
-	Path        string             `json:"path"`
-	Title       string             `json:"title"`
-	LibrarySlug string             `json:"librarySlug"`
-	LibraryType access.LibraryType `json:"libraryType"`
-	ShowKey     string             `json:"showKey,omitempty"`
+	Path            string             `json:"path"`
+	Title           string             `json:"title"`
+	LibrarySlug     string             `json:"librarySlug"`
+	LibraryType     access.LibraryType `json:"libraryType"`
+	ShowKey         string             `json:"showKey,omitempty"`
+	Kind            string             `json:"kind,omitempty"`
+	MatchCount      int                `json:"matchCount,omitempty"`
+	MatchField      string             `json:"matchField,omitempty"`
+	Snippet         string             `json:"snippet,omitempty"`
+	MatchedTerms    []string           `json:"matchedTerms,omitempty"`
+	FileType        string             `json:"fileType,omitempty"`
+	Year            *int               `json:"year,omitempty"`
+	Season          *int               `json:"season,omitempty"`
+	Episode         *int               `json:"episode,omitempty"`
+	DurationSeconds *float64           `json:"durationSeconds,omitempty"`
+	PosterURL       string             `json:"posterUrl,omitempty"`
+	Watched         *bool              `json:"watched,omitempty"`
+	ProgressSeconds *float64           `json:"progressSeconds,omitempty"`
+}
+
+// SearchFacetCount is one facet option and how many hits it would return.
+type SearchFacetCount struct {
+	Value string `json:"value"`
+	Count int    `json:"count"`
+}
+
+// SearchFacets are computed over the query and every filter except their own.
+type SearchFacets struct {
+	Kind        []SearchFacetCount `json:"kind,omitempty"`
+	Library     []SearchFacetCount `json:"library,omitempty"`
+	LibraryType []SearchFacetCount `json:"libraryType,omitempty"`
+	FileType    []SearchFacetCount `json:"fileType,omitempty"`
+}
+
+// SearchPage is one page of grouped hits plus facets for the same query.
+type SearchPage struct {
+	Hits   []SearchHit
+	Total  int
+	Facets SearchFacets
 }
 
 // ShelfRow identifies an indexed media file for home shelves.

@@ -718,6 +718,9 @@
             },
             "internal_httpapi.SearchResponse": {
                 "properties": {
+                    "facets": {
+                        "$ref": "#/components/schemas/sudoStream_internal_metadata.SearchFacets"
+                    },
                     "items": {
                         "items": {
                             "$ref": "#/components/schemas/sudoStream_internal_metadata.SearchHit"
@@ -1736,6 +1739,9 @@
                     "folder": {
                         "$ref": "#/components/schemas/sudoStream_internal_mediafs.Item"
                     },
+                    "folderStats": {
+                        "$ref": "#/components/schemas/sudoStream_internal_mediafs.FolderStats"
+                    },
                     "limit": {
                         "type": "integer"
                     },
@@ -1751,10 +1757,27 @@
                 },
                 "type": "object"
             },
+            "sudoStream_internal_mediafs.FolderStats": {
+                "properties": {
+                    "bytes": {
+                        "type": "integer"
+                    },
+                    "files": {
+                        "type": "integer"
+                    },
+                    "folders": {
+                        "type": "integer"
+                    }
+                },
+                "type": "object"
+            },
             "sudoStream_internal_mediafs.Item": {
                 "properties": {
                     "actions": {
                         "$ref": "#/components/schemas/sudoStream_internal_mediafs.Action"
+                    },
+                    "baseName": {
+                        "type": "string"
                     },
                     "children": {
                         "items": {
@@ -1772,7 +1795,16 @@
                     "isDir": {
                         "type": "boolean"
                     },
+                    "isSymlink": {
+                        "type": "boolean"
+                    },
+                    "kind": {
+                        "type": "string"
+                    },
                     "mimeType": {
+                        "type": "string"
+                    },
+                    "modifiedAt": {
                         "type": "string"
                     },
                     "name": {
@@ -1883,22 +1915,109 @@
                     "PatchTargetFile"
                 ]
             },
+            "sudoStream_internal_metadata.SearchFacetCount": {
+                "properties": {
+                    "count": {
+                        "type": "integer"
+                    },
+                    "value": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "sudoStream_internal_metadata.SearchFacets": {
+                "properties": {
+                    "fileType": {
+                        "items": {
+                            "$ref": "#/components/schemas/sudoStream_internal_metadata.SearchFacetCount"
+                        },
+                        "type": "array",
+                        "uniqueItems": false
+                    },
+                    "kind": {
+                        "items": {
+                            "$ref": "#/components/schemas/sudoStream_internal_metadata.SearchFacetCount"
+                        },
+                        "type": "array",
+                        "uniqueItems": false
+                    },
+                    "library": {
+                        "items": {
+                            "$ref": "#/components/schemas/sudoStream_internal_metadata.SearchFacetCount"
+                        },
+                        "type": "array",
+                        "uniqueItems": false
+                    },
+                    "libraryType": {
+                        "items": {
+                            "$ref": "#/components/schemas/sudoStream_internal_metadata.SearchFacetCount"
+                        },
+                        "type": "array",
+                        "uniqueItems": false
+                    }
+                },
+                "type": "object"
+            },
             "sudoStream_internal_metadata.SearchHit": {
                 "properties": {
+                    "durationSeconds": {
+                        "type": "number"
+                    },
+                    "episode": {
+                        "type": "integer"
+                    },
+                    "fileType": {
+                        "type": "string"
+                    },
+                    "kind": {
+                        "type": "string"
+                    },
                     "librarySlug": {
                         "type": "string"
                     },
                     "libraryType": {
                         "$ref": "#/components/schemas/sudoStream_internal_access.LibraryType"
                     },
+                    "matchCount": {
+                        "type": "integer"
+                    },
+                    "matchField": {
+                        "type": "string"
+                    },
+                    "matchedTerms": {
+                        "items": {
+                            "type": "string"
+                        },
+                        "type": "array",
+                        "uniqueItems": false
+                    },
                     "path": {
                         "type": "string"
+                    },
+                    "posterUrl": {
+                        "type": "string"
+                    },
+                    "progressSeconds": {
+                        "type": "number"
+                    },
+                    "season": {
+                        "type": "integer"
                     },
                     "showKey": {
                         "type": "string"
                     },
+                    "snippet": {
+                        "type": "string"
+                    },
                     "title": {
                         "type": "string"
+                    },
+                    "watched": {
+                        "type": "boolean"
+                    },
+                    "year": {
+                        "type": "integer"
                     }
                 },
                 "type": "object"
@@ -5939,7 +6058,7 @@
                 "description": "Returns immediate children (shallow) for the media root, paginated.",
                 "parameters": [
                     {
-                        "description": "Page size (default 28, max 100)",
+                        "description": "Page size (default 100, max 500)",
                         "in": "query",
                         "name": "limit",
                         "schema": {
@@ -5952,6 +6071,57 @@
                         "name": "offset",
                         "schema": {
                             "type": "integer"
+                        }
+                    },
+                    {
+                        "description": "name, ext, kind, size, modified",
+                        "in": "query",
+                        "name": "sort",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "asc or desc",
+                        "in": "query",
+                        "name": "order",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "first or mixed",
+                        "in": "query",
+                        "name": "dirs",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Filter by file name",
+                        "in": "query",
+                        "name": "q",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Repeatable item kind",
+                        "in": "query",
+                        "name": "kind",
+                        "schema": {
+                            "items": {
+                                "type": "string"
+                            },
+                            "type": "array"
+                        }
+                    },
+                    {
+                        "description": "userState adds watched and favorite flags",
+                        "in": "query",
+                        "name": "include",
+                        "schema": {
+                            "type": "string"
                         }
                     }
                 ],
@@ -6017,7 +6187,7 @@
                         }
                     },
                     {
-                        "description": "Page size (default 28, max 100)",
+                        "description": "Page size (default 100, max 500)",
                         "in": "query",
                         "name": "limit",
                         "schema": {
@@ -6030,6 +6200,57 @@
                         "name": "offset",
                         "schema": {
                             "type": "integer"
+                        }
+                    },
+                    {
+                        "description": "name, ext, kind, size, modified",
+                        "in": "query",
+                        "name": "sort",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "asc or desc",
+                        "in": "query",
+                        "name": "order",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "first or mixed",
+                        "in": "query",
+                        "name": "dirs",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Filter by file name",
+                        "in": "query",
+                        "name": "q",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Repeatable item kind",
+                        "in": "query",
+                        "name": "kind",
+                        "schema": {
+                            "items": {
+                                "type": "string"
+                            },
+                            "type": "array"
+                        }
+                    },
+                    {
+                        "description": "userState adds watched and favorite flags",
+                        "in": "query",
+                        "name": "include",
+                        "schema": {
+                            "type": "string"
                         }
                     }
                 ],
@@ -7647,7 +7868,7 @@
         },
         "/api/search": {
             "get": {
-                "description": "Finds indexed videos in readable libraries by filename and metadata tokens.",
+                "description": "Finds indexed videos in readable libraries. Shows group unless a match is episode-specific.",
                 "parameters": [
                     {
                         "description": "Search query",
@@ -7672,6 +7893,76 @@
                         "name": "offset",
                         "schema": {
                             "type": "integer"
+                        }
+                    },
+                    {
+                        "description": "Result shape: all, series, episode, film, file",
+                        "in": "query",
+                        "name": "kind",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "relevance, title, year, added, duration",
+                        "in": "query",
+                        "name": "sort",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Library slug, repeatable",
+                        "in": "query",
+                        "name": "library",
+                        "schema": {
+                            "items": {
+                                "type": "string"
+                            },
+                            "type": "array"
+                        }
+                    },
+                    {
+                        "description": "Library type",
+                        "in": "query",
+                        "name": "libraryType",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "File type (only video is indexed)",
+                        "in": "query",
+                        "name": "fileType",
+                        "schema": {
+                            "items": {
+                                "type": "string"
+                            },
+                            "type": "array"
+                        }
+                    },
+                    {
+                        "description": "Minimum catalog year",
+                        "in": "query",
+                        "name": "yearFrom",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "description": "Maximum catalog year",
+                        "in": "query",
+                        "name": "yearTo",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "description": "Show key; returns matching episodes of that show",
+                        "in": "query",
+                        "name": "show",
+                        "schema": {
+                            "type": "string"
                         }
                     }
                 ],

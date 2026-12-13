@@ -26,6 +26,7 @@ type DataTableProps<TData, TValue> = {
   onColumnVisibilityChange?: OnChangeFn<VisibilityState>;
   getRowId?: (row: TData) => string;
   empty?: React.ReactNode;
+  onRowDoubleClick?: (row: TData) => void;
 };
 
 export function DataTable<TData, TValue>({
@@ -37,6 +38,7 @@ export function DataTable<TData, TValue>({
   onColumnVisibilityChange,
   getRowId,
   empty,
+  onRowDoubleClick,
 }: DataTableProps<TData, TValue>) {
   const table = useReactTable({
     data,
@@ -70,7 +72,11 @@ export function DataTable<TData, TValue>({
       <TableBody>
         {table.getRowModel().rows.length ? (
           table.getRowModel().rows.map((row) => (
-            <TableRow key={row.id} data-state={row.getIsSelected() ? "selected" : undefined}>
+            <TableRow
+              key={row.id}
+              data-state={row.getIsSelected() ? "selected" : undefined}
+              onDoubleClick={() => onRowDoubleClick?.(row.original)}
+            >
               {row.getVisibleCells().map((cell) => (
                 <TableCell key={cell.id}>
                   {flexRender(cell.column.columnDef.cell, cell.getContext())}

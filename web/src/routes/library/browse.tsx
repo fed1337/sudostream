@@ -11,12 +11,13 @@ import {
   libraryRoots,
   type MediaItem,
 } from "@/api/media";
+import { BrowseFilesTable } from "@/components/browse-files-table";
 import {
   BrowseBreadcrumbs,
-  BrowseItemList,
   BrowseLayoutToggle,
   type BrowseLayout,
 } from "@/components/browse-items";
+import { FileInfoDialog } from "@/components/file-info-dialog";
 import { ListPager } from "@/components/list-pager";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
@@ -28,7 +29,7 @@ import {
 } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getLibraryViewMode, setLibraryViewMode } from "@/lib/library-view";
-import { MEDIA_PAGE_SIZE, pageToOffset, parsePageParam } from "@/lib/pagination";
+import { FILES_PAGE_SIZE, pageToOffset, parsePageParam } from "@/lib/pagination";
 import { cn } from "@/lib/utils";
 import { translateApiError } from "@/lib/api-error";
 
@@ -123,6 +124,12 @@ export default function LibraryBrowsePage() {
   const { slug, "*": splatPath } = useParams<{ slug: string; "*": string | undefined }>();
   const [searchParams, setSearchParams] = useSearchParams();
   const page = parsePageParam(searchParams.get("page"));
+  const sort = searchParams.get("sort") ?? "name";
+  const order = searchParams.get("order") ?? "asc";
+  const dirs = searchParams.get("dirs") ?? "first";
+  const nameQuery = searchParams.get("q") ?? "";
+  const kinds = searchParams.getAll("kind");
+  const metaPath = searchParams.get("meta") ?? "";
   const [layout, setLayout] = useState<BrowseLayout>("list");
   const isLibraryRoot = !splatPath;
 
@@ -162,14 +169,41 @@ export default function LibraryBrowsePage() {
   }, [splatPath, setSearchParams]);
 
   const browseQuery = useQuery({
-    queryKey: ["browse", library?.id, splatPath, page],
+    queryKey: [
+      "browse",
+      library?.id,
+      splatPath,
+      page,
+      sort,
+      order,
+      dirs,
+      nameQuery,
+      kinds.join(","),
+    ],
     queryFn: () =>
       fetchBrowse(libraryBrowsePath(library!, splatPath), {
-        limit: MEDIA_PAGE_SIZE,
-        offset: pageToOffset(page),
+        limit: FILES_PAGE_SIZE,
+        offset: pageToOffset(page, FILES_PAGE_SIZE),
+        sort,
+        order,
+        dirs,
+        q: nameQuery,
+        kind: kinds,
       }),
     enabled: Boolean(library) && !isVirtualRoot,
   });
+
+  const replaceBrowseParams = (mutate: (params: URLSearchParams) => void) => {
+    setSearchParams(
+      (prev) => {
+        const params = new URLSearchParams(prev);
+        mutate(params);
+        params.delete("page");
+        return params;
+      },
+      { replace: true },
+    );
+  };
 
   const setPage = (next: number) => {
     setSearchParams(
@@ -272,6 +306,8 @@ export default function LibraryBrowsePage() {
         name: root.split("/").pop() ?? root,
         path: root,
         isDir: true,
+        kind: "folder",
+        baseName: root.split("/").pop() ?? root,
         mimeType: "inode/directory",
       }))
     : [];
@@ -280,10 +316,6 @@ export default function LibraryBrowsePage() {
   const crumbs = isVirtualRoot
     ? []
     : libraryRelativeCrumbs(roots, browseQuery.data?.breadcrumbs ?? []);
-  const returnTo = splatPath
-    ? `/libraries/${librarySlug}/browse/${splatPath}`
-    : `/libraries/${librarySlug}/browse`;
-
   const openFolder = (item: MediaItem) => {
     void navigate(folderHref(librarySlug, roots, item.path));
   };
@@ -334,12 +366,93 @@ export default function LibraryBrowsePage() {
 
       <section className="flex flex-col gap-3">
         {layout === "list" ? (
-          <BrowseItemList items={children} onOpenFolder={openFolder} returnTo={returnTo} />
+          <BrowseFilesTable
+            items={children}
+            sort={sort}
+            order={order}
+            dirs={dirs}
+            nameQuery={nameQuery}
+            stats={isVirtualRoot ? undefined : browseQuery.data?.folderStats}
+            onSort={(next) =>
+              replaceBrowseParams((params) => {
+                if (params.get("sort") === next) {
+                  params.set("order", order === "asc" ? "desc" : "asc");
+                } else {
+                  params.set("sort", next);
+                  params.set("order", next === "size" || next === "modified" ? "desc" : "asc");
+                }
+              })
+            }
+            onDirs={(next) =>
+              replaceBrowseParams((params) => {
+                if (next === "first") {
+                  params.delete("dirs");
+                } else {
+                  params.set("dirs", next);
+                }
+              })
+            }
+            onNameQuery={(next) =>
+              replaceBrowseParams((params) => {
+                if (next) {
+                  params.set("q", next);
+                } else {
+                  params.delete("q");
+                }
+              })
+            }
+            onOpen={(item) => {
+              if (item.isDir || item.kind === "folder") {
+                openFolder(item);
+                return;
+              }
+              setSearchParams(
+                (prev) => {
+                  const next = new URLSearchParams(prev);
+                  if (item.path) {
+                    next.set("meta", item.path);
+                  }
+                  return next;
+                },
+                { replace: true },
+              );
+            }}
+            onInfo={(item) =>
+              setSearchParams(
+                (prev) => {
+                  const next = new URLSearchParams(prev);
+                  if (item.path) {
+                    next.set("meta", item.path);
+                  }
+                  return next;
+                },
+                { replace: true },
+              )
+            }
+          />
         ) : (
           <p className="text-muted-foreground">{t("browse.layoutGridDisabled")}</p>
         )}
-        <ListPager page={page} total={total} pageSize={MEDIA_PAGE_SIZE} onPageChange={setPage} />
+        <ListPager page={page} total={total} pageSize={FILES_PAGE_SIZE} onPageChange={setPage} />
       </section>
+      <FileInfoDialog
+        open={Boolean(metaPath)}
+        path={metaPath}
+        name={children.find((item) => item.path === metaPath)?.name}
+        onOpenChange={(open) => {
+          if (open) {
+            return;
+          }
+          setSearchParams(
+            (prev) => {
+              const next = new URLSearchParams(prev);
+              next.delete("meta");
+              return next;
+            },
+            { replace: true },
+          );
+        }}
+      />
     </BrowsePageShell>
   );
 }

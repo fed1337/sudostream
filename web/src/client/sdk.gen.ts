@@ -858,7 +858,7 @@ export const getApiProviderSubtitleByPath = <ThrowOnError extends boolean = fals
 /**
  * Search media
  *
- * Finds indexed videos in readable libraries by filename and metadata tokens.
+ * Finds indexed videos in readable libraries. Shows group unless a match is episode-specific.
  */
 export const getApiSearch = <ThrowOnError extends boolean = false>(options: Options<GetApiSearchData, ThrowOnError>): RequestResult<GetApiSearchResponses, GetApiSearchErrors, ThrowOnError> => (options.client ?? client).get<GetApiSearchResponses, GetApiSearchErrors, ThrowOnError>({ url: '/api/search', ...options });
 

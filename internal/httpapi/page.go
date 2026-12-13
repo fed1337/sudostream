@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"slices"
 	"strconv"
 	"sudoStream/internal/mediafs"
 
@@ -28,4 +29,22 @@ func parseRawPageOpts(c *gin.Context) mediafs.PageOpts {
 	}
 
 	return opts
+}
+
+func parseBrowseQuery(c *gin.Context) mediafs.BrowseQuery {
+	raw := parseRawPageOpts(c)
+
+	return mediafs.BrowseQuery{
+		Sort:   c.Query("sort"),
+		Order:  c.Query("order"),
+		Dirs:   c.Query("dirs"),
+		Q:      c.Query("q"),
+		Kinds:  c.QueryArray("kind"),
+		Limit:  raw.Limit,
+		Offset: raw.Offset,
+	}
+}
+
+func includeUserState(c *gin.Context) bool {
+	return c.Query("include") == "userState" || slices.Contains(c.QueryArray("include"), "userState")
 }

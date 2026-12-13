@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"time"
 )
 
 const (
@@ -36,16 +37,20 @@ var (
 
 // Item describes a media filesystem entry.
 type Item struct {
-	Name      string `json:"name"`
-	Path      string `json:"path"`
-	IsDir     bool   `json:"isDir"`
-	Size      int64  `json:"size"`
-	Extension string `json:"extension"`
-	MimeType  string `json:"mimeType"`
-	Watched   *bool  `json:"watched,omitempty"`
-	Favorited *bool  `json:"favorited,omitempty"`
-	Actions   Action `json:"actions"`
-	Children  []Item `json:"children,omitempty"`
+	Name       string `json:"name"`
+	Path       string `json:"path"`
+	IsDir      bool   `json:"isDir"`
+	Size       int64  `json:"size"`
+	Extension  string `json:"extension"`
+	BaseName   string `json:"baseName,omitempty"`
+	Kind       string `json:"kind,omitempty"`
+	ModifiedAt string `json:"modifiedAt,omitempty"`
+	IsSymlink  bool   `json:"isSymlink,omitempty"`
+	MimeType   string `json:"mimeType"`
+	Watched    *bool  `json:"watched,omitempty"`
+	Favorited  *bool  `json:"favorited,omitempty"`
+	Actions    Action `json:"actions"`
+	Children   []Item `json:"children,omitempty"`
 }
 
 // Action contains API links available for a media item.
@@ -67,6 +72,7 @@ type BrowseResponse struct {
 	Path        string       `json:"path"`
 	Breadcrumbs []Breadcrumb `json:"breadcrumbs"`
 	Folder      Item         `json:"folder"`
+	FolderStats FolderStats  `json:"folderStats"`
 	Total       int          `json:"total"`
 	Limit       int          `json:"limit"`
 	Offset      int          `json:"offset"`
@@ -276,12 +282,8 @@ func (s *Service) buildChildren(dirPath, relPath string) ([]Item, error) {
 	children := make([]Item, 0, len(entries))
 	for _, entry := range entries {
 		name := entry.Name()
-		if strings.HasPrefix(name, ".") {
-			continue
-		}
-		childRel := path.Join(relPath, name)
-		_, _, err := s.resolve(childRel)
-		if err != nil {
+		childRel, ok := s.childRel(dirPath, relPath, name, entry)
+		if !ok {
 			continue
 		}
 
@@ -290,19 +292,24 @@ func (s *Service) buildChildren(dirPath, relPath string) ([]Item, error) {
 			continue
 		}
 
+		baseName, extension, dotted := browseNameParts(name, entry.IsDir())
 		item := Item{
-			Name:      name,
-			Path:      childRel,
-			IsDir:     entry.IsDir(),
-			Size:      sizeOf(entryInfo),
-			Extension: strings.ToLower(filepath.Ext(name)),
-			MimeType:  "",
-			Actions:   Action{Play: "", Thumbnail: "", Download: ""},
-			Children:  nil,
+			Name:       name,
+			Path:       childRel,
+			IsDir:      entry.IsDir(),
+			Size:       sizeOf(entryInfo),
+			Extension:  extension,
+			BaseName:   baseName,
+			Kind:       ItemKind(entry.IsDir(), dotted),
+			ModifiedAt: entryInfo.ModTime().UTC().Format(time.RFC3339),
+			IsSymlink:  entry.Type()&fs.ModeSymlink != 0,
+			MimeType:   "",
+			Actions:    Action{Play: "", Thumbnail: "", Download: ""},
+			Children:   nil,
 		}
 		// Browse lists use extension map only — sniffing opens every child (E-48).
-		item.MimeType = DetectMimeTypeByExtension(item.Extension, item.IsDir)
-		item.Actions = buildActions(item.Path, item.MimeType, item.Extension, item.IsDir)
+		item.MimeType = DetectMimeTypeByExtension(dotted, item.IsDir)
+		item.Actions = buildActions(item.Path, item.MimeType, dotted, item.IsDir)
 
 		children = append(children, item)
 	}
@@ -316,6 +323,51 @@ func (s *Service) buildChildren(dirPath, relPath string) ([]Item, error) {
 	})
 
 	return children, nil
+}
+
+// childRel accepts a raw directory entry name. It does not unescape the name:
+// a file called 100%.txt must stay visible, and a%2e must not become a.
+// Only symlink entries are EvalSymlinks-checked against the media root.
+func (s *Service) childRel(dirPath, relPath, name string, entry os.DirEntry) (string, bool) {
+	if rejectedChildName(name) {
+		return "", false
+	}
+
+	full := filepath.Join(dirPath, name)
+	if entry.Type()&fs.ModeSymlink != 0 {
+		target, err := filepath.EvalSymlinks(full)
+		if err != nil || !isWithinRoot(s.root, target) {
+			return "", false
+		}
+
+		return path.Join(relPath, name), true
+	}
+	if !isWithinRoot(s.root, full) {
+		return "", false
+	}
+
+	return path.Join(relPath, name), true
+}
+
+func rejectedChildName(name string) bool {
+	if name == "" || name == "." || name == ".." || strings.HasPrefix(name, ".") {
+		return true
+	}
+
+	return strings.ContainsRune(name, '/') || strings.ContainsRune(name, '\\') || strings.Contains(name, "\x00")
+}
+
+func browseNameParts(name string, isDir bool) (string, string, string) {
+	if isDir {
+		return name, "", ""
+	}
+
+	baseName, extension := SplitBaseAndExt(name)
+	if extension == "" {
+		return baseName, "", ""
+	}
+
+	return baseName, extension, "." + extension
 }
 
 func (s *Service) resolve(rawPath string) (string, string, error) {

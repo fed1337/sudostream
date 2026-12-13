@@ -608,13 +608,7 @@ type Repository interface {
 	DeletePath(ctx context.Context, libraryID, relPath string) error
 	MarkTrashed(ctx context.Context, libraryID, relPath string, trashedAt time.Time) error
 	ClearTrashed(ctx context.Context, libraryID, relPath string) error
-	Search(
-		ctx context.Context,
-		libraryIDs []string,
-		tokens []string,
-		rawQuery string,
-		limit, offset int,
-	) ([]SearchRow, int, error)
+	Search(ctx context.Context, query SearchQuery) ([]SearchMatch, error)
 	ListActiveIndexedPaths(ctx context.Context, libraryID string) ([]string, error)
 }
 
@@ -849,81 +843,63 @@ func (s *Service) ClearTrashedForPath(ctx context.Context, rawPath string) error
 	return nil
 }
 
-// Search returns indexed videos matching query tokens in readable libraries.
-func (s *Service) Search( //nolint:cyclop // hydrate hits from rows + library map
+// Search returns grouped hits for libraries the caller already decided are readable.
+func (s *Service) Search(
 	ctx context.Context,
-	libraryIDs []string,
-	query string,
-	limit, offset int,
-) ([]SearchHit, int, error) {
-	if s == nil || s.store == nil || s.access == nil {
-		return nil, 0, ErrServiceUnavailable
+	libraries []access.Library,
+	opts SearchOptions,
+) (SearchPage, error) {
+	if s == nil || s.store == nil {
+		return SearchPage{}, ErrServiceUnavailable
 	}
 
-	tokens := NormalizeSearchQuery(query)
-	if len(libraryIDs) == 0 || len(tokens) == 0 {
-		return []SearchHit{}, 0, nil
+	tokens := NormalizeSearchQuery(opts.Query)
+	if len(libraries) == 0 || len(tokens) == 0 {
+		return SearchPage{Hits: []SearchHit{}}, nil
 	}
 
-	opts := mediafs.NormalizePageOpts(mediafs.PageOpts{Limit: limit, Offset: offset})
-	rows, total, err := s.store.Search(
-		ctx,
-		libraryIDs,
-		tokens,
-		strings.Join(tokens, " "),
-		opts.Limit,
-		opts.Offset,
-	)
-	if err != nil {
-		return nil, 0, fmt.Errorf("search metadata: %w", err)
-	}
-
-	libraries, err := s.access.ListLibraries(ctx)
-	if err != nil {
-		return nil, 0, fmt.Errorf("list libraries: %w", err)
-	}
-
-	byID := make(map[string]access.Library, len(libraries))
+	ids := make([]string, 0, len(libraries))
 	for _, library := range libraries {
-		byID[library.ID] = library
+		if library.ID != "" {
+			ids = append(ids, library.ID)
+		}
 	}
 
-	hits := make([]SearchHit, 0, len(rows))
-	for _, row := range rows {
-		if access.IsHiddenRelPath(row.RelPath) {
-			continue
-		}
-
-		library, ok := byID[row.LibraryID]
-		if !ok {
-			continue
-		}
-
-		title := strings.TrimSpace(row.Title)
-		if title == "" {
-			title = strings.TrimSuffix(filepath.Base(row.RelPath), filepath.Ext(row.RelPath))
-		}
-
-		hit := SearchHit{
-			Path:        row.RelPath,
-			Title:       title,
-			LibrarySlug: library.Slug,
-			LibraryType: library.Type,
-		}
-		if hit.LibrarySlug == "" {
-			hit.LibrarySlug = library.RelPath
-		}
-		if library.Type == access.LibraryTypeSeries {
-			hit.ShowKey = row.ShowKey
-			if hit.ShowKey == "" {
-				hit.ShowKey = ParseSeriesIdentity(row.RelPath).ShowKey
-			}
-		}
-
-		hits = append(hits, hit)
+	matches, err := s.store.Search(ctx, SearchQuery{
+		LibraryIDs: ids,
+		Tokens:     tokens,
+		Text:       strings.Join(tokens, " "),
+		YearFrom:   opts.YearFrom,
+		YearTo:     opts.YearTo,
+		ShowKey:    opts.ShowKey,
+	})
+	if err != nil {
+		return SearchPage{}, fmt.Errorf("search metadata: %w", err)
 	}
 
-	return hits, total, nil
+	page := PresentSearch(matches, libraries, opts, tokens)
+	if !searchAllowsVideo(opts.FileTypes) {
+		page.Hits = []SearchHit{}
+		page.Total = 0
+	}
+	if page.Hits == nil {
+		page.Hits = []SearchHit{}
+	}
+
+	return page, nil
+}
+
+func searchAllowsVideo(fileTypes []string) bool {
+	if len(fileTypes) == 0 {
+		return true
+	}
+	for _, fileType := range fileTypes {
+		if strings.EqualFold(strings.TrimSpace(fileType), SearchFileTypeVideo) {
+			return true
+		}
+	}
+
+	return false
 }
 
 // Get returns metadata for a media path.

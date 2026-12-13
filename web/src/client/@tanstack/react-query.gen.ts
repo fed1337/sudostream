@@ -2148,7 +2148,7 @@ export const getApiSearchQueryKey = (options: Options<GetApiSearchData>) => crea
 /**
  * Search media
  *
- * Finds indexed videos in readable libraries by filename and metadata tokens.
+ * Finds indexed videos in readable libraries. Shows group unless a match is episode-specific.
  */
 export const getApiSearchOptions = (options: Options<GetApiSearchData>) => queryOptions<GetApiSearchResponse, GetApiSearchError, GetApiSearchResponse, ReturnType<typeof getApiSearchQueryKey>>({
   queryFn: async ({ queryKey, signal }) => {
@@ -2168,7 +2168,7 @@ export const getApiSearchInfiniteQueryKey = (options: Options<GetApiSearchData>)
 /**
  * Search media
  *
- * Finds indexed videos in readable libraries by filename and metadata tokens.
+ * Finds indexed videos in readable libraries. Shows group unless a match is episode-specific.
  */
 export const getApiSearchInfiniteOptions = (options: Options<GetApiSearchData>) => {
   const opts = infiniteQueryOptions<GetApiSearchResponse, GetApiSearchError, InfiniteData<GetApiSearchResponse>, QueryKey<Options<GetApiSearchData>>, number | Pick<QueryKey<Options<GetApiSearchData>>[0], 'body' | 'headers' | 'path' | 'query'>>(

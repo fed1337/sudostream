@@ -287,6 +287,7 @@ export type InternalHttpapiResetPasswordRequest = {
 };
 
 export type InternalHttpapiSearchResponse = {
+  facets?: SudoStreamInternalMetadataSearchFacets;
   items?: Array<SudoStreamInternalMetadataSearchHit>;
   limit?: number;
   offset?: number;
@@ -676,19 +677,30 @@ export type SudoStreamInternalMediafsBreadcrumb = {
 export type SudoStreamInternalMediafsBrowseResponse = {
   breadcrumbs?: Array<SudoStreamInternalMediafsBreadcrumb>;
   folder?: SudoStreamInternalMediafsItem;
+  folderStats?: SudoStreamInternalMediafsFolderStats;
   limit?: number;
   offset?: number;
   path?: string;
   total?: number;
 };
 
+export type SudoStreamInternalMediafsFolderStats = {
+  bytes?: number;
+  files?: number;
+  folders?: number;
+};
+
 export type SudoStreamInternalMediafsItem = {
   actions?: SudoStreamInternalMediafsAction;
+  baseName?: string;
   children?: Array<SudoStreamInternalMediafsItem>;
   extension?: string;
   favorited?: boolean;
   isDir?: boolean;
+  isSymlink?: boolean;
+  kind?: string;
   mimeType?: string;
+  modifiedAt?: string;
   name?: string;
   path?: string;
   size?: number;
@@ -733,12 +745,37 @@ export type SudoStreamInternalMetadataPatchRequest = {
 
 export type SudoStreamInternalMetadataPatchTarget = 'override' | 'file';
 
+export type SudoStreamInternalMetadataSearchFacetCount = {
+  count?: number;
+  value?: string;
+};
+
+export type SudoStreamInternalMetadataSearchFacets = {
+  fileType?: Array<SudoStreamInternalMetadataSearchFacetCount>;
+  kind?: Array<SudoStreamInternalMetadataSearchFacetCount>;
+  library?: Array<SudoStreamInternalMetadataSearchFacetCount>;
+  libraryType?: Array<SudoStreamInternalMetadataSearchFacetCount>;
+};
+
 export type SudoStreamInternalMetadataSearchHit = {
+  durationSeconds?: number;
+  episode?: number;
+  fileType?: string;
+  kind?: string;
   librarySlug?: string;
   libraryType?: SudoStreamInternalAccessLibraryType;
+  matchCount?: number;
+  matchField?: string;
+  matchedTerms?: Array<string>;
   path?: string;
+  posterUrl?: string;
+  progressSeconds?: number;
+  season?: number;
   showKey?: string;
+  snippet?: string;
   title?: string;
+  watched?: boolean;
+  year?: number;
 };
 
 export type SudoStreamInternalMetadataSourceFields = {
@@ -3269,13 +3306,37 @@ export type GetApiBrowseData = {
   path?: never;
   query?: {
     /**
-     * Page size (default 28, max 100)
+     * Page size (default 100, max 500)
      */
     limit?: number;
     /**
      * Offset (default 0)
      */
     offset?: number;
+    /**
+     * name, ext, kind, size, modified
+     */
+    sort?: string;
+    /**
+     * asc or desc
+     */
+    order?: string;
+    /**
+     * first or mixed
+     */
+    dirs?: string;
+    /**
+     * Filter by file name
+     */
+    q?: string;
+    /**
+     * Repeatable item kind
+     */
+    kind?: Array<string>;
+    /**
+     * userState adds watched and favorite flags
+     */
+    include?: string;
   };
   url: '/api/browse';
 };
@@ -3316,13 +3377,37 @@ export type GetApiBrowseByPathData = {
   };
   query?: {
     /**
-     * Page size (default 28, max 100)
+     * Page size (default 100, max 500)
      */
     limit?: number;
     /**
      * Offset (default 0)
      */
     offset?: number;
+    /**
+     * name, ext, kind, size, modified
+     */
+    sort?: string;
+    /**
+     * asc or desc
+     */
+    order?: string;
+    /**
+     * first or mixed
+     */
+    dirs?: string;
+    /**
+     * Filter by file name
+     */
+    q?: string;
+    /**
+     * Repeatable item kind
+     */
+    kind?: Array<string>;
+    /**
+     * userState adds watched and favorite flags
+     */
+    include?: string;
   };
   url: '/api/browse/{path}';
 };
@@ -4306,6 +4391,38 @@ export type GetApiSearchData = {
      * Offset (default 0)
      */
     offset?: number;
+    /**
+     * Result shape: all, series, episode, film, file
+     */
+    kind?: string;
+    /**
+     * relevance, title, year, added, duration
+     */
+    sort?: string;
+    /**
+     * Library slug, repeatable
+     */
+    library?: Array<string>;
+    /**
+     * Library type
+     */
+    libraryType?: string;
+    /**
+     * File type (only video is indexed)
+     */
+    fileType?: Array<string>;
+    /**
+     * Minimum catalog year
+     */
+    yearFrom?: number;
+    /**
+     * Maximum catalog year
+     */
+    yearTo?: number;
+    /**
+     * Show key; returns matching episodes of that show
+     */
+    show?: string;
   };
   url: '/api/search';
 };

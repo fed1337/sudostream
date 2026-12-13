@@ -148,30 +148,24 @@ func (m *memoryRepository) isTrashed(libraryID, relPath string) bool {
 
 func (m *memoryRepository) Search(
 	_ context.Context,
-	libraryIDs []string,
-	tokens []string,
-	_ string,
-	limit, offset int,
-) ([]SearchRow, int, error) {
-	allowed := make(map[string]struct{}, len(libraryIDs))
-	for _, libraryID := range libraryIDs {
+	query SearchQuery,
+) ([]SearchMatch, error) {
+	allowed := make(map[string]struct{}, len(query.LibraryIDs))
+	for _, libraryID := range query.LibraryIDs {
 		allowed[libraryID] = struct{}{}
 	}
 
-	matches := make([]SearchRow, 0)
+	matches := make([]SearchMatch, 0)
 	for _, row := range m.rows {
 		if _, ok := allowed[row.LibraryID]; !ok {
 			continue
 		}
-		if row.RelPath == ".trash" || strings.HasPrefix(row.RelPath, ".trash/") {
-			continue
-		}
-		if m.isTrashed(row.LibraryID, row.RelPath) {
+		if access.IsHiddenRelPath(row.RelPath) || m.isTrashed(row.LibraryID, row.RelPath) {
 			continue
 		}
 
 		document := BuildSearchDocument(row.RelPath, row.Original, row.Override.VideoFields)
-		if !documentHasAllTokens(document, tokens) {
+		if !documentHasAllTokens(document, query.Tokens) {
 			continue
 		}
 
@@ -181,24 +175,33 @@ func (m *memoryRepository) Search(
 			row.Original,
 			row.Override,
 		)
-		matches = append(matches, SearchRow{
-			LibraryID: row.LibraryID,
-			RelPath:   row.RelPath,
-			Title:     denorm.DisplayName,
-			ShowKey:   denorm.ShowKey,
-		})
+		index := BuildSearchIndex(
+			access.LibraryTypeSeries,
+			row.RelPath,
+			row.Original,
+			row.Override.VideoFields,
+		)
+		match := SearchMatch{
+			LibraryID:    row.LibraryID,
+			RelPath:      row.RelPath,
+			DisplayName:  denorm.DisplayName,
+			ShowTitle:    denorm.SortTitle,
+			ShowKey:      denorm.ShowKey,
+			SearchKind:   index.Kind,
+			SearchTitle:  index.Title,
+			Score:        1,
+			Year:         denorm.Year,
+			Season:       denorm.Season,
+			Episode:      denorm.Episode,
+			EpisodeTitle: denorm.EpisodeTitle,
+		}
+		if episodeField(query.Tokens, denorm.EpisodeTitle) == SearchFieldEpisodeTitle {
+			match.EpisodeScore = 0.4
+		}
+		matches = append(matches, match)
 	}
 
-	total := len(matches)
-	if offset > total {
-		return nil, total, nil
-	}
-	end := min(offset+limit, total)
-	if limit <= 0 {
-		end = total
-	}
-
-	return matches[offset:end], total, nil
+	return matches, nil
 }
 
 func (m *memoryRepository) ListActiveIndexedPaths(
@@ -464,24 +467,25 @@ func TestService_Search_SceneReleaseFilename(t *testing.T) {
 			}}
 			svc := NewService(nil, seriesCatalog(), repo, nil)
 
-			hits, total, err := svc.Search(
+			page, err := svc.Search(
 				context.Background(),
-				[]string{testLibraryID},
-				"friends",
-				28,
-				0,
+				seriesCatalog().libraries,
+				SearchOptions{Query: "friends", Limit: 28},
 			)
 			if err != nil {
 				t.Fatalf("search: %v", err)
 			}
-			if total != 1 || len(hits) != 1 {
-				t.Fatalf("hits=%d total=%d", len(hits), total)
+			if page.Total != 1 || len(page.Hits) != 1 {
+				t.Fatalf("hits=%d total=%d", len(page.Hits), page.Total)
 			}
-			if hits[0].Path != relPath {
-				t.Fatalf("path=%q", hits[0].Path)
+			if page.Hits[0].Path != relPath {
+				t.Fatalf("path=%q", page.Hits[0].Path)
 			}
-			if hits[0].ShowKey == "" {
+			if page.Hits[0].ShowKey == "" {
 				t.Fatal("expected series showKey")
+			}
+			if page.Hits[0].Kind != SearchHitSeries {
+				t.Fatalf("kind=%q", page.Hits[0].Kind)
 			}
 		},
 	)

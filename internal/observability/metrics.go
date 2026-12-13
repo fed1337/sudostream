@@ -51,6 +51,20 @@ var (
 		},
 	)
 
+	searchRequestsTotal = promauto.NewCounter(
+		prometheus.CounterOpts{
+			Name: "sudostream_search_requests_total",
+			Help: "Search requests that ran a query.",
+		},
+	)
+	searchDurationSeconds = promauto.NewHistogram(
+		prometheus.HistogramOpts{
+			Name:    "sudostream_search_duration_seconds",
+			Help:    "Search request duration in seconds.",
+			Buckets: prometheus.DefBuckets,
+		},
+	)
+
 	videoPlayerOpensTotal = promauto.NewCounterVec(
 		prometheus.CounterOpts{
 			Name: "video_player_opens_total",
@@ -438,6 +452,12 @@ func AddPlaybackStreamBytes(method, client string, n int64) {
 	}
 
 	playbackStreamBytesTotal.WithLabelValues(labelOrUnknown(method), labelOrUnknown(client)).Add(float64(n))
+}
+
+// RecordSearch records one search that ran a query.
+func RecordSearch(duration time.Duration) {
+	searchRequestsTotal.Inc()
+	searchDurationSeconds.Observe(duration.Seconds())
 }
 
 // RecordMetadataProbe records probe count and duration.

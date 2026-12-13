@@ -9,6 +9,7 @@ import (
 	"sudoStream/internal/metadata"
 
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 type searchCapabilities struct {
@@ -36,6 +37,7 @@ func (s *Store) refreshDerivedColumns(ctx context.Context, libraryID, relPath st
 		libraryType = access.LibraryTypeOther
 	}
 	denorm := metadata.CatalogDenormFrom(libraryType, relPath, row.Original, row.Override)
+	index := metadata.BuildSearchIndex(libraryType, relPath, row.Original, row.Override.VideoFields)
 
 	err = s.db.WithContext(ctx).
 		Model(&metadataModel{}).
@@ -43,6 +45,10 @@ func (s *Store) refreshDerivedColumns(ctx context.Context, libraryID, relPath st
 		Updates(map[string]any{
 			"search_document":       document,
 			"search_fold_version":   metadata.SearchFoldVersion,
+			"search_title":          index.Title,
+			"search_kind":           index.Kind,
+			"search_tsv":            searchVectorExpr(index),
+			"search_episode_tsv":    episodeVectorExpr(index),
 			"catalog_show_key":      denorm.ShowKey,
 			"catalog_season":        denorm.Season,
 			"catalog_episode":       denorm.Episode,
@@ -133,64 +139,38 @@ func extensionInstalled(db *gorm.DB, name string) bool {
 	return count > 0
 }
 
-// Search returns metadata rows matching all query tokens.
-// tokens and rawQuery must already be folded with metadata.FoldSearchText
-// (metadata.NormalizeSearchQuery does this).
-func (s *Store) Search(
-	ctx context.Context,
-	libraryIDs []string,
-	tokens []string,
-	rawQuery string,
-	limit, offset int,
-) ([]metadata.SearchRow, int, error) {
-	if len(libraryIDs) == 0 || len(tokens) == 0 {
-		return nil, 0, nil
+func searchVectorExpr(index metadata.SearchIndex) clause.Expr {
+	return gorm.Expr(
+		"setweight(to_tsvector('simple', ?), 'A') || "+
+			"setweight(to_tsvector('simple', ?), 'B') || "+
+			"setweight(to_tsvector('simple', ?), 'C') || "+
+			"setweight(to_tsvector('simple', ?), 'D')",
+		index.WeightA, index.WeightB, index.WeightC, index.WeightD,
+	)
+}
+
+func episodeVectorExpr(index metadata.SearchIndex) clause.Expr {
+	return gorm.Expr(
+		"setweight(to_tsvector('simple', ?), 'B') || setweight(to_tsvector('simple', ?), 'D')",
+		index.EpisodeTitle, index.EpisodeBody,
+	)
+}
+
+const searchCandidateLimit = 5000
+
+// Search returns indexed files matching every token. Grouping and paging happen
+// in metadata.PresentSearch. tokens and Text must already be folded.
+func (s *Store) Search(ctx context.Context, query metadata.SearchQuery) ([]metadata.SearchMatch, error) {
+	if len(query.LibraryIDs) == 0 || len(query.Tokens) == 0 {
+		return nil, nil
 	}
 
 	caps := s.searchCaps(ctx)
-
-	base := s.db.WithContext(ctx).
-		Model(&metadataModel{}).
-		Where("library_id IN ?", libraryIDs).
-		Scopes(activeMetadataFilter)
-
-	for _, token := range tokens {
-		base = base.Where(
-			"search_document ILIKE ? ESCAPE '\\'",
-			"%"+metadata.EscapeILIKEToken(token)+"%",
-		)
-	}
-
-	var total int64
-	err := base.Session(&gorm.Session{}).Count(&total).Error
+	tsQuery := metadata.SearchTSQuery(query.Tokens)
+	rows, err := s.scanSearchMatches(ctx, query, tsQuery, caps.pgTrgm)
 	if err != nil {
-		return nil, 0, fmt.Errorf("count search: %w", err)
+		return nil, err
 	}
 
-	query := base.Session(&gorm.Session{})
-	if caps.pgTrgm && rawQuery != "" {
-		query = query.Order(gorm.Expr("public.similarity(search_document, ?) DESC", rawQuery))
-	} else {
-		query = query.Order("rel_path ASC")
-	}
-
-	var models []metadataModel
-	err = query.Limit(limit).Offset(offset).
-		Select("library_id", "rel_path", "catalog_display_name", "catalog_show_key").
-		Find(&models).Error
-	if err != nil {
-		return nil, 0, fmt.Errorf("search metadata: %w", err)
-	}
-
-	rows := make([]metadata.SearchRow, 0, len(models))
-	for _, model := range models {
-		rows = append(rows, metadata.SearchRow{
-			LibraryID: model.LibraryID,
-			RelPath:   model.RelPath,
-			Title:     model.CatalogDisplayName,
-			ShowKey:   model.CatalogShowKey,
-		})
-	}
-
-	return rows, int(total), nil
+	return rows, nil
 }

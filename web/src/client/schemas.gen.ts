@@ -764,6 +764,9 @@ export const internal_httpapi_ResetPasswordRequestSchema = {
 
 export const internal_httpapi_SearchResponseSchema = {
   properties: {
+    facets: {
+      $ref: '#/components/schemas/sudoStream_internal_metadata.SearchFacets'
+    },
     items: {
       items: {
         $ref: '#/components/schemas/sudoStream_internal_metadata.SearchHit'
@@ -1838,6 +1841,9 @@ export const sudoStream_internal_mediafs_BrowseResponseSchema = {
     folder: {
       $ref: '#/components/schemas/sudoStream_internal_mediafs.Item'
     },
+    folderStats: {
+      $ref: '#/components/schemas/sudoStream_internal_mediafs.FolderStats'
+    },
     limit: {
       type: 'integer'
     },
@@ -1854,10 +1860,28 @@ export const sudoStream_internal_mediafs_BrowseResponseSchema = {
   type: 'object'
 } as const;
 
+export const sudoStream_internal_mediafs_FolderStatsSchema = {
+  properties: {
+    bytes: {
+      type: 'integer'
+    },
+    files: {
+      type: 'integer'
+    },
+    folders: {
+      type: 'integer'
+    }
+  },
+  type: 'object'
+} as const;
+
 export const sudoStream_internal_mediafs_ItemSchema = {
   properties: {
     actions: {
       $ref: '#/components/schemas/sudoStream_internal_mediafs.Action'
+    },
+    baseName: {
+      type: 'string'
     },
     children: {
       items: {
@@ -1875,7 +1899,16 @@ export const sudoStream_internal_mediafs_ItemSchema = {
     isDir: {
       type: 'boolean'
     },
+    isSymlink: {
+      type: 'boolean'
+    },
+    kind: {
+      type: 'string'
+    },
     mimeType: {
+      type: 'string'
+    },
+    modifiedAt: {
       type: 'string'
     },
     name: {
@@ -1992,22 +2025,111 @@ export const sudoStream_internal_metadata_PatchTargetSchema = {
   ]
 } as const;
 
+export const sudoStream_internal_metadata_SearchFacetCountSchema = {
+  properties: {
+    count: {
+      type: 'integer'
+    },
+    value: {
+      type: 'string'
+    }
+  },
+  type: 'object'
+} as const;
+
+export const sudoStream_internal_metadata_SearchFacetsSchema = {
+  properties: {
+    fileType: {
+      items: {
+        $ref: '#/components/schemas/sudoStream_internal_metadata.SearchFacetCount'
+      },
+      type: 'array',
+      uniqueItems: false
+    },
+    kind: {
+      items: {
+        $ref: '#/components/schemas/sudoStream_internal_metadata.SearchFacetCount'
+      },
+      type: 'array',
+      uniqueItems: false
+    },
+    library: {
+      items: {
+        $ref: '#/components/schemas/sudoStream_internal_metadata.SearchFacetCount'
+      },
+      type: 'array',
+      uniqueItems: false
+    },
+    libraryType: {
+      items: {
+        $ref: '#/components/schemas/sudoStream_internal_metadata.SearchFacetCount'
+      },
+      type: 'array',
+      uniqueItems: false
+    }
+  },
+  type: 'object'
+} as const;
+
 export const sudoStream_internal_metadata_SearchHitSchema = {
   properties: {
+    durationSeconds: {
+      type: 'number'
+    },
+    episode: {
+      type: 'integer'
+    },
+    fileType: {
+      type: 'string'
+    },
+    kind: {
+      type: 'string'
+    },
     librarySlug: {
       type: 'string'
     },
     libraryType: {
       $ref: '#/components/schemas/sudoStream_internal_access.LibraryType'
     },
+    matchCount: {
+      type: 'integer'
+    },
+    matchField: {
+      type: 'string'
+    },
+    matchedTerms: {
+      items: {
+        type: 'string'
+      },
+      type: 'array',
+      uniqueItems: false
+    },
     path: {
       type: 'string'
+    },
+    posterUrl: {
+      type: 'string'
+    },
+    progressSeconds: {
+      type: 'number'
+    },
+    season: {
+      type: 'integer'
     },
     showKey: {
       type: 'string'
     },
+    snippet: {
+      type: 'string'
+    },
     title: {
       type: 'string'
+    },
+    watched: {
+      type: 'boolean'
+    },
+    year: {
+      type: 'integer'
     }
   },
   type: 'object'

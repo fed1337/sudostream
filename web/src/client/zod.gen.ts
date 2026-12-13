@@ -598,13 +598,23 @@ export const zSudoStreamInternalMediafsBreadcrumb = z.object({
   path: z.string().optional()
 });
 
+export const zSudoStreamInternalMediafsFolderStats = z.object({
+  bytes: z.int().optional(),
+  files: z.int().optional(),
+  folders: z.int().optional()
+});
+
 export const zSudoStreamInternalMediafsItem = z.object({
   actions: zSudoStreamInternalMediafsAction.optional(),
+  baseName: z.string().optional(),
   children: z.array(z.lazy((): any => zSudoStreamInternalMediafsItem)).optional(),
   extension: z.string().optional(),
   favorited: z.boolean().optional(),
   isDir: z.boolean().optional(),
+  isSymlink: z.boolean().optional(),
+  kind: z.string().optional(),
   mimeType: z.string().optional(),
+  modifiedAt: z.string().optional(),
   name: z.string().optional(),
   path: z.string().optional(),
   size: z.int().optional(),
@@ -614,6 +624,7 @@ export const zSudoStreamInternalMediafsItem = z.object({
 export const zSudoStreamInternalMediafsBrowseResponse = z.object({
   breadcrumbs: z.array(zSudoStreamInternalMediafsBreadcrumb).optional(),
   folder: zSudoStreamInternalMediafsItem.optional(),
+  folderStats: zSudoStreamInternalMediafsFolderStats.optional(),
   limit: z.int().optional(),
   offset: z.int().optional(),
   path: z.string().optional(),
@@ -640,15 +651,41 @@ export const zSudoStreamInternalMetadataFilenameHint = z.object({
 
 export const zSudoStreamInternalMetadataPatchTarget = z.enum(['override', 'file']);
 
+export const zSudoStreamInternalMetadataSearchFacetCount = z.object({
+  count: z.int().optional(),
+  value: z.string().optional()
+});
+
+export const zSudoStreamInternalMetadataSearchFacets = z.object({
+  fileType: z.array(zSudoStreamInternalMetadataSearchFacetCount).optional(),
+  kind: z.array(zSudoStreamInternalMetadataSearchFacetCount).optional(),
+  library: z.array(zSudoStreamInternalMetadataSearchFacetCount).optional(),
+  libraryType: z.array(zSudoStreamInternalMetadataSearchFacetCount).optional()
+});
+
 export const zSudoStreamInternalMetadataSearchHit = z.object({
+  durationSeconds: z.number().optional(),
+  episode: z.int().optional(),
+  fileType: z.string().optional(),
+  kind: z.string().optional(),
   librarySlug: z.string().optional(),
   libraryType: zSudoStreamInternalAccessLibraryType.optional(),
+  matchCount: z.int().optional(),
+  matchField: z.string().optional(),
+  matchedTerms: z.array(z.string()).optional(),
   path: z.string().optional(),
+  posterUrl: z.string().optional(),
+  progressSeconds: z.number().optional(),
+  season: z.int().optional(),
   showKey: z.string().optional(),
-  title: z.string().optional()
+  snippet: z.string().optional(),
+  title: z.string().optional(),
+  watched: z.boolean().optional(),
+  year: z.int().optional()
 });
 
 export const zInternalHttpapiSearchResponse = z.object({
+  facets: zSudoStreamInternalMetadataSearchFacets.optional(),
   items: z.array(zSudoStreamInternalMetadataSearchHit).optional(),
   limit: z.int().optional(),
   offset: z.int().optional(),
@@ -1556,7 +1593,13 @@ export const zDeleteApiAuthSessionsByIdResponse = z.void();
 
 export const zGetApiBrowseQuery = z.object({
   limit: z.int().optional(),
-  offset: z.int().optional()
+  offset: z.int().optional(),
+  sort: z.string().optional(),
+  order: z.string().optional(),
+  dirs: z.string().optional(),
+  q: z.string().optional(),
+  kind: z.array(z.string()).optional(),
+  include: z.string().optional()
 });
 
 /**
@@ -1570,7 +1613,13 @@ export const zGetApiBrowseByPathPath = z.object({
 
 export const zGetApiBrowseByPathQuery = z.object({
   limit: z.int().optional(),
-  offset: z.int().optional()
+  offset: z.int().optional(),
+  sort: z.string().optional(),
+  order: z.string().optional(),
+  dirs: z.string().optional(),
+  q: z.string().optional(),
+  kind: z.array(z.string()).optional(),
+  include: z.string().optional()
 });
 
 /**
@@ -1825,7 +1874,15 @@ export const zGetApiProviderSubtitleByPathResponse = z.string();
 export const zGetApiSearchQuery = z.object({
   q: z.string(),
   limit: z.int().optional(),
-  offset: z.int().optional()
+  offset: z.int().optional(),
+  kind: z.string().optional(),
+  sort: z.string().optional(),
+  library: z.array(z.string()).optional(),
+  libraryType: z.string().optional(),
+  fileType: z.array(z.string()).optional(),
+  yearFrom: z.int().optional(),
+  yearTo: z.int().optional(),
+  show: z.string().optional()
 });
 
 /**

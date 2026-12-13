@@ -224,8 +224,7 @@ func peopleFromNames(names []string, job string) []Person {
 }
 
 func crewFromRoles(fields VideoFields) []Person {
-	crew := make([]Person, 0, len(fields.Directors)+len(fields.Writers)+len(fields.Producers))
-	crew = append(crew, peopleFromNames(fields.Directors, jobDirector)...)
+	crew := peopleFromNames(fields.Directors, jobDirector)
 	crew = append(crew, peopleFromNames(fields.Writers, jobWriter)...)
 	crew = append(crew, peopleFromNames(fields.Producers, jobProducer)...)
 	if len(crew) == 0 {

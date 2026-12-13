@@ -313,7 +313,7 @@
     "fieldContentRating": "Рейтинг",
     "fieldImdbId": "IMDb ID",
     "fieldTmdbId": "TMDb ID",
-    "fieldDuration": "Длительность (с)",
+    "fieldDuration": "Длительность",
     "fieldFileSize": "Размер файла",
     "fieldVideoCodec": "Видеокодек",
     "fieldAudioCodec": "Аудиокодек",

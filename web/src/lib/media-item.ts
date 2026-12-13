@@ -37,6 +37,28 @@ export function formatFileSize(bytes: number | undefined): string {
   return `${value < 10 ? value.toFixed(1) : Math.round(value)} ${units[unitIndex]}`;
 }
 
+/** ffprobe stores bitrate in bits per second. */
+export function formatBitrate(bitsPerSecond: number | undefined): string {
+  if (bitsPerSecond === undefined || bitsPerSecond < 0) {
+    return "—";
+  }
+
+  if (bitsPerSecond < 1000) {
+    return `${Math.round(bitsPerSecond)} bps`;
+  }
+
+  const units = ["kbps", "Mbps", "Gbps"] as const;
+  let value = bitsPerSecond / 1000;
+  let unitIndex = 0;
+
+  while (value >= 1000 && unitIndex < units.length - 1) {
+    value /= 1000;
+    unitIndex += 1;
+  }
+
+  return `${value < 10 ? value.toFixed(1) : Math.round(value)} ${units[unitIndex]}`;
+}
+
 export function formatDuration(seconds: number): string {
   const total = Math.max(0, Math.round(seconds));
   const hours = Math.floor(total / 3600);

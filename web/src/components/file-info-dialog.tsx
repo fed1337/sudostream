@@ -26,6 +26,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { useMetadata, usePatchMetadata } from "@/hooks/use-metadata";
 import { translateApiError } from "@/lib/api-error";
+import { formatBitrate, formatDuration, formatFileSize } from "@/lib/media-item";
 
 type FieldKind = "string" | "number" | "list";
 type FieldGroup = "details" | "people" | "media";
@@ -244,6 +245,18 @@ function formatDialogValue(value: unknown): string | null {
   return null;
 }
 
+function displayFieldValue(key: string, value: unknown): string | null {
+  if (typeof value === "number") {
+    if (key === "duration_seconds") {
+      return formatDuration(value);
+    }
+    if (key === "bitrate") {
+      return formatBitrate(value);
+    }
+  }
+  return formatDialogValue(value);
+}
+
 function fieldToInput(value: unknown, kind: FieldKind): string {
   if (kind === "list" && Array.isArray(value)) {
     return value.filter((item) => typeof item === "string" || typeof item === "number").join(", ");
@@ -259,11 +272,11 @@ function sourceFor(metadata: MetadataResponse, key: string): string | undefined 
 }
 
 function fileValueFor(metadata: MetadataResponse, key: string): string | null {
-  const direct = formatDialogValue(metadata.file_values?.[key]);
+  const direct = displayFieldValue(key, metadata.file_values?.[key]);
   if (direct) {
     return direct;
   }
-  return formatDialogValue(metadata.file_values?.[SOURCE_ALIAS[key] ?? ""]);
+  return displayFieldValue(key, metadata.file_values?.[SOURCE_ALIAS[key] ?? ""]);
 }
 
 function originLabel(source: string | undefined, t: (key: string) => string): string | null {
@@ -444,7 +457,7 @@ export function MetadataDialog({ open, path, name, onOpenChange }: MetadataDialo
                   {group === "media" && metadata.file_size ? (
                     <div className="grid grid-cols-[8rem_minmax(0,1fr)] items-start gap-2">
                       <span className="text-muted-foreground">{t("metadata.fieldFileSize")}</span>
-                      <span>{metadata.file_size}</span>
+                      <span>{formatFileSize(metadata.file_size)}</span>
                     </div>
                   ) : null}
                 </section>
@@ -535,7 +548,7 @@ function DialogRow({
   onReset: () => void;
 }) {
   const { t } = useTranslation();
-  const value = formatDialogValue(metadata.effective?.[field.key]);
+  const value = displayFieldValue(field.key, metadata.effective?.[field.key]);
   const fileLine = fileValueFor(metadata, field.key);
   const source = sourceFor(metadata, field.key);
   const origin = originLabel(source, t);

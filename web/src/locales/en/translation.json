@@ -38,6 +38,7 @@
   },
   "shortcuts": {
     "title": "Keyboard shortcuts",
+    "close": "Close",
     "description": "Keys for the file list, player, and metadata editor.",
     "open": "Keyboard shortcuts",
     "files": "Files",

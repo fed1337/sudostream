@@ -1,9 +1,10 @@
 import { useTranslation } from "react-i18next";
-import { KeyboardIcon } from "lucide-react";
+import { KeyboardIcon, XIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
+  DialogClose,
   DialogContent,
   DialogDescription,
   DialogHeader,
@@ -38,7 +39,7 @@ function KeyChord({ keys }: { keys: Chord }) {
       {keys.map((key, index) => (
         <span key={`${key}-${index}`} className="inline-flex items-center gap-1">
           {index > 0 ? <span className="text-muted-foreground">+</span> : null}
-          <kbd className="inline-flex h-6 min-w-6 items-center justify-center rounded-md border bg-muted px-1.5 font-sans text-xs font-medium text-foreground">
+          <kbd className="inline-flex h-8 min-w-8 items-center justify-center rounded-md border bg-muted px-2 font-sans text-base font-medium text-foreground">
             {key}
           </kbd>
         </span>
@@ -51,12 +52,12 @@ function ShortcutList({ rows }: { rows: ShortcutRow[] }) {
   return (
     <ul className="flex flex-col gap-2">
       {rows.map((row) => (
-        <li key={row.label} className="flex items-center justify-between gap-4">
+        <li key={row.label} className="flex items-center justify-between gap-8 whitespace-nowrap">
           <span>{row.label}</span>
           <span className="flex shrink-0 items-center gap-2">
             {row.chords.map((chord, index) => (
               <span key={chord.join("+")} className="inline-flex items-center gap-2">
-                {index > 0 ? <span className="text-xs text-muted-foreground">/</span> : null}
+                {index > 0 ? <span className="text-muted-foreground">/</span> : null}
                 <KeyChord keys={chord} />
               </span>
             ))}
@@ -118,16 +119,32 @@ export function ShortcutsDialog() {
         </TooltipTrigger>
         <TooltipContent sideOffset={6}>{t("shortcuts.open")}</TooltipContent>
       </Tooltip>
-      <DialogContent className="max-h-[min(40rem,calc(100%-2rem))] overflow-y-auto sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>{t("shortcuts.title")}</DialogTitle>
-          <DialogDescription>{t("shortcuts.description")}</DialogDescription>
+      <DialogContent showCloseButton={false} className="w-max text-base sm:max-w-[calc(100%-2rem)]">
+        <DialogHeader className="flex-row items-start justify-between gap-6">
+          <div className="flex flex-col gap-2">
+            <DialogTitle className="text-lg">{t("shortcuts.title")}</DialogTitle>
+            <DialogDescription className="text-base">
+              {t("shortcuts.description")}
+            </DialogDescription>
+          </div>
+          <DialogClose asChild>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="shrink-0"
+              aria-label={t("shortcuts.close")}
+            >
+              <XIcon />
+            </Button>
+          </DialogClose>
         </DialogHeader>
         <div className="flex flex-col gap-5">
           {groups.map((group) => (
             <section key={group.title} className="flex flex-col gap-2">
-              <h3 className="text-sm font-medium">{group.title}</h3>
-              {group.hint ? <p className="text-sm text-muted-foreground">{group.hint}</p> : null}
+              <h3 className="font-medium">{group.title}</h3>
+              {group.hint ? (
+                <p className="w-0 min-w-full text-muted-foreground">{group.hint}</p>
+              ) : null}
               <ShortcutList rows={group.rows} />
             </section>
           ))}

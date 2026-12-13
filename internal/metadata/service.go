@@ -940,6 +940,15 @@ func (s *Service) Get(ctx context.Context, rawPath string) (MetadataResponse, er
 		libraryType, relPath, original, user, provider, providerSource,
 	)
 
+	scheme := ""
+	var raw map[string]string
+	var fileSize *int64
+	if err == nil {
+		scheme = row.Scheme
+		raw = row.ContainerRaw
+		fileSize = row.FileSize
+	}
+
 	return MetadataResponse{
 		Path:                   relPath,
 		LibraryType:            libraryType,
@@ -952,6 +961,10 @@ func (s *Service) Get(ctx context.Context, rawPath string) (MetadataResponse, er
 		Fields:           resolved.Fields,
 		FieldSources:     resolved.Sources,
 		IdentityConflict: resolved.Conflict,
+		FileValues:       DifferingFileValues(original, resolved.Video),
+		FileWritable:     WritableKeys(scheme),
+		Raw:              raw,
+		FileSize:         fileSize,
 		DisplayName:      DisplayName(libraryType, relPath, resolved.Video, StoredOverride{}),
 		OverriddenBy:     overriddenBy,
 		FilenameHint:     FilenameHintForPath(relPath),
@@ -1009,7 +1022,7 @@ func (s *Service) patch(
 	overriddenBy string,
 ) (MetadataResponse, error) {
 	switch request.Target {
-	case PatchTargetOverride:
+	case PatchTargetOverride, PatchTargetLibrary:
 		return s.patchOverride(ctx, rawPath, request.Fields, overriddenBy)
 	case PatchTargetFile:
 		return s.patchFile(ctx, rawPath, request.Fields, overriddenBy)

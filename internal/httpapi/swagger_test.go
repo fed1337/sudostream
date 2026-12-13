@@ -99,6 +99,7 @@ func apiRouteCatalog() []routeKey {
 		{http.MethodGet, "/api/favorite/{path}"},
 		{http.MethodPatch, "/api/favorite/{path}"},
 		{http.MethodDelete, "/api/media/{path}"},
+		{http.MethodGet, "/api/metadata/schema"},
 		{http.MethodGet, routeMetadataPath},
 		{http.MethodPatch, routeMetadataPath},
 		{http.MethodGet, routeAdminUsers},

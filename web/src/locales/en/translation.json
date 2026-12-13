@@ -314,6 +314,7 @@
     "fieldImdbId": "IMDb ID",
     "fieldTmdbId": "TMDb ID",
     "fieldDuration": "Duration (s)",
+    "fieldFileSize": "File size",
     "fieldVideoCodec": "Video codec",
     "fieldAudioCodec": "Audio codec",
     "fieldWidth": "Width",
@@ -325,7 +326,28 @@
     "saveOverride": "Save to DB",
     "saveFile": "Save to file",
     "saving": "Saving…",
-    "saveFailed": "Could not save metadata"
+    "saveFailed": "Could not save metadata",
+    "edit": "Edit",
+    "save": "Save",
+    "close": "Close",
+    "showEmpty": "Show empty fields",
+    "allFileTags": "All file tags",
+    "originEdited": "Edited",
+    "originFilename": "From file name",
+    "originNfo": "NFO",
+    "fromFile": "from file · {{value}}",
+    "libraryOnlyHint": "Library only",
+    "savedLibraryOnly": "Saved · {{count}} fields kept in the library only",
+    "unsavedConfirm": "Discard unsaved metadata changes?",
+    "resetField": "Reset to the file value",
+    "conflict": "Conflict",
+    "destinationLibrary": "Library",
+    "destinationFile": "File",
+    "group": {
+      "details": "Details",
+      "people": "Cast and crew",
+      "media": "Media"
+    }
   },
   "admin": {
     "librariesTitle": "Library registry",

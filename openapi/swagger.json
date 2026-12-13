@@ -2068,6 +2068,22 @@
                         "$ref": "#/components/schemas/sudoStream_internal_metadata.Canonical",
                         "description": "Fields is the canonical effective document. FieldSources names the winning layer per key."
                     },
+                    "file_size": {
+                        "description": "FileSize is the probed byte size.",
+                        "type": "integer"
+                    },
+                    "file_values": {
+                        "additionalProperties": {},
+                        "description": "FileValues holds container values that differ from the effective value.",
+                        "type": "object"
+                    },
+                    "file_writable": {
+                        "additionalProperties": {
+                            "type": "boolean"
+                        },
+                        "description": "FileWritable is the set of keys this container can store.",
+                        "type": "object"
+                    },
                     "filename_hint": {
                         "$ref": "#/components/schemas/sudoStream_internal_metadata.FilenameHint"
                     },
@@ -2093,6 +2109,13 @@
                     },
                     "probed_at": {
                         "type": "string"
+                    },
+                    "raw": {
+                        "additionalProperties": {
+                            "type": "string"
+                        },
+                        "description": "Raw is the container tag capture.",
+                        "type": "object"
                     },
                     "source": {
                         "$ref": "#/components/schemas/sudoStream_internal_metadata.SourceFields"
@@ -2120,11 +2143,13 @@
             "sudoStream_internal_metadata.PatchTarget": {
                 "enum": [
                     "override",
+                    "library",
                     "file"
                 ],
                 "type": "string",
                 "x-enum-varnames": [
                     "PatchTargetOverride",
+                    "PatchTargetLibrary",
                     "PatchTargetFile"
                 ]
             },
@@ -2141,6 +2166,30 @@
                     },
                     "order": {
                         "type": "integer"
+                    }
+                },
+                "type": "object"
+            },
+            "sudoStream_internal_metadata.SchemaField": {
+                "properties": {
+                    "editable": {
+                        "type": "boolean"
+                    },
+                    "group": {
+                        "type": "string"
+                    },
+                    "key": {
+                        "type": "string"
+                    },
+                    "type": {
+                        "type": "string"
+                    },
+                    "writable": {
+                        "items": {
+                            "type": "string"
+                        },
+                        "type": "array",
+                        "uniqueItems": false
                     }
                 },
                 "type": "object"
@@ -7450,6 +7499,40 @@
                     }
                 },
                 "summary": "Delete media file or folder",
+                "tags": [
+                    "media"
+                ]
+            }
+        },
+        "/api/metadata/schema": {
+            "get": {
+                "description": "Returns canonical keys, types, groups, and which containers can store each key.",
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "items": {
+                                        "$ref": "#/components/schemas/sudoStream_internal_metadata.SchemaField"
+                                    },
+                                    "type": "array"
+                                }
+                            }
+                        },
+                        "description": "OK"
+                    },
+                    "503": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/internal_httpapi.ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "Service Unavailable"
+                    }
+                },
+                "summary": "Metadata field schema",
                 "tags": [
                     "media"
                 ]

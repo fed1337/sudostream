@@ -44,13 +44,14 @@ export function DataTable<TData, TValue>({
     data,
     columns,
     getCoreRowModel: getCoreRowModel(),
-    enableRowSelection: true,
+    enableRowSelection: onRowSelectionChange !== undefined,
     onRowSelectionChange,
     onColumnVisibilityChange,
     getRowId,
     state: {
-      rowSelection,
-      columnVisibility,
+      // TanStack indexes these maps by row id. An omitted map throws on the first row.
+      rowSelection: rowSelection ?? {},
+      columnVisibility: columnVisibility ?? {},
     },
   });
 

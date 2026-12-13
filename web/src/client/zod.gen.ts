@@ -656,7 +656,11 @@ export const zSudoStreamInternalMetadataFilenameHint = z.object({
   season: z.int().optional()
 });
 
-export const zSudoStreamInternalMetadataPatchTarget = z.enum(['override', 'file']);
+export const zSudoStreamInternalMetadataPatchTarget = z.enum([
+  'override',
+  'library',
+  'file'
+]);
 
 export const zSudoStreamInternalMetadataPerson = z.object({
   character: z.string().optional(),
@@ -716,6 +720,14 @@ export const zSudoStreamInternalMetadataCanonical = z.object({
   video_codec: z.string().optional(),
   width: z.int().optional(),
   year: z.int().optional()
+});
+
+export const zSudoStreamInternalMetadataSchemaField = z.object({
+  editable: z.boolean().optional(),
+  group: z.string().optional(),
+  key: z.string().optional(),
+  type: z.string().optional(),
+  writable: z.array(z.string()).optional()
 });
 
 export const zSudoStreamInternalMetadataSearchFacetCount = z.object({
@@ -809,6 +821,9 @@ export const zSudoStreamInternalMetadataMetadataResponse = z.object({
   effective: zSudoStreamInternalMetadataVideoFields.optional(),
   field_sources: z.record(z.string(), z.string()).optional(),
   fields: zSudoStreamInternalMetadataCanonical.optional(),
+  file_size: z.int().optional(),
+  file_values: z.record(z.string(), z.unknown()).optional(),
+  file_writable: z.record(z.string(), z.boolean()).optional(),
   filename_hint: zSudoStreamInternalMetadataFilenameHint.optional(),
   identity_conflict: z.boolean().optional(),
   library_only: z.array(z.string()).optional(),
@@ -816,6 +831,7 @@ export const zSudoStreamInternalMetadataMetadataResponse = z.object({
   overridden_by: z.string().optional(),
   path: z.string().optional(),
   probed_at: z.string().optional(),
+  raw: z.record(z.string(), z.string()).optional(),
   source: zSudoStreamInternalMetadataSourceFields.optional(),
   uses_metadata_for_display: z.boolean().optional()
 });
@@ -1851,6 +1867,11 @@ export const zDeleteApiMediaByPathQuery = z.object({
  * No Content
  */
 export const zDeleteApiMediaByPathResponse = z.void();
+
+/**
+ * OK
+ */
+export const zGetApiMetadataSchemaResponse = z.array(zSudoStreamInternalMetadataSchemaField);
 
 export const zGetApiMetadataByPathPath = z.object({
   path: z.string()

@@ -13,7 +13,7 @@ import type {
 export type MetadataResponse = SudoStreamInternalMetadataMetadataResponse;
 export type VideoFields = SudoStreamInternalMetadataVideoFields;
 export type PatchRequest = {
-  target: "override" | "file";
+  target: "override" | "file" | "library";
   fields: Record<string, string | number | string[] | null>;
 };
 

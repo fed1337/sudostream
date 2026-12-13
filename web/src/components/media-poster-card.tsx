@@ -2,7 +2,9 @@ import { Link } from "react-router";
 import { useState, type ReactNode } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { DownloadIcon, EyeIcon, EyeOffIcon, HeartIcon, PlayIcon } from "lucide-react";
+import { DownloadIcon, EyeIcon, EyeOffIcon, HeartIcon, InfoIcon, PlayIcon } from "lucide-react";
+
+import { useOpenMetadata } from "@/components/file-info-dialog";
 
 import { patchFavoriteState } from "@/api/favorite";
 import { patchWatchState } from "@/api/watch";
@@ -53,6 +55,7 @@ export function MediaPosterCard({
   className,
 }: MediaPosterCardProps) {
   const { t } = useTranslation();
+  const openMetadata = useOpenMetadata();
   const queryClient = useQueryClient();
   const sources = [thumbnailUrl, fallbackThumbnailUrl].filter(
     (value, index, list): value is string => Boolean(value) && list.indexOf(value) === index,
@@ -158,6 +161,17 @@ export function MediaPosterCard({
                 onClick={() => toggleFavorite.mutate()}
               >
                 <HeartIcon className={favorited ? "fill-current text-red-500" : undefined} />
+              </Button>
+            </IconTooltip>
+            <IconTooltip label={t("browse.metadata")}>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label={t("browse.metadata")}
+                onClick={() => openMetadata(mediaPath)}
+              >
+                <InfoIcon />
               </Button>
             </IconTooltip>
             <IconTooltip label={t("browse.play")}>

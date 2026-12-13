@@ -34,6 +34,8 @@ type PatchTarget string
 const (
 	// PatchTargetOverride writes to per-file DB overrides.
 	PatchTargetOverride PatchTarget = "override"
+	// PatchTargetLibrary is the dialog name for a database-only save.
+	PatchTargetLibrary PatchTarget = "library"
 	// PatchTargetFile writes embedded tags via ffmpeg.
 	PatchTargetFile PatchTarget = "file"
 )
@@ -122,6 +124,14 @@ type MetadataResponse struct {
 	Fields           Canonical         `json:"fields"`
 	FieldSources     map[string]string `json:"field_sources,omitempty"`
 	IdentityConflict bool              `json:"identity_conflict,omitempty"`
+	// FileValues holds container values that differ from the effective value.
+	FileValues map[string]any `json:"file_values,omitempty"`
+	// FileWritable is the set of keys this container can store.
+	FileWritable map[string]bool `json:"file_writable"`
+	// Raw is the container tag capture.
+	Raw map[string]string `json:"raw,omitempty"`
+	// FileSize is the probed byte size.
+	FileSize *int64 `json:"file_size,omitempty"`
 	// LibraryOnly lists patched keys the container did not store on a file write.
 	// They remain in the DB override. Empty on GET and on library-only saves.
 	LibraryOnly []string `json:"library_only,omitempty"`

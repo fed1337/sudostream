@@ -264,6 +264,7 @@ func RegisterRoutes(
 		api.GET("/favorite/*path", mediaHandler.getFavorite)
 		api.PATCH("/favorite/*path", mediaHandler.patchFavorite)
 		api.DELETE("/media/*path", mediaHandler.deleteMedia)
+		// schema is served by getMetadata: Gin cannot register /metadata/schema beside /metadata/*path.
 		api.GET("/metadata/*path", mediaHandler.getMetadata)
 		api.PATCH("/metadata/*path", mediaHandler.patchMetadata)
 	}

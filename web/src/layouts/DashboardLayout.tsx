@@ -3,6 +3,7 @@ import { Outlet } from "react-router";
 import { AppFooter } from "@/components/app-footer";
 import { AppSidebar } from "@/components/app-sidebar";
 import { AppTopbar } from "@/components/app-topbar";
+import { MetadataDialogHost } from "@/components/file-info-dialog";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 
 export function DashboardLayout() {
@@ -15,6 +16,7 @@ export function DashboardLayout() {
           <Outlet />
         </div>
         <AppFooter />
+        <MetadataDialogHost />
       </SidebarInset>
     </SidebarProvider>
   );

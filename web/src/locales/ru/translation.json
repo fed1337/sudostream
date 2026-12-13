@@ -314,6 +314,7 @@
     "fieldImdbId": "IMDb ID",
     "fieldTmdbId": "TMDb ID",
     "fieldDuration": "Длительность (с)",
+    "fieldFileSize": "Размер файла",
     "fieldVideoCodec": "Видеокодек",
     "fieldAudioCodec": "Аудиокодек",
     "fieldWidth": "Ширина",
@@ -325,7 +326,28 @@
     "saveOverride": "Сохранить в БД",
     "saveFile": "Сохранить в файл",
     "saving": "Сохранение…",
-    "saveFailed": "Не удалось сохранить метаданные"
+    "saveFailed": "Не удалось сохранить метаданные",
+    "edit": "Изменить",
+    "save": "Сохранить",
+    "close": "Закрыть",
+    "showEmpty": "Показать пустые поля",
+    "allFileTags": "Все теги файла",
+    "originEdited": "Изменено",
+    "originFilename": "Из имени файла",
+    "originNfo": "NFO",
+    "fromFile": "из файла · {{value}}",
+    "libraryOnlyHint": "Только в библиотеке",
+    "savedLibraryOnly": "Сохранено · {{count}} полей остались только в библиотеке",
+    "unsavedConfirm": "Отменить несохранённые правки метаданных?",
+    "resetField": "Вернуть значение из файла",
+    "conflict": "Конфликт",
+    "destinationLibrary": "Библиотека",
+    "destinationFile": "Файл",
+    "group": {
+      "details": "Сведения",
+      "people": "Съёмочная группа",
+      "media": "Медиа"
+    }
   },
   "admin": {
     "librariesTitle": "Реестр библиотек",

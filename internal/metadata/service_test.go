@@ -703,6 +703,33 @@ func TestService_GetMissingRowReturnsHeuristicResponse(t *testing.T) {
 	)
 }
 
+func TestService_PatchLibraryTarget(t *testing.T) {
+	t.Parallel()
+
+	allure.Test(t, "library patch target writes the user title", func(a *allure.Context) {
+		t := a.T()
+		service := newSeriesService()
+		const title = "Batman"
+
+		patched, err := service.Patch(context.Background(), "series/Demo/S01E01.mkv", PatchRequest{
+			Target: PatchTargetLibrary,
+			Fields: map[string]*jsonValue{fieldTitle: {raw: title}},
+		}, "user-1")
+		if err != nil {
+			t.Fatalf("patch metadata: %v", err)
+		}
+		if patched.Effective.Title == nil || *patched.Effective.Title != title {
+			t.Fatalf("expected library title, got %#v", patched.Effective.Title)
+		}
+		if patched.FieldSources["title"] != SourceUser {
+			t.Fatalf("expected user source, got %#v", patched.FieldSources)
+		}
+		if len(patched.FileWritable) == 0 {
+			t.Fatal("expected a writable key set")
+		}
+	})
+}
+
 func TestService_PatchRejectsInvalidTargets(t *testing.T) {
 	t.Parallel()
 

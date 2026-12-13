@@ -17,7 +17,6 @@ import {
   BrowseLayoutToggle,
   type BrowseLayout,
 } from "@/components/browse-items";
-import { FileInfoDialog } from "@/components/file-info-dialog";
 import { ListPager } from "@/components/list-pager";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
@@ -129,7 +128,6 @@ export default function LibraryBrowsePage() {
   const dirs = searchParams.get("dirs") ?? "first";
   const nameQuery = searchParams.get("q") ?? "";
   const kinds = searchParams.getAll("kind");
-  const metaPath = searchParams.get("meta") ?? "";
   const [layout, setLayout] = useState<BrowseLayout>("list");
   const isLibraryRoot = !splatPath;
 
@@ -435,24 +433,6 @@ export default function LibraryBrowsePage() {
         )}
         <ListPager page={page} total={total} pageSize={FILES_PAGE_SIZE} onPageChange={setPage} />
       </section>
-      <FileInfoDialog
-        open={Boolean(metaPath)}
-        path={metaPath}
-        name={children.find((item) => item.path === metaPath)?.name}
-        onOpenChange={(open) => {
-          if (open) {
-            return;
-          }
-          setSearchParams(
-            (prev) => {
-              const next = new URLSearchParams(prev);
-              next.delete("meta");
-              return next;
-            },
-            { replace: true },
-          );
-        }}
-      />
     </BrowsePageShell>
   );
 }

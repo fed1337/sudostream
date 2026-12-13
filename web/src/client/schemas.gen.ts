@@ -2177,6 +2177,22 @@ export const sudoStream_internal_metadata_MetadataResponseSchema = {
       $ref: '#/components/schemas/sudoStream_internal_metadata.Canonical',
       description: 'Fields is the canonical effective document. FieldSources names the winning layer per key.'
     },
+    file_size: {
+      description: 'FileSize is the probed byte size.',
+      type: 'integer'
+    },
+    file_values: {
+      additionalProperties: {},
+      description: 'FileValues holds container values that differ from the effective value.',
+      type: 'object'
+    },
+    file_writable: {
+      additionalProperties: {
+        type: 'boolean'
+      },
+      description: 'FileWritable is the set of keys this container can store.',
+      type: 'object'
+    },
     filename_hint: {
       $ref: '#/components/schemas/sudoStream_internal_metadata.FilenameHint'
     },
@@ -2202,6 +2218,13 @@ export const sudoStream_internal_metadata_MetadataResponseSchema = {
     },
     probed_at: {
       type: 'string'
+    },
+    raw: {
+      additionalProperties: {
+        type: 'string'
+      },
+      description: 'Raw is the container tag capture.',
+      type: 'object'
     },
     source: {
       $ref: '#/components/schemas/sudoStream_internal_metadata.SourceFields'
@@ -2231,11 +2254,13 @@ export const sudoStream_internal_metadata_PatchRequestSchema = {
 export const sudoStream_internal_metadata_PatchTargetSchema = {
   enum: [
     'override',
+    'library',
     'file'
   ],
   type: 'string',
   'x-enum-varnames': [
     'PatchTargetOverride',
+    'PatchTargetLibrary',
     'PatchTargetFile'
   ]
 } as const;
@@ -2253,6 +2278,31 @@ export const sudoStream_internal_metadata_PersonSchema = {
     },
     order: {
       type: 'integer'
+    }
+  },
+  type: 'object'
+} as const;
+
+export const sudoStream_internal_metadata_SchemaFieldSchema = {
+  properties: {
+    editable: {
+      type: 'boolean'
+    },
+    group: {
+      type: 'string'
+    },
+    key: {
+      type: 'string'
+    },
+    type: {
+      type: 'string'
+    },
+    writable: {
+      items: {
+        type: 'string'
+      },
+      type: 'array',
+      uniqueItems: false
     }
   },
   type: 'object'

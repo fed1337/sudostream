@@ -14,6 +14,31 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+func TestMetadata_Schema(t *testing.T) {
+	if os.Getenv("SUDOSTREAM_DATABASE_URL") == "" {
+		t.Skip("SUDOSTREAM_DATABASE_URL not set")
+	}
+
+	allure.Test(t, "metadata schema is served on the metadata wildcard", func(a *allure.Context) {
+		t := a.T()
+		gin.SetMode(gin.TestMode)
+		ctx := context.Background()
+		router, _, _ := newMetadataTestRouter(t)
+		token := adminAccessToken(ctx, t, router)
+
+		recorder := httptest.NewRecorder()
+		request := httptest.NewRequestWithContext(ctx, http.MethodGet, "/api/metadata/schema", nil)
+		setBearerAuth(request, token)
+		router.ServeHTTP(recorder, request)
+		if recorder.Code != http.StatusOK {
+			t.Fatalf("schema: %d %s", recorder.Code, recorder.Body.String())
+		}
+		if !bytes.Contains(recorder.Body.Bytes(), []byte(`"key":"title"`)) {
+			t.Fatalf("schema body: %s", recorder.Body.String())
+		}
+	})
+}
+
 func TestMetadata_ServiceUnavailable(t *testing.T) {
 	if os.Getenv("SUDOSTREAM_DATABASE_URL") == "" {
 		t.Skip("SUDOSTREAM_DATABASE_URL not set")

@@ -789,6 +789,22 @@ export type SudoStreamInternalMetadataMetadataResponse = {
    * Fields is the canonical effective document. FieldSources names the winning layer per key.
    */
   fields?: SudoStreamInternalMetadataCanonical;
+  /**
+   * FileSize is the probed byte size.
+   */
+  file_size?: number;
+  /**
+   * FileValues holds container values that differ from the effective value.
+   */
+  file_values?: {
+    [key: string]: unknown;
+  };
+  /**
+   * FileWritable is the set of keys this container can store.
+   */
+  file_writable?: {
+    [key: string]: boolean;
+  };
   filename_hint?: SudoStreamInternalMetadataFilenameHint;
   identity_conflict?: boolean;
   /**
@@ -800,6 +816,12 @@ export type SudoStreamInternalMetadataMetadataResponse = {
   overridden_by?: string;
   path?: string;
   probed_at?: string;
+  /**
+   * Raw is the container tag capture.
+   */
+  raw?: {
+    [key: string]: string;
+  };
   source?: SudoStreamInternalMetadataSourceFields;
   uses_metadata_for_display?: boolean;
 };
@@ -811,13 +833,21 @@ export type SudoStreamInternalMetadataPatchRequest = {
   target?: SudoStreamInternalMetadataPatchTarget;
 };
 
-export type SudoStreamInternalMetadataPatchTarget = 'override' | 'file';
+export type SudoStreamInternalMetadataPatchTarget = 'override' | 'library' | 'file';
 
 export type SudoStreamInternalMetadataPerson = {
   character?: string;
   job?: string;
   name?: string;
   order?: number;
+};
+
+export type SudoStreamInternalMetadataSchemaField = {
+  editable?: boolean;
+  group?: string;
+  key?: string;
+  type?: string;
+  writable?: Array<string>;
 };
 
 export type SudoStreamInternalMetadataSearchFacetCount = {
@@ -4104,6 +4134,31 @@ export type DeleteApiMediaByPathResponses = {
 };
 
 export type DeleteApiMediaByPathResponse = DeleteApiMediaByPathResponses[keyof DeleteApiMediaByPathResponses];
+
+export type GetApiMetadataSchemaData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/metadata/schema';
+};
+
+export type GetApiMetadataSchemaErrors = {
+  /**
+   * Service Unavailable
+   */
+  503: InternalHttpapiErrorResponse;
+};
+
+export type GetApiMetadataSchemaError = GetApiMetadataSchemaErrors[keyof GetApiMetadataSchemaErrors];
+
+export type GetApiMetadataSchemaResponses = {
+  /**
+   * OK
+   */
+  200: Array<SudoStreamInternalMetadataSchemaField>;
+};
+
+export type GetApiMetadataSchemaResponse = GetApiMetadataSchemaResponses[keyof GetApiMetadataSchemaResponses];
 
 export type GetApiMetadataByPathData = {
   body?: never;

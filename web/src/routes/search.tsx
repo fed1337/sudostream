@@ -5,7 +5,6 @@ import { useQuery } from "@tanstack/react-query";
 
 import { getApiSearchOptions } from "@/client/@tanstack/react-query.gen";
 import type { SudoStreamInternalMetadataSearchHit } from "@/client/types.gen";
-import { FileInfoDialog } from "@/components/file-info-dialog";
 import { ListPager } from "@/components/list-pager";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -82,7 +81,6 @@ export default function SearchPage() {
   const yearTo = searchParams.get("yearTo") ?? "";
   const libraries = searchParams.getAll("library");
   const fileTypes = searchParams.getAll("fileType");
-  const metaPath = searchParams.get("meta") ?? "";
 
   const searchQuery = useQuery({
     ...getApiSearchOptions({
@@ -504,24 +502,6 @@ export default function SearchPage() {
           <ListPager page={page} total={total} pageSize={MEDIA_PAGE_SIZE} onPageChange={setPage} />
         </>
       )}
-      <FileInfoDialog
-        open={Boolean(metaPath)}
-        path={metaPath}
-        name={items.find((item) => item.path === metaPath)?.title}
-        onOpenChange={(open) => {
-          if (open) {
-            return;
-          }
-          setSearchParams(
-            (prev) => {
-              const next = new URLSearchParams(prev);
-              next.delete("meta");
-              return next;
-            },
-            { replace: true },
-          );
-        }}
-      />
     </div>
   );
 }

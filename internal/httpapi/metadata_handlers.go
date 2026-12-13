@@ -13,6 +13,25 @@ import (
 
 const errMetadataUnavailable = "metadata unavailable"
 
+// GetMetadataSchema returns the dialog field registry.
+//
+//	@Summary		Metadata field schema
+//	@Description	Returns canonical keys, types, groups, and which containers can store each key.
+//	@Tags			media
+//	@Produce		json
+//	@Success		200	{array}		metadata.SchemaField
+//	@Failure		503	{object}	ErrorResponse
+//	@Router			/api/metadata/schema [get]
+func (h *handler) getMetadataSchema(c *gin.Context) {
+	if h.metadata == nil {
+		c.JSON(http.StatusServiceUnavailable, ErrorResponse{Error: errMetadataUnavailable})
+
+		return
+	}
+
+	c.JSON(http.StatusOK, metadata.Schema())
+}
+
 // GetMetadata returns cached metadata for a video file.
 //
 //	@Summary		Get video metadata
@@ -34,6 +53,11 @@ func (h *handler) getMetadata(c *gin.Context) {
 	}
 
 	pathParam := c.Param("path")
+	if pathParam == "/schema" {
+		h.getMetadataSchema(c)
+
+		return
+	}
 	if !h.ensureReadAccess(c, pathParam) {
 		return
 	}

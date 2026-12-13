@@ -1,16 +1,3 @@
-import { getApiSearchSuggest } from "@/client/sdk.gen";
-import type { SudoStreamInternalMetadataSearchHit } from "@/client/types.gen";
-
-export async function fetchSearchSuggestions(
-  query: string,
-): Promise<SudoStreamInternalMetadataSearchHit[]> {
-  const response = await getApiSearchSuggest({ query: { q: query } });
-  if (response.error || !response.data) {
-    throw new Error("search suggest failed");
-  }
-  return response.data.items ?? [];
-}
-
 export function extendedSearchFiltersActive(params: URLSearchParams): boolean {
   return searchFilterKeys.some((key) => params.get(key));
 }

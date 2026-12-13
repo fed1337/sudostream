@@ -36,6 +36,27 @@
     "collapseSidebar": "Collapse sidebar",
     "expandSidebar": "Expand sidebar"
   },
+  "shortcuts": {
+    "title": "Keyboard shortcuts",
+    "description": "Keys for the file list, player, and metadata editor.",
+    "open": "Keyboard shortcuts",
+    "files": "Files",
+    "filesHint": "Click the file list first. These keys do nothing while a text field is focused.",
+    "move": "Move the selection",
+    "extend": "Extend the selection",
+    "openItem": "Open the folder or file",
+    "info": "Open info",
+    "parent": "Parent folder",
+    "delete": "Move to trash",
+    "selectPage": "Select this page",
+    "jump": "Jump to a name",
+    "player": "Player",
+    "skipIntro": "Skip intro, when the button is showing",
+    "metadata": "Metadata",
+    "save": "Save edits",
+    "app": "App",
+    "sidebar": "Toggle the sidebar"
+  },
   "auth": {
     "welcomeBack": "Welcome back",
     "loginDescription": "Sign in with your email or contact the server administrator for an invite.",

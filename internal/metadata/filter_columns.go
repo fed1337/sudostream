@@ -73,7 +73,7 @@ func FilterColumnsFrom(canon Canonical) FilterColumns {
 }
 
 func peopleKeys(canon Canonical) []string {
-	keys := make([]string, 0, len(canon.Cast)+len(canon.Crew))
+	keys := make([]string, 0, len(canon.Cast))
 	for _, person := range canon.Cast {
 		if key := personKey(personRoleCast, person.Name); key != "" {
 			keys = append(keys, key)

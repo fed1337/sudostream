@@ -28,6 +28,7 @@ import { Input } from "@/components/ui/input";
 import { formatFileSize } from "@/lib/media-item";
 import { authenticatedMediaUrl } from "@/lib/media-urls";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { cn } from "@/lib/utils";
 import type { SudoStreamInternalMediafsFolderStats } from "@/client/types.gen";
 
 const columnStorageKey = "sudostream.files.columns";
@@ -138,6 +139,7 @@ export function BrowseFilesTable({
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
   const [focusIndex, setFocusIndex] = useState(-1);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleteItems, setDeleteItems] = useState<MediaItem[]>([]);
   const [deletePending, setDeletePending] = useState(false);
   const [deleteError, setDeleteError] = useState("");
   const typeAhead = useRef({ buffer: "", at: 0 });
@@ -159,8 +161,6 @@ export function BrowseFilesTable({
     (sum, item) => sum + (item.isDir ? 0 : (item.size ?? 0)),
     0,
   );
-  const singleFile =
-    selectedItems.length === 1 && !selectedItems[0]?.isDir ? selectedItems[0] : undefined;
 
   const kindLabel = (kind: string | undefined) => {
     switch (kind) {
@@ -261,12 +261,14 @@ export function BrowseFilesTable({
         id: "actions",
         header: () => <span className="sr-only">{t("browse.actions")}</span>,
         cell: ({ row }) => {
-          if (row.original.isDir) {
+          const item = row.original;
+          const download = item.isDir ? undefined : item.actions?.download;
+          const canDelete = Boolean(item.actions?.canDelete && item.path);
+          if (item.isDir && !canDelete) {
             return null;
           }
-          const download = row.original.actions?.download;
           return (
-            <div className="flex items-center justify-end gap-0.5">
+            <div className="flex items-center justify-end gap-1.5">
               {download ? (
                 <IconTooltip label={t("browse.download")}>
                   <Button variant="ghost" size="icon" className={rowActionClass} asChild>
@@ -280,21 +282,41 @@ export function BrowseFilesTable({
                   </Button>
                 </IconTooltip>
               ) : null}
-              <IconTooltip label={t("browse.info")}>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className={rowActionClass}
-                  aria-label={t("browse.info")}
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    onInfo(row.original);
-                  }}
-                >
-                  <InfoIcon />
-                </Button>
-              </IconTooltip>
+              {item.isDir ? null : (
+                <IconTooltip label={t("browse.info")}>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className={rowActionClass}
+                    aria-label={t("browse.info")}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      onInfo(item);
+                    }}
+                  >
+                    <InfoIcon />
+                  </Button>
+                </IconTooltip>
+              )}
+              {canDelete ? (
+                <IconTooltip label={t("browse.delete")}>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className={cn(rowActionClass, "text-destructive hover:text-destructive")}
+                    aria-label={t("browse.delete")}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      setDeleteItems([item]);
+                      setDeleteOpen(true);
+                    }}
+                  >
+                    <Trash2Icon />
+                  </Button>
+                </IconTooltip>
+              ) : null}
             </div>
           );
         },
@@ -378,7 +400,10 @@ export function BrowseFilesTable({
     }
     if (event.key === "Delete") {
       event.preventDefault();
-      if (selectedItems.length || focused) {
+      const targets =
+        selectedItems.length > 1 ? selectedItems : focused ? [focused] : selectedItems;
+      if (targets.length) {
+        setDeleteItems(targets);
         setDeleteOpen(true);
       }
       return;
@@ -400,14 +425,8 @@ export function BrowseFilesTable({
     }
   };
 
-  const deleteTargets = selectedItems.length
-    ? selectedItems
-    : items[focusIndex]
-      ? [items[focusIndex]]
-      : [];
-
   const confirmDelete = async () => {
-    const paths = deleteTargets.map((item) => rowPath(item)).filter(Boolean);
+    const paths = deleteItems.map((item) => rowPath(item)).filter(Boolean);
     if (!paths.length) {
       return;
     }
@@ -484,32 +503,22 @@ export function BrowseFilesTable({
               })}`
             : ""}
         </p>
-        {selectedItems.length ? (
-          <div className="flex items-center gap-0.5">
-            {singleFile?.actions?.download ? (
-              <IconTooltip label={t("browse.download")}>
-                <Button variant="ghost" size="icon" asChild>
-                  <a
-                    href={authenticatedMediaUrl(singleFile.actions.download)}
-                    aria-label={t("browse.download")}
-                  >
-                    <DownloadIcon />
-                  </a>
-                </Button>
-              </IconTooltip>
-            ) : null}
-            <IconTooltip label={t("browse.delete")}>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                aria-label={t("browse.delete")}
-                onClick={() => setDeleteOpen(true)}
-              >
-                <Trash2Icon />
-              </Button>
-            </IconTooltip>
-          </div>
+        {selectedItems.length > 1 ? (
+          <IconTooltip label={t("browse.delete")}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="text-destructive hover:text-destructive"
+              aria-label={t("browse.delete")}
+              onClick={() => {
+                setDeleteItems(selectedItems);
+                setDeleteOpen(true);
+              }}
+            >
+              <Trash2Icon />
+            </Button>
+          </IconTooltip>
         ) : null}
       </div>
       {deleteError ? <p className="text-sm text-destructive">{deleteError}</p> : null}
@@ -528,12 +537,20 @@ export function BrowseFilesTable({
         }}
         onRowDoubleClick={onOpen}
       />
-      <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+      <AlertDialog
+        open={deleteOpen}
+        onOpenChange={(open) => {
+          setDeleteOpen(open);
+          if (!open) {
+            setDeleteItems([]);
+          }
+        }}
+      >
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>{t("browse.deleteTitle")}</AlertDialogTitle>
             <AlertDialogDescription>
-              {t("browse.deleteDescription", { count: deleteTargets.length })}
+              {t("browse.deleteDescription", { count: deleteItems.length })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

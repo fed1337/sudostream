@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { ColumnDef, RowSelectionState, VisibilityState } from "@tanstack/react-table";
 import { useTranslation } from "react-i18next";
-import { DownloadIcon, InfoIcon, Trash2Icon } from "lucide-react";
+import { DownloadIcon, InfoIcon, PencilIcon, Trash2Icon } from "lucide-react";
 
 import type { MediaItem } from "@/api/media";
 import { deleteMediaBulk } from "@/api/playback";
@@ -30,6 +30,7 @@ import { authenticatedMediaUrl } from "@/lib/media-urls";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import type { SudoStreamInternalMediafsFolderStats } from "@/client/types.gen";
+import { BrowseBulkEdit } from "@/components/browse-bulk-edit";
 
 const columnStorageKey = "sudostream.files.columns";
 const typeAheadResetMs = 500;
@@ -58,12 +59,44 @@ function loadColumnVisibility(): VisibilityState {
     }
     const parsed: unknown = JSON.parse(raw);
     if (!parsed || typeof parsed !== "object") {
-      return {};
+      return { thumbnail: false };
     }
-    return parsed as VisibilityState;
+    const visibility = parsed as VisibilityState;
+    if (visibility.thumbnail === undefined) {
+      visibility.thumbnail = false;
+    }
+    return visibility;
   } catch {
-    return {};
+    return { thumbnail: false };
   }
+}
+
+function LazyThumb({ src, alt }: { src: string; alt: string }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const [visible, setVisible] = useState(false);
+
+  useEffect(() => {
+    const node = ref.current;
+    if (!node || visible) {
+      return;
+    }
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) {
+        setVisible(true);
+        observer.disconnect();
+      }
+    });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [visible]);
+
+  return (
+    <span ref={ref} className="block h-10 w-16 overflow-hidden rounded-sm bg-muted">
+      {visible ? (
+        <img src={authenticatedMediaUrl(src)} alt={alt} className="h-full w-full object-cover" />
+      ) : null}
+    </span>
+  );
 }
 
 function NameFilter({
@@ -142,6 +175,7 @@ export function BrowseFilesTable({
   const [deleteItems, setDeleteItems] = useState<MediaItem[]>([]);
   const [deletePending, setDeletePending] = useState(false);
   const [deleteError, setDeleteError] = useState("");
+  const [bulkOpen, setBulkOpen] = useState(false);
   const typeAhead = useRef({ buffer: "", at: 0 });
 
   useEffect(() => {
@@ -157,6 +191,9 @@ export function BrowseFilesTable({
   }
 
   const selectedItems = items.filter((item) => rowSelection[rowPath(item)]);
+  const videoPaths = selectedItems
+    .filter((item) => !item.isDir && item.kind === "video" && item.path)
+    .map((item) => item.path ?? "");
   const selectedBytes = selectedItems.reduce(
     (sum, item) => sum + (item.isDir ? 0 : (item.size ?? 0)),
     0,
@@ -213,6 +250,17 @@ export function BrowseFilesTable({
             onClick={(event) => event.stopPropagation()}
           />
         ),
+      },
+      {
+        id: "thumbnail",
+        header: () => t("browse.thumbnail"),
+        cell: ({ row }) => {
+          const src = row.original.isDir ? undefined : row.original.actions?.thumbnail;
+          if (!src) {
+            return "—";
+          }
+          return <LazyThumb src={src} alt={row.original.name ?? ""} />;
+        },
       },
       {
         id: "name",
@@ -467,6 +515,7 @@ export function BrowseFilesTable({
             <DropdownMenuContent align="end">
               {(
                 [
+                  ["thumbnail", t("browse.thumbnail")],
                   ["extension", t("browse.extension")],
                   ["kind", t("browse.kind")],
                   ["size", t("browse.size")],
@@ -475,7 +524,11 @@ export function BrowseFilesTable({
               ).map(([id, label]) => (
                 <DropdownMenuCheckboxItem
                   key={id}
-                  checked={columnVisibility[id] !== false}
+                  checked={
+                    id === "thumbnail"
+                      ? columnVisibility[id] === true
+                      : columnVisibility[id] !== false
+                  }
                   onCheckedChange={(checked) =>
                     setColumnVisibility((current) => ({ ...current, [id]: checked === true }))
                   }
@@ -503,25 +556,46 @@ export function BrowseFilesTable({
               })}`
             : ""}
         </p>
-        {selectedItems.length > 1 ? (
-          <IconTooltip label={t("browse.delete")}>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="text-destructive hover:text-destructive"
-              aria-label={t("browse.delete")}
-              onClick={() => {
-                setDeleteItems(selectedItems);
-                setDeleteOpen(true);
-              }}
-            >
-              <Trash2Icon />
-            </Button>
-          </IconTooltip>
-        ) : null}
+        <div className="flex items-center gap-1.5">
+          {videoPaths.length > 1 ? (
+            <IconTooltip label={t("browse.bulkEdit")}>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label={t("browse.bulkEdit")}
+                onClick={() => setBulkOpen(true)}
+              >
+                <PencilIcon />
+              </Button>
+            </IconTooltip>
+          ) : null}
+          {selectedItems.length > 1 ? (
+            <IconTooltip label={t("browse.delete")}>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="text-destructive hover:text-destructive"
+                aria-label={t("browse.delete")}
+                onClick={() => {
+                  setDeleteItems(selectedItems);
+                  setDeleteOpen(true);
+                }}
+              >
+                <Trash2Icon />
+              </Button>
+            </IconTooltip>
+          ) : null}
+        </div>
       </div>
       {deleteError ? <p className="text-sm text-destructive">{deleteError}</p> : null}
+      <BrowseBulkEdit
+        open={bulkOpen}
+        paths={videoPaths}
+        onOpenChange={setBulkOpen}
+        onDone={() => onChanged?.()}
+      />
       <DataTable
         columns={columns}
         data={items}

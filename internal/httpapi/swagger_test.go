@@ -101,6 +101,8 @@ func apiRouteCatalog() []routeKey {
 		{http.MethodPost, "/api/media/delete"},
 		{http.MethodDelete, "/api/media/{path}"},
 		{http.MethodGet, "/api/metadata/schema"},
+		{http.MethodPost, "/api/metadata/bulk"},
+		{http.MethodPost, "/api/metadata/{path}/write-job"},
 		{http.MethodGet, routeMetadataPath},
 		{http.MethodPatch, routeMetadataPath},
 		{http.MethodGet, routeAdminUsers},

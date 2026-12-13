@@ -330,6 +330,7 @@ func initAuthServices( //nolint:funlen // composition root: DB + services wiring
 			Remap:     metadataService,
 		},
 	)
+	metadataService.SetFileWrites(providerService, maintenanceService)
 
 	_, err = accessService.PruneMissingRoots(context.Background(), mediaRoot)
 	if err != nil {

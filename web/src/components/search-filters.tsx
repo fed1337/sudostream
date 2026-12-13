@@ -34,10 +34,14 @@ const chipKeys = [
   "device",
 ] as const;
 
+export type StreamFacets = Partial<Record<"hdr" | "subLang", { value: string; count: number }[]>>;
+
 export function SearchFilters({
+  facets,
   params,
   replaceParams,
 }: {
+  facets?: StreamFacets;
   params: URLSearchParams;
   replaceParams: (mutate: (params: URLSearchParams) => void) => void;
 }) {
@@ -95,6 +99,28 @@ export function SearchFilters({
             replaceParams={replaceParams}
           />
         </div>
+        {(["hdr", "subLang"] as const).map((param) => {
+          const counts = new Map(facets?.[param]?.map(({ value, count }) => [value, count]));
+          const values = new Set([
+            ...(param === "hdr" ? ["hdr10", "hlg", "dovi"] : []),
+            ...counts.keys(),
+            ...params.getAll(param),
+          ]);
+          return values.size ? (
+            <CheckRow
+              key={param}
+              param={param}
+              label={t(`search.filter.${param}`)}
+              params={params}
+              replaceParams={replaceParams}
+              options={[...values].map((value) => ({
+                value,
+                label: `${param === "hdr" ? ({ hdr10: "HDR10", hlg: "HLG", dovi: "Dolby Vision" }[value] ?? value) : value} (${counts.get(value) ?? 0})`,
+                disabled: !counts.get(value) && !params.getAll(param).includes(value),
+              }))}
+            />
+          ) : null;
+        })}
         <CheckRow
           param="resolution"
           label={t("search.filter.resolution")}
@@ -263,7 +289,7 @@ function CheckRow({
 }: {
   param: string;
   label: string;
-  options: Array<{ value: string; label: string }>;
+  options: Array<{ value: string; label: string; disabled?: boolean }>;
   params: URLSearchParams;
   replaceParams: (mutate: (params: URLSearchParams) => void) => void;
 }) {
@@ -275,6 +301,7 @@ function CheckRow({
         <label key={option.value} className="flex items-center gap-2">
           <Checkbox
             checked={selected.has(option.value)}
+            disabled={option.disabled}
             onCheckedChange={() =>
               replaceParams((next) => {
                 const values = new Set(next.getAll(param));

@@ -48,6 +48,10 @@ type PatchProviderSettingsRequest struct {
 	AllowOverrideUserMetadata bool     `json:"allowOverrideUserMetadata"`
 	MetadataApplyMode         string   `json:"metadataApplyMode"`
 	MetadataWriteTarget       string   `json:"metadataWriteTarget"`
+	// Omitted metadata write fields keep their stored values.
+	DialogWriteTarget *string `json:"dialogWriteTarget,omitempty"`
+	AllowFileWrites   *bool   `json:"allowFileWrites,omitempty"`
+	RemuxAsyncMB      *int    `json:"remuxAsyncMb,omitempty"`
 }
 
 // GetLibraryProviders returns provider settings and registry-backed availability.
@@ -122,6 +126,26 @@ func (h *adminHandler) patchLibraryProviders(c *gin.Context) {
 		return
 	}
 
+	current, err := h.providers.GetSettings(c.Request.Context(), library.ID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, ErrorResponse{Error: errLoadProviderSettingsFailed})
+
+		return
+	}
+
+	dialogTarget := current.DialogWriteTarget
+	if body.DialogWriteTarget != nil {
+		dialogTarget = *body.DialogWriteTarget
+	}
+	allowFileWrites := current.AllowFileWrites
+	if body.AllowFileWrites != nil {
+		allowFileWrites = *body.AllowFileWrites
+	}
+	remuxAsyncMB := current.RemuxAsyncMB
+	if body.RemuxAsyncMB != nil {
+		remuxAsyncMB = *body.RemuxAsyncMB
+	}
+
 	settings, err := h.providers.PatchSettings(c.Request.Context(), library.ID, provider.Settings{
 		MetadataProvider:          body.MetadataProvider,
 		PosterProvider:            body.PosterProvider,
@@ -130,6 +154,9 @@ func (h *adminHandler) patchLibraryProviders(c *gin.Context) {
 		AllowOverrideUserMetadata: body.AllowOverrideUserMetadata,
 		MetadataApplyMode:         body.MetadataApplyMode,
 		MetadataWriteTarget:       body.MetadataWriteTarget,
+		DialogWriteTarget:         dialogTarget,
+		AllowFileWrites:           allowFileWrites,
+		RemuxAsyncMB:              remuxAsyncMB,
 	})
 	if err != nil {
 		writeProviderSettingsError(c, err)
@@ -197,6 +224,7 @@ func writeProviderSettingsError(c *gin.Context, err error) {
 		errors.Is(err, provider.ErrInvalidSubtitleProvider),
 		errors.Is(err, provider.ErrInvalidApplyMode),
 		errors.Is(err, provider.ErrInvalidWriteTarget),
+		errors.Is(err, provider.ErrInvalidRemuxThreshold),
 		errors.Is(err, provider.ErrInvalidSubtitleLanguage),
 		errors.Is(err, provider.ErrSubtitleLanguagesRequired):
 		c.JSON(http.StatusBadRequest, ErrorResponse{Error: err.Error()})

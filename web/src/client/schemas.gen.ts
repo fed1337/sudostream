@@ -825,6 +825,9 @@ export const internal_httpapi_SearchResponseSchema = {
     offset: {
       type: 'integer'
     },
+    suggestion: {
+      type: 'string'
+    },
     total: {
       type: 'integer'
     }
@@ -1206,6 +1209,22 @@ export const internal_httpapi_WatchTogetherRoomSchema = {
     },
     streamUrl: {
       type: 'string'
+    }
+  },
+  type: 'object'
+} as const;
+
+export const internal_httpapi_metadataBulkRequestSchema = {
+  properties: {
+    patch: {
+      $ref: '#/components/schemas/sudoStream_internal_metadata.PatchRequest'
+    },
+    paths: {
+      items: {
+        type: 'string'
+      },
+      type: 'array',
+      uniqueItems: false
     }
   },
   type: 'object'
@@ -1990,6 +2009,38 @@ export const sudoStream_internal_mediafs_TrashTreeEntrySchema = {
   type: 'object'
 } as const;
 
+export const sudoStream_internal_metadata_BulkFailureSchema = {
+  properties: {
+    error: {
+      type: 'string'
+    },
+    path: {
+      type: 'string'
+    }
+  },
+  type: 'object'
+} as const;
+
+export const sudoStream_internal_metadata_BulkResultSchema = {
+  properties: {
+    failed: {
+      items: {
+        $ref: '#/components/schemas/sudoStream_internal_metadata.BulkFailure'
+      },
+      type: 'array',
+      uniqueItems: false
+    },
+    ok: {
+      items: {
+        type: 'string'
+      },
+      type: 'array',
+      uniqueItems: false
+    }
+  },
+  type: 'object'
+} as const;
+
 export const sudoStream_internal_metadata_CanonicalSchema = {
   properties: {
     absolute_episode: {
@@ -2021,7 +2072,23 @@ export const sudoStream_internal_metadata_CanonicalSchema = {
       type: 'array',
       uniqueItems: false
     },
+    chapters: {
+      items: {
+        $ref: '#/components/schemas/sudoStream_internal_metadata.MediaChapter'
+      },
+      type: 'array',
+      uniqueItems: false
+    },
     collection: {
+      type: 'string'
+    },
+    color_primaries: {
+      type: 'string'
+    },
+    color_space: {
+      type: 'string'
+    },
+    color_transfer: {
       type: 'string'
     },
     comment: {
@@ -2029,6 +2096,9 @@ export const sudoStream_internal_metadata_CanonicalSchema = {
     },
     composer: {
       type: 'string'
+    },
+    container_start: {
+      type: 'number'
     },
     content_rating: {
       type: 'string'
@@ -2124,6 +2194,9 @@ export const sudoStream_internal_metadata_CanonicalSchema = {
     part_total: {
       type: 'integer'
     },
+    pix_fmt: {
+      type: 'string'
+    },
     recorded_at: {
       type: 'string'
     },
@@ -2145,6 +2218,13 @@ export const sudoStream_internal_metadata_CanonicalSchema = {
     sort_title: {
       type: 'string'
     },
+    streams: {
+      items: {
+        $ref: '#/components/schemas/sudoStream_internal_metadata.MediaStream'
+      },
+      type: 'array',
+      uniqueItems: false
+    },
     studios: {
       items: {
         type: 'string'
@@ -2163,6 +2243,9 @@ export const sudoStream_internal_metadata_CanonicalSchema = {
     },
     video_codec: {
       type: 'string'
+    },
+    video_stream_count: {
+      type: 'integer'
     },
     width: {
       type: 'integer'
@@ -2198,6 +2281,90 @@ export const sudoStream_internal_metadata_FilenameHintSchema = {
       type: 'integer'
     },
     season: {
+      type: 'integer'
+    }
+  },
+  type: 'object'
+} as const;
+
+export const sudoStream_internal_metadata_MediaChapterSchema = {
+  properties: {
+    end: {
+      type: 'number'
+    },
+    start: {
+      type: 'number'
+    },
+    title: {
+      type: 'string'
+    }
+  },
+  type: 'object'
+} as const;
+
+export const sudoStream_internal_metadata_MediaStreamSchema = {
+  properties: {
+    bit_depth: {
+      type: 'integer'
+    },
+    channels: {
+      type: 'integer'
+    },
+    codec: {
+      type: 'string'
+    },
+    color_primaries: {
+      type: 'string'
+    },
+    color_space: {
+      type: 'string'
+    },
+    color_transfer: {
+      type: 'string'
+    },
+    commentary: {
+      type: 'boolean'
+    },
+    default: {
+      type: 'boolean'
+    },
+    forced: {
+      type: 'boolean'
+    },
+    fps: {
+      type: 'string'
+    },
+    hdr: {
+      type: 'string'
+    },
+    hearing_impaired: {
+      type: 'boolean'
+    },
+    height: {
+      type: 'integer'
+    },
+    index: {
+      type: 'integer'
+    },
+    language: {
+      type: 'string'
+    },
+    layout: {
+      type: 'string'
+    },
+    pix_fmt: {
+      type: 'string'
+    },
+    profile: {
+      type: 'string'
+    },
+    title: {
+      type: 'string'
+    },
+    type: {
+      type: 'string'
+    },
+    width: {
       type: 'integer'
     }
   },
@@ -2291,6 +2458,13 @@ export const sudoStream_internal_metadata_PatchRequestSchema = {
     },
     target: {
       $ref: '#/components/schemas/sudoStream_internal_metadata.PatchTarget'
+    },
+    tracks: {
+      items: {
+        $ref: '#/components/schemas/sudoStream_internal_metadata.TrackEdit'
+      },
+      type: 'array',
+      uniqueItems: false
     }
   },
   type: 'object'
@@ -2374,6 +2548,13 @@ export const sudoStream_internal_metadata_SearchFacetsSchema = {
       type: 'array',
       uniqueItems: false
     },
+    hdr: {
+      items: {
+        $ref: '#/components/schemas/sudoStream_internal_metadata.SearchFacetCount'
+      },
+      type: 'array',
+      uniqueItems: false
+    },
     kind: {
       items: {
         $ref: '#/components/schemas/sudoStream_internal_metadata.SearchFacetCount'
@@ -2389,6 +2570,13 @@ export const sudoStream_internal_metadata_SearchFacetsSchema = {
       uniqueItems: false
     },
     libraryType: {
+      items: {
+        $ref: '#/components/schemas/sudoStream_internal_metadata.SearchFacetCount'
+      },
+      type: 'array',
+      uniqueItems: false
+    },
+    subLang: {
       items: {
         $ref: '#/components/schemas/sudoStream_internal_metadata.SearchFacetCount'
       },
@@ -2475,6 +2663,27 @@ export const sudoStream_internal_metadata_SourceFieldsSchema = {
   type: 'object'
 } as const;
 
+export const sudoStream_internal_metadata_TrackEditSchema = {
+  properties: {
+    default: {
+      type: 'boolean'
+    },
+    forced: {
+      type: 'boolean'
+    },
+    index: {
+      type: 'integer'
+    },
+    language: {
+      type: 'string'
+    },
+    title: {
+      type: 'string'
+    }
+  },
+  type: 'object'
+} as const;
+
 export const sudoStream_internal_metadata_VideoFieldsSchema = {
   properties: {
     actors: {
@@ -2500,14 +2709,50 @@ export const sudoStream_internal_metadata_VideoFieldsSchema = {
     bitrate: {
       type: 'integer'
     },
+    cast: {
+      items: {
+        $ref: '#/components/schemas/sudoStream_internal_metadata.Person'
+      },
+      type: 'array',
+      uniqueItems: false
+    },
+    chapters: {
+      items: {
+        $ref: '#/components/schemas/sudoStream_internal_metadata.MediaChapter'
+      },
+      type: 'array',
+      uniqueItems: false
+    },
+    collection: {
+      type: 'string'
+    },
+    color_primaries: {
+      type: 'string'
+    },
+    color_space: {
+      type: 'string'
+    },
+    color_transfer: {
+      type: 'string'
+    },
     composer: {
       type: 'string'
+    },
+    container_start: {
+      type: 'number'
     },
     content_rating: {
       type: 'string'
     },
     country: {
       type: 'string'
+    },
+    crew: {
+      items: {
+        $ref: '#/components/schemas/sudoStream_internal_metadata.Person'
+      },
+      type: 'array',
+      uniqueItems: false
     },
     description: {
       type: 'string'
@@ -2561,6 +2806,9 @@ export const sudoStream_internal_metadata_VideoFieldsSchema = {
     original_title: {
       type: 'string'
     },
+    pix_fmt: {
+      type: 'string'
+    },
     producers: {
       items: {
         type: 'string'
@@ -2579,6 +2827,13 @@ export const sudoStream_internal_metadata_VideoFieldsSchema = {
     },
     sort_title: {
       type: 'string'
+    },
+    streams: {
+      items: {
+        $ref: '#/components/schemas/sudoStream_internal_metadata.MediaStream'
+      },
+      type: 'array',
+      uniqueItems: false
     },
     studio: {
       type: 'string'
@@ -2604,6 +2859,9 @@ export const sudoStream_internal_metadata_VideoFieldsSchema = {
     },
     video_codec: {
       type: 'string'
+    },
+    video_stream_count: {
+      type: 'integer'
     },
     width: {
       type: 'integer'

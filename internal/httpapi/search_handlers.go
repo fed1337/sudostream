@@ -15,11 +15,12 @@ import (
 
 // SearchResponse is GET /api/search.
 type SearchResponse struct {
-	Items  []metadata.SearchHit  `json:"items"`
-	Total  int                   `json:"total"`
-	Limit  int                   `json:"limit"`
-	Offset int                   `json:"offset"`
-	Facets metadata.SearchFacets `json:"facets"`
+	Items      []metadata.SearchHit  `json:"items"`
+	Total      int                   `json:"total"`
+	Limit      int                   `json:"limit"`
+	Offset     int                   `json:"offset"`
+	Facets     metadata.SearchFacets `json:"facets"`
+	Suggestion string                `json:"suggestion,omitempty"`
 }
 
 // Search indexed videos by filename and metadata.
@@ -43,6 +44,8 @@ type SearchResponse struct {
 //	@Param			resolution		query		[]string	false	"sd, 720p, 1080p, 4k"
 //	@Param			codec			query		[]string	false	"Video codec"
 //	@Param			audioLang		query		[]string	false	"Audio language"
+//	@Param			subLang			query		[]string	false	"Subtitle language"
+//	@Param			hdr				query		[]string	false	"hdr10, hlg, dovi"
 //	@Param			duration		query		string		false	"lt30, 30-60, 60-120, gt120"
 //	@Param			added			query		string		false	"7d, 30d, 90d, 1y (indexed_at)"
 //	@Param			person			query		[]string	false	"Person name"
@@ -103,11 +106,12 @@ func (h *handler) searchMedia(c *gin.Context) {
 
 	normalized := mediafs.NormalizePageOpts(mediafs.PageOpts{Limit: opts.Limit, Offset: opts.Offset})
 	c.JSON(http.StatusOK, SearchResponse{
-		Items:  page.Hits,
-		Total:  page.Total,
-		Limit:  normalized.Limit,
-		Offset: normalized.Offset,
-		Facets: page.Facets,
+		Items:      page.Hits,
+		Total:      page.Total,
+		Limit:      normalized.Limit,
+		Offset:     normalized.Offset,
+		Facets:     page.Facets,
+		Suggestion: page.Suggestion,
 	})
 }
 
@@ -137,27 +141,29 @@ func parseSearchOptions(c *gin.Context) metadata.SearchOptions {
 
 func parseSearchFilters(c *gin.Context) metadata.SearchFilters {
 	return metadata.SearchFilters{
-		Genres:       foldQueryList(c.QueryArray("genre")),
-		Resolutions:  c.QueryArray("resolution"),
-		VideoCodecs:  foldQueryList(c.QueryArray("codec")),
-		AudioLangs:   foldQueryList(c.QueryArray("audioLang")),
-		Duration:     c.Query("duration"),
-		Added:        c.Query("added"),
-		People:       foldQueryList(c.QueryArray("person")),
-		PersonRole:   c.Query("role"),
-		Collections:  foldQueryList(c.QueryArray("collection")),
-		Networks:     foldQueryList(c.QueryArray("network")),
-		Studios:      foldQueryList(c.QueryArray("studio")),
-		Countries:    foldQueryList(c.QueryArray("country")),
-		Ratings:      foldQueryList(c.QueryArray("rating")),
-		RecordedFrom: c.Query("recordedFrom"),
-		RecordedTo:   c.Query("recordedTo"),
-		Devices:      foldQueryList(c.QueryArray("device")),
-		Meta:         c.QueryArray("meta"),
-		SizeMin:      parseOptionalInt64(c.Query("sizeMin")),
-		SizeMax:      parseOptionalInt64(c.Query("sizeMax")),
-		Watch:        c.Query("watch"),
-		Favorite:     c.Query("favorite") == "1" || c.Query("favorite") == "true",
+		Genres:        foldQueryList(c.QueryArray("genre")),
+		Resolutions:   c.QueryArray("resolution"),
+		VideoCodecs:   foldQueryList(c.QueryArray("codec")),
+		AudioLangs:    foldQueryList(c.QueryArray("audioLang")),
+		SubtitleLangs: foldQueryList(c.QueryArray("subLang")),
+		HDR:           foldQueryList(c.QueryArray("hdr")),
+		Duration:      c.Query("duration"),
+		Added:         c.Query("added"),
+		People:        foldQueryList(c.QueryArray("person")),
+		PersonRole:    c.Query("role"),
+		Collections:   foldQueryList(c.QueryArray("collection")),
+		Networks:      foldQueryList(c.QueryArray("network")),
+		Studios:       foldQueryList(c.QueryArray("studio")),
+		Countries:     foldQueryList(c.QueryArray("country")),
+		Ratings:       foldQueryList(c.QueryArray("rating")),
+		RecordedFrom:  c.Query("recordedFrom"),
+		RecordedTo:    c.Query("recordedTo"),
+		Devices:       foldQueryList(c.QueryArray("device")),
+		Meta:          c.QueryArray("meta"),
+		SizeMin:       parseOptionalInt64(c.Query("sizeMin")),
+		SizeMax:       parseOptionalInt64(c.Query("sizeMax")),
+		Watch:         c.Query("watch"),
+		Favorite:      c.Query("favorite") == "1" || c.Query("favorite") == "true",
 	}
 }
 

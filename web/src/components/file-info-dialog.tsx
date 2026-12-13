@@ -6,7 +6,8 @@ import { useSearchParams } from "react-router";
 import { RotateCcwIcon } from "lucide-react";
 import { z } from "zod";
 
-import type { MetadataResponse, VideoFields } from "@/api/metadata";
+import type { MetadataResponse, TrackEdit, VideoFields } from "@/api/metadata";
+import type { SudoStreamInternalMetadataMediaStream } from "@/client/types.gen";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -312,6 +313,7 @@ export function MetadataDialog({ open, path, name, onOpenChange }: MetadataDialo
   const [editing, setEditing] = useState(false);
   const [showEmpty, setShowEmpty] = useState(false);
   const [target, setTarget] = useState<"library" | "file">("library");
+  const [trackDrafts, setTrackDrafts] = useState<TrackDraft[]>([]);
 
   useEffect(() => {
     setEditing(false);
@@ -381,8 +383,10 @@ export function MetadataDialog({ open, path, name, onOpenChange }: MetadataDialo
       }
       fields[field.key] = raw;
     }
+    const tracks =
+      target === "file" ? changedTracks(metadata?.effective?.streams, trackDrafts) : undefined;
     patch.mutate(
-      { target, fields },
+      { target, fields, tracks },
       {
         onSuccess: () => {
           setEditing(false);
@@ -476,6 +480,12 @@ export function MetadataDialog({ open, path, name, onOpenChange }: MetadataDialo
                   </CollapsibleContent>
                 </Collapsible>
               ) : null}
+              <TrackSection
+                editing={editing && target === "file"}
+                streams={metadata.effective?.streams}
+                drafts={trackDrafts}
+                onChange={setTrackDrafts}
+              />
               {!editing ? (
                 <label className="flex items-center gap-2 text-sm text-muted-foreground md:text-base">
                   <Checkbox
@@ -516,7 +526,14 @@ export function MetadataDialog({ open, path, name, onOpenChange }: MetadataDialo
                 {t("metadata.save")}
               </Button>
             ) : (
-              <Button type="button" onClick={() => setEditing(true)} disabled={!metadata}>
+              <Button
+                type="button"
+                onClick={() => {
+                  setTrackDrafts(trackDraftsFrom(metadata?.effective?.streams));
+                  setEditing(true);
+                }}
+                disabled={!metadata}
+              >
                 {t("metadata.edit")}
               </Button>
             )}
@@ -548,7 +565,11 @@ function DialogRow({
   onReset: () => void;
 }) {
   const { t } = useTranslation();
-  const value = displayFieldValue(field.key, metadata.effective?.[field.key]);
+  const rawValue =
+    field.key === "actors" && metadata.fields?.cast?.length
+      ? metadata.fields.cast
+      : metadata.effective?.[field.key];
+  const value = displayFieldValue(field.key, rawValue);
   const fileLine = fileValueFor(metadata, field.key);
   const source = sourceFor(metadata, field.key);
   const origin = originLabel(source, t);
@@ -650,5 +671,139 @@ export function MetadataDialogHost() {
         );
       }}
     />
+  );
+}
+
+type TrackDraft = {
+  index: number;
+  type: string;
+  title: string;
+  language: string;
+  defaultOn: boolean;
+  forced: boolean;
+};
+
+function trackDraftsFrom(
+  streams: SudoStreamInternalMetadataMediaStream[] | undefined,
+): TrackDraft[] {
+  return (streams ?? []).map((stream) => ({
+    index: stream.index ?? 0,
+    type: stream.type ?? "",
+    title: stream.title ?? "",
+    language: stream.language ?? "",
+    defaultOn: Boolean(stream.default),
+    forced: Boolean(stream.forced),
+  }));
+}
+
+function changedTracks(
+  streams: SudoStreamInternalMetadataMediaStream[] | undefined,
+  drafts: TrackDraft[],
+): TrackEdit[] | undefined {
+  const edits: TrackEdit[] = [];
+  for (const draft of drafts) {
+    const original = (streams ?? []).find((stream) => stream.index === draft.index);
+    if (!original) {
+      continue;
+    }
+    const same =
+      (original.title ?? "") === draft.title &&
+      (original.language ?? "") === draft.language &&
+      Boolean(original.default) === draft.defaultOn &&
+      Boolean(original.forced) === draft.forced;
+    if (same) {
+      continue;
+    }
+    edits.push({
+      index: draft.index,
+      title: draft.title,
+      language: draft.language,
+      default: draft.defaultOn,
+      forced: draft.forced,
+    });
+  }
+
+  return edits.length ? edits : undefined;
+}
+
+function TrackSection({
+  editing,
+  streams,
+  drafts,
+  onChange,
+}: {
+  editing: boolean;
+  streams?: SudoStreamInternalMetadataMediaStream[];
+  drafts: TrackDraft[];
+  onChange: (drafts: TrackDraft[]) => void;
+}) {
+  const { t } = useTranslation();
+  if (!streams?.length) {
+    return null;
+  }
+  if (!editing) {
+    return (
+      <div className="flex flex-col gap-1">
+        <p className="font-medium">{t("metadata.tracks")}</p>
+        {streams.map((stream) => (
+          <p key={stream.index} className="text-muted-foreground">
+            {[stream.type, stream.language, stream.title].filter(Boolean).join(" · ") || "—"}
+          </p>
+        ))}
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="font-medium">{t("metadata.tracks")}</p>
+      {drafts.map((draft, index) => (
+        <div key={draft.index} className="grid gap-2 md:grid-cols-[6rem_1fr_1fr_auto_auto]">
+          <span className="self-center text-muted-foreground">{draft.type || draft.index}</span>
+          <Input
+            value={draft.language}
+            aria-label={t("metadata.trackLanguage")}
+            placeholder={t("metadata.trackLanguage")}
+            onChange={(event) => {
+              const next = drafts.slice();
+              next[index] = { ...draft, language: event.target.value };
+              onChange(next);
+            }}
+          />
+          <Input
+            value={draft.title}
+            aria-label={t("metadata.trackTitle")}
+            placeholder={t("metadata.trackTitle")}
+            onChange={(event) => {
+              const next = drafts.slice();
+              next[index] = { ...draft, title: event.target.value };
+              onChange(next);
+            }}
+          />
+          <label className="flex items-center gap-2">
+            <Checkbox
+              checked={draft.defaultOn}
+              onCheckedChange={(checked) => {
+                const next = drafts.slice();
+                next[index] = { ...draft, defaultOn: checked === true };
+                onChange(next);
+              }}
+            />
+            {t("metadata.trackDefault")}
+          </label>
+          <label className="flex items-center gap-2">
+            <Checkbox
+              checked={draft.forced}
+              onCheckedChange={(checked) => {
+                const next = drafts.slice();
+                next[index] = { ...draft, forced: checked === true };
+                onChange(next);
+              }}
+            />
+            {t("metadata.trackForced")}
+          </label>
+        </div>
+      ))}
+    </div>
   );
 }

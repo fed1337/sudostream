@@ -22,6 +22,8 @@ catalog_season,
 catalog_episode,
 catalog_episode_title,
 indexed_at,
+array_to_json(filter_hdr) AS hdr,
+array_to_json(filter_subtitle_languages) AS subtitle_langs,
 LEFT(COALESCE(
     NULLIF(effective_fields->>'description', ''),
     NULLIF(override_fields->>'description', ''),
@@ -38,6 +40,8 @@ END AS duration_seconds,
 `
 
 type searchScanRow struct {
+	HDR             []string `gorm:"column:hdr;serializer:json"`
+	SubtitleLangs   []string `gorm:"column:subtitle_langs;serializer:json"`
 	LibraryID       string
 	RelPath         string
 	DisplayName     string `gorm:"column:catalog_display_name"`
@@ -104,8 +108,32 @@ func (s *Store) searchBase(ctx context.Context, query metadata.SearchQuery, tsQu
 	if query.Filters.TitleOnly {
 		base = applyTitleMatch(base, query.Tokens)
 	}
+	base = applyQuerySyntax(base, query)
 
 	return applySearchFilters(base, query.Filters)
+}
+
+func queryHasMatch(query metadata.SearchQuery) bool {
+	return len(query.Tokens) > 0 || len(query.Phrases) > 0 || query.Season != nil || query.Episode != nil
+}
+
+func applyQuerySyntax(base *gorm.DB, query metadata.SearchQuery) *gorm.DB {
+	for _, phrase := range query.Phrases {
+		pattern := "%" + metadata.EscapeILIKEToken(phrase) + "%"
+		base = base.Where("search_document ILIKE ? ESCAPE '\\'", pattern)
+	}
+	for _, token := range query.Exclude {
+		pattern := "%" + metadata.EscapeILIKEToken(token) + "%"
+		base = base.Where("NOT (search_document ILIKE ? ESCAPE '\\')", pattern)
+	}
+	if query.Season != nil {
+		base = base.Where("catalog_season = ?", *query.Season)
+	}
+	if query.Episode != nil {
+		base = base.Where("catalog_episode = ?", *query.Episode)
+	}
+
+	return base
 }
 
 func applyTokenMatch(base *gorm.DB, tokens []string, tsQuery string) *gorm.DB {
@@ -167,6 +195,8 @@ func episodeScoreSQL(tsQuery string) (string, []any) {
 
 func scanToMatch(row searchScanRow) metadata.SearchMatch {
 	match := metadata.SearchMatch{
+		HDR:             row.HDR,
+		SubtitleLangs:   row.SubtitleLangs,
 		LibraryID:       row.LibraryID,
 		RelPath:         row.RelPath,
 		DisplayName:     row.DisplayName,

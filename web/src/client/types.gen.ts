@@ -305,6 +305,7 @@ export type InternalHttpapiSearchResponse = {
   items?: Array<SudoStreamInternalMetadataSearchHit>;
   limit?: number;
   offset?: number;
+  suggestion?: string;
   total?: number;
 };
 
@@ -444,6 +445,11 @@ export type InternalHttpapiWatchTogetherRoom = {
   playhead?: SudoStreamInternalTogetherPlayhead;
   status?: string;
   streamUrl?: string;
+};
+
+export type InternalHttpapiMetadataBulkRequest = {
+  patch?: SudoStreamInternalMetadataPatchRequest;
+  paths?: Array<string>;
 };
 
 export type SudoStreamInternalAccessGrantInput = {
@@ -728,6 +734,16 @@ export type SudoStreamInternalMediafsTrashTreeEntry = {
   size?: number;
 };
 
+export type SudoStreamInternalMetadataBulkFailure = {
+  error?: string;
+  path?: string;
+};
+
+export type SudoStreamInternalMetadataBulkResult = {
+  failed?: Array<SudoStreamInternalMetadataBulkFailure>;
+  ok?: Array<string>;
+};
+
 export type SudoStreamInternalMetadataCanonical = {
   absolute_episode?: number;
   air_date?: string;
@@ -736,9 +752,14 @@ export type SudoStreamInternalMetadataCanonical = {
   audio_languages?: Array<string>;
   bitrate?: number;
   cast?: Array<SudoStreamInternalMetadataPerson>;
+  chapters?: Array<SudoStreamInternalMetadataMediaChapter>;
   collection?: string;
+  color_primaries?: string;
+  color_space?: string;
+  color_transfer?: string;
   comment?: string;
   composer?: string;
+  container_start?: number;
   content_rating?: string;
   copyright?: string;
   countries?: Array<string>;
@@ -765,6 +786,7 @@ export type SudoStreamInternalMetadataCanonical = {
   original_title?: string;
   part?: number;
   part_total?: number;
+  pix_fmt?: string;
   recorded_at?: string;
   release_date?: string;
   schema_version?: number;
@@ -772,11 +794,13 @@ export type SudoStreamInternalMetadataCanonical = {
   show?: string;
   sort_show?: string;
   sort_title?: string;
+  streams?: Array<SudoStreamInternalMetadataMediaStream>;
   studios?: Array<string>;
   synopsis?: string;
   tagline?: string;
   title?: string;
   video_codec?: string;
+  video_stream_count?: number;
   width?: number;
   year?: number;
 };
@@ -791,6 +815,36 @@ export type SudoStreamInternalMetadataExternalIds = {
 export type SudoStreamInternalMetadataFilenameHint = {
   episode?: number;
   season?: number;
+};
+
+export type SudoStreamInternalMetadataMediaChapter = {
+  end?: number;
+  start?: number;
+  title?: string;
+};
+
+export type SudoStreamInternalMetadataMediaStream = {
+  bit_depth?: number;
+  channels?: number;
+  codec?: string;
+  color_primaries?: string;
+  color_space?: string;
+  color_transfer?: string;
+  commentary?: boolean;
+  default?: boolean;
+  forced?: boolean;
+  fps?: string;
+  hdr?: string;
+  hearing_impaired?: boolean;
+  height?: number;
+  index?: number;
+  language?: string;
+  layout?: string;
+  pix_fmt?: string;
+  profile?: string;
+  title?: string;
+  type?: string;
+  width?: number;
 };
 
 export type SudoStreamInternalMetadataMetadataResponse = {
@@ -845,6 +899,7 @@ export type SudoStreamInternalMetadataPatchRequest = {
     [key: string]: SudoStreamInternalMetadataJsonValue;
   };
   target?: SudoStreamInternalMetadataPatchTarget;
+  tracks?: Array<SudoStreamInternalMetadataTrackEdit>;
 };
 
 export type SudoStreamInternalMetadataPatchTarget = 'override' | 'library' | 'file';
@@ -871,9 +926,11 @@ export type SudoStreamInternalMetadataSearchFacetCount = {
 
 export type SudoStreamInternalMetadataSearchFacets = {
   fileType?: Array<SudoStreamInternalMetadataSearchFacetCount>;
+  hdr?: Array<SudoStreamInternalMetadataSearchFacetCount>;
   kind?: Array<SudoStreamInternalMetadataSearchFacetCount>;
   library?: Array<SudoStreamInternalMetadataSearchFacetCount>;
   libraryType?: Array<SudoStreamInternalMetadataSearchFacetCount>;
+  subLang?: Array<SudoStreamInternalMetadataSearchFacetCount>;
 };
 
 export type SudoStreamInternalMetadataSearchHit = {
@@ -902,15 +959,31 @@ export type SudoStreamInternalMetadataSourceFields = {
   override?: SudoStreamInternalMetadataVideoFields;
 };
 
+export type SudoStreamInternalMetadataTrackEdit = {
+  default?: boolean;
+  forced?: boolean;
+  index?: number;
+  language?: string;
+  title?: string;
+};
+
 export type SudoStreamInternalMetadataVideoFields = {
   actors?: Array<string>;
   audio_channels?: number;
   audio_codec?: string;
   audio_languages?: Array<string>;
   bitrate?: number;
+  cast?: Array<SudoStreamInternalMetadataPerson>;
+  chapters?: Array<SudoStreamInternalMetadataMediaChapter>;
+  collection?: string;
+  color_primaries?: string;
+  color_space?: string;
+  color_transfer?: string;
   composer?: string;
+  container_start?: number;
   content_rating?: string;
   country?: string;
+  crew?: Array<SudoStreamInternalMetadataPerson>;
   description?: string;
   directors?: Array<string>;
   duration_seconds?: number;
@@ -931,11 +1004,13 @@ export type SudoStreamInternalMetadataVideoFields = {
    */
   movie_hash?: string;
   original_title?: string;
+  pix_fmt?: string;
   producers?: Array<string>;
   release_date?: string;
   season?: number;
   show?: string;
   sort_title?: string;
+  streams?: Array<SudoStreamInternalMetadataMediaStream>;
   studio?: string;
   tags?: Array<string>;
   title?: string;
@@ -943,6 +1018,7 @@ export type SudoStreamInternalMetadataVideoFields = {
   tvdb_id?: string;
   tvmaze_id?: string;
   video_codec?: string;
+  video_stream_count?: number;
   width?: number;
   writers?: Array<string>;
   year?: number;
@@ -4181,6 +4257,38 @@ export type DeleteApiMediaByPathResponses = {
 
 export type DeleteApiMediaByPathResponse = DeleteApiMediaByPathResponses[keyof DeleteApiMediaByPathResponses];
 
+export type PostApiMetadataBulkData = {
+  /**
+   * Paths and patch
+   */
+  body: InternalHttpapiMetadataBulkRequest;
+  path?: never;
+  query?: never;
+  url: '/api/metadata/bulk';
+};
+
+export type PostApiMetadataBulkErrors = {
+  /**
+   * Bad Request
+   */
+  400: InternalHttpapiErrorResponse;
+  /**
+   * Unauthorized
+   */
+  401: InternalHttpapiErrorResponse;
+};
+
+export type PostApiMetadataBulkError = PostApiMetadataBulkErrors[keyof PostApiMetadataBulkErrors];
+
+export type PostApiMetadataBulkResponses = {
+  /**
+   * OK
+   */
+  200: SudoStreamInternalMetadataBulkResult;
+};
+
+export type PostApiMetadataBulkResponse = PostApiMetadataBulkResponses[keyof PostApiMetadataBulkResponses];
+
 export type GetApiMetadataSchemaData = {
   body?: never;
   path?: never;
@@ -4615,6 +4723,14 @@ export type GetApiSearchData = {
      * Audio language
      */
     audioLang?: Array<string>;
+    /**
+     * Subtitle language
+     */
+    subLang?: Array<string>;
+    /**
+     * hdr10, hlg, dovi
+     */
+    hdr?: Array<string>;
     /**
      * lt30, 30-60, 60-120, gt120
      */

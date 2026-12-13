@@ -267,6 +267,7 @@ func RegisterRoutes(
 		api.POST("/media/delete", mediaHandler.deleteMediaBulk)
 		api.DELETE("/media/*path", mediaHandler.deleteMedia)
 		// schema is served by getMetadata: Gin cannot register /metadata/schema beside /metadata/*path.
+		api.POST("/metadata/*path", mediaHandler.postMetadata)
 		api.GET("/metadata/*path", mediaHandler.getMetadata)
 		api.PATCH("/metadata/*path", mediaHandler.patchMetadata)
 	}

@@ -579,6 +579,58 @@ func TestService_GetAndPatchOverride(t *testing.T) {
 	)
 }
 
+func TestService_PatchMany(t *testing.T) {
+	t.Parallel()
+
+	allure.Test(t, "bulk patch applies an override and rejects an empty list", func(a *allure.Context) {
+		t := a.T()
+		title := "Embedded"
+		repo := &memoryRepository{rows: map[string]Row{
+			"lib-1|series/Demo/S01E01.mkv": {
+				LibraryID: testLibraryID,
+				RelPath:   "series/Demo/S01E01.mkv",
+				Original:  VideoFields{Title: &title},
+			},
+		}}
+		service := &Service{
+			access: &memoryAccess{
+				libraries: []access.Library{{
+					ID: testLibraryID, RelPath: testLibrarySlug, Type: access.LibraryTypeSeries,
+				}},
+			},
+			store: repo,
+		}
+
+		_, err := service.PatchMany(context.Background(), nil, PatchRequest{Target: PatchTargetOverride}, "user-1")
+		if !errors.Is(err, ErrInvalidPatchValue) {
+			t.Fatalf("empty list: %v", err)
+		}
+
+		var missing *Service
+		_, err = missing.PatchMany(context.Background(), []string{"series/a.mkv"}, PatchRequest{Target: PatchTargetOverride}, "user-1")
+		if !errors.Is(err, ErrServiceUnavailable) {
+			t.Fatalf("nil service: %v", err)
+		}
+
+		result, err := service.PatchMany(context.Background(), []string{
+			"series/Demo/S01E01.mkv",
+			"notes.txt",
+		}, PatchRequest{
+			Target: PatchTargetOverride,
+			Fields: map[string]*jsonValue{fieldTitle: {raw: "Bulk"}},
+		}, "user-1")
+		if err != nil {
+			t.Fatalf("patch many: %v", err)
+		}
+		if len(result.OK) != 1 || result.OK[0] != "series/Demo/S01E01.mkv" {
+			t.Fatalf("ok=%v", result.OK)
+		}
+		if len(result.Failed) != 1 || result.Failed[0].Error != "invalid path" {
+			t.Fatalf("failed=%v", result.Failed)
+		}
+	})
+}
+
 func TestService_PatchFileTargetRejected(t *testing.T) {
 	t.Parallel()
 
@@ -854,7 +906,7 @@ func newSeriesServiceWithMedia(t *testing.T) (*Service, string) {
 		t.Fatalf("mkdir: %v", err)
 	}
 
-	mediaPath := filepath.Join(mediaDir, "S01E01.mkv")
+	mediaPath := filepath.Join(mediaDir, "S01E01.mp4")
 	err = os.WriteFile(mediaPath, testWebMHeader, 0o600)
 	if err != nil {
 		t.Fatalf("write fixture: %v", err)
@@ -869,7 +921,7 @@ func newSeriesServiceWithMedia(t *testing.T) (*Service, string) {
 		media:  media,
 		access: seriesCatalog(),
 		store:  &memoryRepository{rows: map[string]Row{}},
-	}, testLibrarySlug + "/Demo/S01E01.mkv"
+	}, testLibrarySlug + "/Demo/S01E01.mp4"
 }
 
 const testFilePatchTitle = "File Title"

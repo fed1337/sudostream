@@ -505,7 +505,7 @@ func (e *Enricher) writeFields(
 	}
 
 	target := metadata.PatchTargetOverride
-	if settings.MetadataWriteTarget == WriteTargetFile {
+	if settings.MetadataWriteTarget == WriteTargetFile && settings.AllowFileWrites {
 		target = metadata.PatchTargetFile
 	}
 

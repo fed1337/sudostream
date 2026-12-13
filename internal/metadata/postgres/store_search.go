@@ -14,6 +14,8 @@ import (
 	"gorm.io/gorm/clause"
 )
 
+const suggestMinSimilarity = 0.4
+
 type searchCapabilities struct {
 	pgTrgm bool
 }
@@ -90,36 +92,38 @@ func (s *Store) refreshDerivedColumns(ctx context.Context, libraryID, relPath st
 		Model(&metadataModel{}).
 		Where("library_id = ? AND rel_path = ?", libraryID, relPath).
 		Updates(map[string]any{
-			"search_document":         document,
-			"search_fold_version":     metadata.SearchFoldVersion,
-			"search_title":            index.Title,
-			"search_kind":             index.Kind,
-			"search_tsv":              searchVectorExpr(index),
-			"search_episode_tsv":      episodeVectorExpr(index),
-			"catalog_show_key":        denorm.ShowKey,
-			"catalog_season":          denorm.Season,
-			"catalog_episode":         denorm.Episode,
-			"catalog_sort_title":      denorm.SortTitle,
-			"catalog_year":            denorm.Year,
-			"catalog_episode_title":   denorm.EpisodeTitle,
-			"catalog_display_name":    denorm.DisplayName,
-			"effective_fields":        effectiveRaw,
-			"field_sources":           sourcesRaw,
-			columnIdentityConflict:    resolved.Conflict,
-			"filter_version":          metadata.SearchFilterVersion,
-			"filter_genres":           textArrayExpr(filters.Genres),
-			"filter_height":           filters.Height,
-			"filter_video_codec":      filters.VideoCodec,
-			"filter_audio_languages":  textArrayExpr(filters.AudioLanguages),
-			"filter_duration_seconds": filters.DurationSeconds,
-			"filter_people":           textArrayExpr(filters.People),
-			"filter_collection":       filters.Collection,
-			"filter_network":          filters.Network,
-			"filter_studios":          textArrayExpr(filters.Studios),
-			"filter_countries":        textArrayExpr(filters.Countries),
-			"filter_rating":           filters.Rating,
-			"filter_recorded_at":      filters.RecordedAt,
-			"filter_device":           filters.Device,
+			"search_document":           document,
+			"search_fold_version":       metadata.SearchFoldVersion,
+			"search_title":              index.Title,
+			"search_kind":               index.Kind,
+			"search_tsv":                searchVectorExpr(index),
+			"search_episode_tsv":        episodeVectorExpr(index),
+			"catalog_show_key":          denorm.ShowKey,
+			"catalog_season":            denorm.Season,
+			"catalog_episode":           denorm.Episode,
+			"catalog_sort_title":        denorm.SortTitle,
+			"catalog_year":              denorm.Year,
+			"catalog_episode_title":     denorm.EpisodeTitle,
+			"catalog_display_name":      denorm.DisplayName,
+			"effective_fields":          effectiveRaw,
+			"field_sources":             sourcesRaw,
+			columnIdentityConflict:      resolved.Conflict,
+			"filter_version":            metadata.SearchFilterVersion,
+			"filter_genres":             textArrayExpr(filters.Genres),
+			"filter_height":             filters.Height,
+			"filter_video_codec":        filters.VideoCodec,
+			"filter_audio_languages":    textArrayExpr(filters.AudioLanguages),
+			"filter_subtitle_languages": textArrayExpr(filters.SubtitleLanguages),
+			"filter_hdr":                textArrayExpr(filters.HDR),
+			"filter_duration_seconds":   filters.DurationSeconds,
+			"filter_people":             textArrayExpr(filters.People),
+			"filter_collection":         filters.Collection,
+			"filter_network":            filters.Network,
+			"filter_studios":            textArrayExpr(filters.Studios),
+			"filter_countries":          textArrayExpr(filters.Countries),
+			"filter_rating":             filters.Rating,
+			"filter_recorded_at":        filters.RecordedAt,
+			"filter_device":             filters.Device,
 		}).Error
 	if err != nil {
 		return fmt.Errorf("update derived metadata columns: %w", err)
@@ -226,7 +230,7 @@ const searchCandidateLimit = 5000
 // Search returns indexed files matching every token. Grouping and paging happen
 // in metadata.PresentSearch. tokens and Text must already be folded.
 func (s *Store) Search(ctx context.Context, query metadata.SearchQuery) ([]metadata.SearchMatch, error) {
-	if len(query.LibraryIDs) == 0 || len(query.Tokens) == 0 {
+	if len(query.LibraryIDs) == 0 || !queryHasMatch(query) {
 		return nil, nil
 	}
 
@@ -238,4 +242,31 @@ func (s *Store) Search(ctx context.Context, query metadata.SearchQuery) ([]metad
 	}
 
 	return rows, nil
+}
+
+// SuggestTitle returns the closest indexed display name when a query misses.
+func (s *Store) SuggestTitle(ctx context.Context, libraryIDs []string, text string) (string, error) {
+	if !s.searchCaps(ctx).pgTrgm || strings.TrimSpace(text) == "" || len(libraryIDs) == 0 {
+		return "", nil
+	}
+
+	var title string
+	err := s.db.WithContext(ctx).Raw(`
+		SELECT catalog_display_name
+		FROM media_metadata
+		WHERE library_id IN ?
+			AND trashed_at IS NULL
+			AND catalog_display_name <> ''
+			AND public.word_similarity(?, search_title) > ?
+		ORDER BY public.word_similarity(?, search_title) DESC
+		LIMIT 1
+	`, libraryIDs, text, suggestMinSimilarity, text).Scan(&title).Error
+	if err != nil {
+		return "", fmt.Errorf("suggest search title: %w", err)
+	}
+	if metadata.FoldSearchText(title) == text {
+		return "", nil
+	}
+
+	return title, nil
 }

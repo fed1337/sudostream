@@ -134,6 +134,7 @@ export default function SearchPage() {
   const items = searchQuery.data?.items ?? [];
   const total = searchQuery.data?.total ?? items.length;
   const facets = searchQuery.data?.facets;
+  const suggestion = searchQuery.data?.suggestion;
   const kindLabel = (value: string) => {
     switch (value) {
       case "series":
@@ -318,7 +319,11 @@ export default function SearchPage() {
         ) : null}
       </div>
 
-      <SearchFilters params={searchParams} replaceParams={replaceParams} />
+      <SearchFilters
+        facets={facets as import("@/components/search-filters").StreamFacets | undefined}
+        params={searchParams}
+        replaceParams={replaceParams}
+      />
 
       {(facets?.library ?? []).length > 0 ? (
         <div className="flex flex-wrap items-center gap-3 text-sm md:text-base">
@@ -400,7 +405,24 @@ export default function SearchPage() {
               <SearchIcon />
             </EmptyMedia>
             <EmptyTitle>{t("search.noResults")}</EmptyTitle>
-            <EmptyDescription>{t("search.noResultsDescription")}</EmptyDescription>
+            <EmptyDescription>
+              {suggestion
+                ? t("search.didYouMean", { suggestion })
+                : t("search.noResultsDescription")}
+            </EmptyDescription>
+            {suggestion ? (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() =>
+                  replaceParams((params) => {
+                    params.set("q", suggestion);
+                  })
+                }
+              >
+                {suggestion}
+              </Button>
+            ) : null}
           </EmptyHeader>
         </Empty>
       ) : (

@@ -33,6 +33,9 @@ type settingsModel struct {
 	AllowOverrideUserMetadata bool           `gorm:"column:allow_override_user_metadata"`
 	MetadataApplyMode         string         `gorm:"column:metadata_apply_mode"`
 	MetadataWriteTarget       string         `gorm:"column:metadata_write_target"`
+	DialogWriteTarget         string         `gorm:"column:dialog_write_target"`
+	AllowFileWrites           bool           `gorm:"column:allow_file_writes"`
+	RemuxAsyncMB              int            `gorm:"column:remux_async_mb"`
 	UpdatedAt                 time.Time      `gorm:"column:updated_at"`
 }
 
@@ -76,6 +79,9 @@ func (s *SettingsStore) UpsertSettings(
 		AllowOverrideUserMetadata: settings.AllowOverrideUserMetadata,
 		MetadataApplyMode:         settings.MetadataApplyMode,
 		MetadataWriteTarget:       settings.MetadataWriteTarget,
+		DialogWriteTarget:         settings.DialogWriteTarget,
+		AllowFileWrites:           settings.AllowFileWrites,
+		RemuxAsyncMB:              settings.RemuxAsyncMB,
 		UpdatedAt:                 now,
 	}
 
@@ -89,6 +95,9 @@ func (s *SettingsStore) UpsertSettings(
 			"allow_override_user_metadata",
 			"metadata_apply_mode",
 			"metadata_write_target",
+			"dialog_write_target",
+			"allow_file_writes",
+			"remux_async_mb",
 			"updated_at",
 		}),
 	}).Create(&model).Error
@@ -117,6 +126,9 @@ func settingsFromModel(model settingsModel) (provider.Settings, error) {
 		AllowOverrideUserMetadata: model.AllowOverrideUserMetadata,
 		MetadataApplyMode:         model.MetadataApplyMode,
 		MetadataWriteTarget:       model.MetadataWriteTarget,
+		DialogWriteTarget:         model.DialogWriteTarget,
+		AllowFileWrites:           model.AllowFileWrites,
+		RemuxAsyncMB:              model.RemuxAsyncMB,
 		UpdatedAt:                 model.UpdatedAt,
 	}, nil
 }

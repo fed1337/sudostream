@@ -1,6 +1,10 @@
 package metadata
 
-import "encoding/json"
+import (
+	"encoding/json"
+	"path"
+	"strings"
+)
 
 const (
 	schemaTypeString = "string"
@@ -105,6 +109,16 @@ func jsonSame(left, right any) bool {
 	rightRaw, rightErr := json.Marshal(right)
 
 	return leftErr == nil && rightErr == nil && string(leftRaw) == string(rightRaw)
+}
+
+// fileWritableKeys is WritableKeys for one file. The ffmpeg mov muxer keeps
+// only the QuickTime user-data strings, so .mov stores fewer keys than .mp4.
+func fileWritableKeys(scheme, relPath string) map[string]bool {
+	if strings.EqualFold(path.Ext(relPath), ".mov") {
+		return map[string]bool{fieldTitle: true, fieldComment: true, fieldGenres: true, fieldReleaseDate: true}
+	}
+
+	return WritableKeys(scheme)
 }
 
 func writableSchemes(key string) []string {

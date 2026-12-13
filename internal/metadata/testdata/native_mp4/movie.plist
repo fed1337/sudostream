@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict>
+  <key>cast</key><array>
+    <dict><key>name</key><string>Ana</string><key>character</key><string>Pilot</string></dict>
+    <dict><key>name</key><string>Bo</string><key>character</key><string>Chief</string></dict>
+    <dict><key>name</key><string>Cy</string><key>character</key><string>Guard</string></dict>
+  </array>
+  <key>directors</key><array><dict><key>name</key><string>A &amp; B</string></dict></array>
+  <key>screenwriters</key><array><dict><key>name</key><string>W</string></dict></array>
+  <key>producers</key><array><dict><key>name</key><string>P</string></dict></array>
+  <key>studio</key><string>Studio</string>
+</dict></plist>

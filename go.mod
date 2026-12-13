@@ -3,6 +3,7 @@ module sudoStream
 go 1.26.10
 
 require (
+	github.com/abema/go-mp4 v1.7.1
 	github.com/allure-framework/allure-go/commons v1.3.1
 	github.com/appleboy/gin-jwt/v3 v3.7.0
 	github.com/coreos/go-oidc/v3 v3.22.0
@@ -15,6 +16,7 @@ require (
 	github.com/pquerna/otp v1.5.0
 	github.com/pressly/goose/v3 v3.30.2
 	github.com/prometheus/client_golang v1.25.0
+	github.com/remko/go-mkvparse v0.14.0
 	github.com/robfig/cron/v3 v3.0.1
 	golang.org/x/crypto v0.61.0
 	golang.org/x/net v0.65.0

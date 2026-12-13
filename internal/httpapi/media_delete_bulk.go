@@ -136,7 +136,7 @@ func bulkDeleteError(err error) string {
 	case errors.Is(err, mediafs.ErrTrashForbidden), errors.Is(err, mediafs.ErrDeleteReadOnly):
 		return "read only"
 	case errors.Is(err, os.ErrNotExist), errors.Is(err, mediafs.ErrPathOutsideRoot):
-		return "not found"
+		return errNotFound
 	default:
 		return "delete failed"
 	}

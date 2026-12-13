@@ -29,6 +29,7 @@ type Job struct {
 	cacheKey  string
 	mediaPath string
 	outDir    string
+	probed    *SourceInfo
 	Failed    bool
 	ErrorMsg  string
 }
@@ -50,7 +51,13 @@ func (j *Job) Run(service *Service) {
 
 	slog.Info("hls probe started", slog.String("path", j.mediaPath))
 
-	meta, err := ProbeAndPublish(ctx, j.outDir, j.mediaPath)
+	var meta SourceMeta
+	var err error
+	if j.probed != nil {
+		meta, err = PublishSource(ctx, j.outDir, j.mediaPath, *j.probed)
+	} else {
+		meta, err = ProbeAndPublish(ctx, j.outDir, j.mediaPath)
+	}
 	if err != nil {
 		j.fail(err, "probe failed")
 		status = jobMetricError

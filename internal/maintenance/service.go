@@ -212,6 +212,40 @@ func (s *Service) RunNow(
 	return run, nil
 }
 
+// RunTask runs task in the background as a manual maintenance run for libraryID.
+// key scopes the conflict lock below the library (for example one file path).
+func (s *Service) RunTask(
+	ctx context.Context,
+	action, libraryID, key string,
+	task func(ctx context.Context) (map[string]any, error),
+) (string, error) {
+	if s == nil || s.store == nil {
+		return "", ErrInvalidAction
+	}
+	lockKey := LockKey(action, libraryID) + "|" + key
+	jobCtx, cancel := context.WithCancel(context.Background())
+	if !s.tryLock(lockKey, cancel) {
+		cancel()
+
+		return "", ErrConflict
+	}
+
+	run, err := s.insertRunning(ctx, action, libraryID, TriggerManual)
+	if err != nil {
+		s.unlock(lockKey)
+		cancel()
+
+		return "", err
+	}
+	s.bindRunID(lockKey, run.ID)
+	observability.SetMaintenanceRunning(action, true)
+
+	//nolint:contextcheck,gosec // G118: jobCtx is Background-derived; cancel via Cancel()
+	go s.finishTask(jobCtx, cancel, run, lockKey, task)
+
+	return run.ID, nil
+}
+
 // CacheDirBytes returns total HLS cache bytes when a purger is wired.
 func (s *Service) CacheDirBytes() int64 {
 	if s == nil || s.deps.Purger == nil {
@@ -368,6 +402,32 @@ func (s *Service) Cancel(ctx context.Context, runID string) error {
 	)
 
 	return nil
+}
+
+func (s *Service) finishTask(
+	ctx context.Context,
+	cancel context.CancelFunc,
+	run Run,
+	key string,
+	task func(ctx context.Context) (map[string]any, error),
+) {
+	defer cancel()
+	defer s.unlock(key)
+	defer observability.SetMaintenanceRunning(run.Action, false)
+
+	started := time.Now()
+	summary, err := task(ctx)
+	status, summary := runOutcome(ctx, summary, err)
+
+	//nolint:contextcheck // finish must outlive canceled job ctx
+	finishErr := s.store.FinishRun(context.Background(), run.ID, status, summary)
+	if finishErr != nil {
+		slog.Error("finish maintenance run failed",
+			slog.String("run_id", run.ID),
+			slog.String("error", finishErr.Error()),
+		)
+	}
+	observability.RecordMaintenanceRun(run.Action, status, run.Trigger, time.Since(started))
 }
 
 func validRunStatus(status string) bool {
@@ -533,23 +593,7 @@ func (s *Service) execute(
 
 	started := time.Now()
 	summary, err := s.runAction(ctx, action, libraryID)
-	if err == nil && ctx.Err() != nil {
-		err = ctx.Err()
-	}
-
-	status := StatusSuccess
-	if err != nil {
-		if summary == nil {
-			summary = map[string]any{}
-		}
-		if errors.Is(err, context.Canceled) {
-			status = StatusCanceled
-			summary["error"] = "canceled"
-		} else {
-			status = StatusFailed
-			summary["error"] = err.Error()
-		}
-	}
+	status, summary := runOutcome(ctx, summary, err)
 
 	//nolint:contextcheck // finish must outlive canceled job ctx
 	finishErr := s.store.FinishRun(context.Background(), run.ID, status, summary)
@@ -570,6 +614,27 @@ func (s *Service) execute(
 		slog.Duration("duration", duration),
 		slog.Any("summary", summary),
 	)
+}
+
+// runOutcome maps a finished job to its run status and error summary.
+func runOutcome(ctx context.Context, summary map[string]any, err error) (string, map[string]any) {
+	if err == nil && ctx.Err() != nil {
+		err = ctx.Err()
+	}
+	if err == nil {
+		return StatusSuccess, summary
+	}
+	if summary == nil {
+		summary = map[string]any{}
+	}
+	if errors.Is(err, context.Canceled) {
+		summary["error"] = "canceled"
+
+		return StatusCanceled, summary
+	}
+	summary["error"] = err.Error()
+
+	return StatusFailed, summary
 }
 
 func (s *Service) tryLock(key string, cancel context.CancelFunc) bool {

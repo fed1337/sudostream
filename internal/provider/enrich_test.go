@@ -299,6 +299,7 @@ func metadataSettings(mode, target string, allowOverride bool) Settings {
 		MetadataApplyMode:         mode,
 		MetadataWriteTarget:       target,
 		AllowOverrideUserMetadata: allowOverride,
+		AllowFileWrites:           true,
 	}
 }
 

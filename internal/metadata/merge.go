@@ -222,12 +222,16 @@ func clearField( //nolint:cyclop,gocyclo,funlen // explicit field clears keep pa
 		fields.Tags = nil
 	case fieldDirectors:
 		fields.Directors = nil
+		fields.Crew = nil
 	case fieldActors:
 		fields.Actors = nil
+		fields.Cast = nil
 	case fieldWriters:
 		fields.Writers = nil
+		fields.Crew = nil
 	case fieldProducers:
 		fields.Producers = nil
+		fields.Crew = nil
 	case fieldAudioLanguages:
 		fields.AudioLanguages = nil
 	case fieldStudio:
@@ -418,12 +422,16 @@ func assignStringSlice(fields *VideoFields, key string, values []string) {
 		fields.Tags = values
 	case fieldDirectors:
 		fields.Directors = values
+		fields.Crew = nil
 	case fieldActors:
 		fields.Actors = values
+		fields.Cast = nil
 	case fieldWriters:
 		fields.Writers = values
+		fields.Crew = nil
 	case fieldProducers:
 		fields.Producers = values
+		fields.Crew = nil
 	case fieldAudioLanguages:
 		fields.AudioLanguages = values
 	}

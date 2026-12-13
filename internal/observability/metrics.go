@@ -141,6 +141,21 @@ var (
 			Buckets: prometheus.DefBuckets,
 		},
 	)
+	metadataFileWritesTotal = promauto.NewCounterVec(
+		prometheus.CounterOpts{
+			Name: "metadata_file_writes_total",
+			Help: "Metadata writes into media files by writer (ffmpeg, mkvpropedit), mode (inline, job), and result.",
+		},
+		[]string{"writer", "mode", metricLabelResult},
+	)
+	metadataFileWriteDuration = promauto.NewHistogramVec(
+		prometheus.HistogramOpts{
+			Name:    "metadata_file_write_duration_seconds",
+			Help:    "Time to write metadata into one media file, re-probe included.",
+			Buckets: []float64{0.1, 0.5, 1, 5, 15, 60, 300, 1200},
+		},
+		[]string{"writer", "mode"},
+	)
 	metadataIndexFilesTotal = promauto.NewCounterVec(
 		prometheus.CounterOpts{
 			Name: "metadata_index_files_total",
@@ -477,6 +492,12 @@ func RecordSearch(duration time.Duration) {
 func RecordMetadataProbe(status string, duration time.Duration) {
 	metadataProbeTotal.WithLabelValues(labelOrUnknown(status)).Inc()
 	metadataProbeDuration.Observe(duration.Seconds())
+}
+
+// RecordMetadataFileWrite records one metadata write into a media file.
+func RecordMetadataFileWrite(writer, mode, result string, duration time.Duration) {
+	metadataFileWritesTotal.WithLabelValues(writer, mode, labelOrUnknown(result)).Inc()
+	metadataFileWriteDuration.WithLabelValues(writer, mode).Observe(duration.Seconds())
 }
 
 // RecordMetadataRemap records one metadata.remap library run.

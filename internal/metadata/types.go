@@ -44,40 +44,53 @@ const (
 //
 //nolint:tagliatelle // Metadata API and DB schema use snake_case keys per I3 plan.
 type VideoFields struct {
-	Title           *string  `json:"title,omitempty"`
-	SortTitle       *string  `json:"sort_title,omitempty"`
-	OriginalTitle   *string  `json:"original_title,omitempty"`
-	EpisodeTitle    *string  `json:"episode_title,omitempty"`
-	Show            *string  `json:"show,omitempty"`
-	Season          *int     `json:"season,omitempty"`
-	Episode         *int     `json:"episode,omitempty"`
-	Year            *int     `json:"year,omitempty"`
-	ReleaseDate     *string  `json:"release_date,omitempty"`
-	Description     *string  `json:"description,omitempty"`
-	Genres          []string `json:"genres,omitempty"`
-	Tags            []string `json:"tags,omitempty"`
-	Directors       []string `json:"directors,omitempty"`
-	Actors          []string `json:"actors,omitempty"`
-	Writers         []string `json:"writers,omitempty"`
-	Producers       []string `json:"producers,omitempty"`
-	AudioLanguages  []string `json:"audio_languages,omitempty"`
-	Studio          *string  `json:"studio,omitempty"`
-	Composer        *string  `json:"composer,omitempty"`
-	Language        *string  `json:"language,omitempty"`
-	Country         *string  `json:"country,omitempty"`
-	ContentRating   *string  `json:"content_rating,omitempty"`
-	DurationSeconds *float64 `json:"duration_seconds,omitempty"`
-	VideoCodec      *string  `json:"video_codec,omitempty"`
-	AudioCodec      *string  `json:"audio_codec,omitempty"`
-	Width           *int     `json:"width,omitempty"`
-	Height          *int     `json:"height,omitempty"`
-	FrameRate       *string  `json:"frame_rate,omitempty"`
-	Bitrate         *int64   `json:"bitrate,omitempty"`
-	AudioChannels   *int     `json:"audio_channels,omitempty"`
-	IMDBID          *string  `json:"imdb_id,omitempty"`
-	TMDBID          *string  `json:"tmdb_id,omitempty"`
-	TVDBID          *string  `json:"tvdb_id,omitempty"`
-	TvmazeID        *string  `json:"tvmaze_id,omitempty"`
+	Title          *string  `json:"title,omitempty"`
+	SortTitle      *string  `json:"sort_title,omitempty"`
+	OriginalTitle  *string  `json:"original_title,omitempty"`
+	EpisodeTitle   *string  `json:"episode_title,omitempty"`
+	Show           *string  `json:"show,omitempty"`
+	Season         *int     `json:"season,omitempty"`
+	Episode        *int     `json:"episode,omitempty"`
+	Year           *int     `json:"year,omitempty"`
+	ReleaseDate    *string  `json:"release_date,omitempty"`
+	Description    *string  `json:"description,omitempty"`
+	Genres         []string `json:"genres,omitempty"`
+	Tags           []string `json:"tags,omitempty"`
+	Directors      []string `json:"directors,omitempty"`
+	Actors         []string `json:"actors,omitempty"`
+	Writers        []string `json:"writers,omitempty"`
+	Producers      []string `json:"producers,omitempty"`
+	AudioLanguages []string `json:"audio_languages,omitempty"`
+	Studio         *string  `json:"studio,omitempty"`
+	Collection     *string  `json:"collection,omitempty"`
+	Cast           []Person `json:"cast,omitempty"`
+	Crew           []Person `json:"crew,omitempty"`
+	// mkvLevel70 is TITLE at Matroska target 70. The indexer places it on show or collection.
+	mkvLevel70       string         `json:"-"`
+	Composer         *string        `json:"composer,omitempty"`
+	Language         *string        `json:"language,omitempty"`
+	Country          *string        `json:"country,omitempty"`
+	ContentRating    *string        `json:"content_rating,omitempty"`
+	DurationSeconds  *float64       `json:"duration_seconds,omitempty"`
+	VideoCodec       *string        `json:"video_codec,omitempty"`
+	AudioCodec       *string        `json:"audio_codec,omitempty"`
+	Width            *int           `json:"width,omitempty"`
+	Height           *int           `json:"height,omitempty"`
+	FrameRate        *string        `json:"frame_rate,omitempty"`
+	Bitrate          *int64         `json:"bitrate,omitempty"`
+	AudioChannels    *int           `json:"audio_channels,omitempty"`
+	PixFmt           *string        `json:"pix_fmt,omitempty"`
+	ColorTransfer    *string        `json:"color_transfer,omitempty"`
+	ColorPrimaries   *string        `json:"color_primaries,omitempty"`
+	ColorSpace       *string        `json:"color_space,omitempty"`
+	VideoStreamCount *int           `json:"video_stream_count,omitempty"`
+	ContainerStart   *float64       `json:"container_start,omitempty"`
+	Streams          []MediaStream  `json:"streams,omitempty"`
+	Chapters         []MediaChapter `json:"chapters,omitempty"`
+	IMDBID           *string        `json:"imdb_id,omitempty"`
+	TMDBID           *string        `json:"tmdb_id,omitempty"`
+	TVDBID           *string        `json:"tvdb_id,omitempty"`
+	TvmazeID         *string        `json:"tvmaze_id,omitempty"`
 	// System-owned identity hashes (scan-time; never overwritten; not PATCH-editable).
 	MovieHash    *string `json:"movie_hash,omitempty"`
 	Ed2kHash     *string `json:"ed2k_hash,omitempty"`
@@ -135,12 +148,40 @@ type MetadataResponse struct {
 	// LibraryOnly lists patched keys the container did not store on a file write.
 	// They remain in the DB override. Empty on GET and on library-only saves.
 	LibraryOnly []string `json:"library_only,omitempty"`
+	// FileWritesAllowed is false when the library disables file rewrites.
+	FileWritesAllowed bool `json:"file_writes_allowed"`
+	// DefaultTarget is the dialog's preselected destination (library or file).
+	DefaultTarget PatchTarget `json:"default_target"`
+	// JobID is the maintenance run writing the file in the background.
+	JobID string `json:"job_id,omitempty"`
+}
+
+// TrackEdit changes one elementary stream. Nil fields are left unchanged.
+type TrackEdit struct {
+	Index    int     `json:"index"`
+	Title    *string `json:"title,omitempty"`
+	Language *string `json:"language,omitempty"`
+	Default  *bool   `json:"default,omitempty"`
+	Forced   *bool   `json:"forced,omitempty"`
 }
 
 // PatchRequest updates metadata for a file.
 type PatchRequest struct {
 	Target PatchTarget           `json:"target"`
 	Fields map[string]*jsonValue `json:"fields"`
+	Tracks []TrackEdit           `json:"tracks,omitempty"`
+}
+
+// BulkFailure is one path a bulk metadata edit could not save.
+type BulkFailure struct {
+	Path  string `json:"path"`
+	Error string `json:"error"`
+}
+
+// BulkResult is a partial-success payload for bulk metadata edits.
+type BulkResult struct {
+	OK     []string      `json:"ok"`
+	Failed []BulkFailure `json:"failed"`
 }
 
 // jsonValue accepts a scalar, list, or null in PATCH bodies.
@@ -236,44 +277,52 @@ const (
 
 // SearchFilters narrows an already token-matched set. Text values are folded.
 type SearchFilters struct {
-	Genres       []string
-	Resolutions  []string
-	VideoCodecs  []string
-	AudioLangs   []string
-	Duration     string
-	Added        string
-	People       []string
-	PersonRole   string
-	Collections  []string
-	Networks     []string
-	Studios      []string
-	Countries    []string
-	Ratings      []string
-	RecordedFrom string
-	RecordedTo   string
-	Devices      []string
-	Meta         []string
-	SizeMin      *int64
-	SizeMax      *int64
-	Watch        string
-	Favorite     bool
-	UserID       string
-	TitleOnly    bool
+	Genres        []string
+	Resolutions   []string
+	VideoCodecs   []string
+	AudioLangs    []string
+	SubtitleLangs []string
+	HDR           []string
+	Duration      string
+	Added         string
+	People        []string
+	PersonRole    string
+	Collections   []string
+	Networks      []string
+	Studios       []string
+	Countries     []string
+	Ratings       []string
+	RecordedFrom  string
+	RecordedTo    string
+	Devices       []string
+	Meta          []string
+	SizeMin       *int64
+	SizeMax       *int64
+	Watch         string
+	Favorite      bool
+	UserID        string
+	TitleOnly     bool
 }
 
 // SearchQuery is the store-level match request. Text and tokens are already folded.
 type SearchQuery struct {
 	LibraryIDs []string
 	Tokens     []string
+	Phrases    []string
+	Exclude    []string
 	Text       string
 	YearFrom   *int
 	YearTo     *int
+	Season     *int
+	Episode    *int
 	ShowKey    string
 	Filters    SearchFilters
 }
 
 // SearchMatch is one indexed file that matched, before grouping.
 type SearchMatch struct {
+	HDR             []string
+	SubtitleLangs   []string
 	LibraryID       string
 	RelPath         string
 	DisplayName     string
@@ -338,17 +387,20 @@ type SearchFacetCount struct {
 
 // SearchFacets are computed over the query and every filter except their own.
 type SearchFacets struct {
-	Kind        []SearchFacetCount `json:"kind,omitempty"`
-	Library     []SearchFacetCount `json:"library,omitempty"`
-	LibraryType []SearchFacetCount `json:"libraryType,omitempty"`
-	FileType    []SearchFacetCount `json:"fileType,omitempty"`
+	HDR           []SearchFacetCount `json:"hdr,omitempty"`
+	SubtitleLangs []SearchFacetCount `json:"subLang,omitempty"`
+	Kind          []SearchFacetCount `json:"kind,omitempty"`
+	Library       []SearchFacetCount `json:"library,omitempty"`
+	LibraryType   []SearchFacetCount `json:"libraryType,omitempty"`
+	FileType      []SearchFacetCount `json:"fileType,omitempty"`
 }
 
 // SearchPage is one page of grouped hits plus facets for the same query.
 type SearchPage struct {
-	Hits   []SearchHit
-	Total  int
-	Facets SearchFacets
+	Hits       []SearchHit
+	Total      int
+	Facets     SearchFacets
+	Suggestion string
 }
 
 // ShelfRow identifies an indexed media file for home shelves.

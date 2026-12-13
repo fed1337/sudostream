@@ -20,6 +20,8 @@ func applyTitleMatch(base *gorm.DB, tokens []string) *gorm.DB {
 func applySearchFilters(base *gorm.DB, filters metadata.SearchFilters) *gorm.DB {
 	base = whereTextOverlap(base, "filter_genres", filters.Genres)
 	base = whereTextOverlap(base, "filter_audio_languages", filters.AudioLangs)
+	base = whereTextOverlap(base, "filter_subtitle_languages", filters.SubtitleLangs)
+	base = whereTextOverlap(base, "filter_hdr", filters.HDR)
 	base = whereTextOverlap(base, "filter_studios", filters.Studios)
 	base = whereTextOverlap(base, "filter_countries", filters.Countries)
 	base = whereIn(base, "filter_video_codec", filters.VideoCodecs)

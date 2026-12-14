@@ -3,13 +3,13 @@ package metadata
 import (
 	"context"
 	"fmt"
-	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"slices"
 	"strconv"
 	"strings"
+	"syscall"
+	"time"
 )
 
 // fileTagUpdates maps patched field keys to ffmpeg -metadata tag pairs.
@@ -37,7 +37,9 @@ func fileTagUpdates( //nolint:cyclop,funlen // explicit field-to-tag mapping mir
 		case fieldSeason:
 			tags["season_number"] = intTagValue(fields.Season)
 		case fieldEpisode:
-			tags["episode_id"] = intTagValue(fields.Episode)
+			// MP4 stores the episode number in episode_sort (tves). episode_id is a
+			// code string ("S01E05") and is not the number.
+			tags["episode_sort"] = intTagValue(fields.Episode)
 		case fieldYear:
 			tags["year"] = intTagValue(fields.Year)
 		case fieldReleaseDate:
@@ -71,7 +73,28 @@ func fileTagUpdates( //nolint:cyclop,funlen // explicit field-to-tag mapping mir
 		}
 	}
 
+	applyContainerDateTag(tags, patch, fields)
+
 	return tags
+}
+
+// applyContainerDateTag writes the MP4/AVI date atom. release_date wins when
+// both year and release_date are in the same patch so map iteration cannot
+// pick the value.
+func applyContainerDateTag(
+	tags map[string]string,
+	patch map[string]*jsonValue,
+	fields VideoFields,
+) {
+	if _, ok := patch[fieldReleaseDate]; ok {
+		tags["date"] = stringTagValue(fields.ReleaseDate)
+
+		return
+	}
+
+	if _, ok := patch[fieldYear]; ok {
+		tags["date"] = intTagValue(fields.Year)
+	}
 }
 
 func stringTagValue(value *string) string {
@@ -98,29 +121,21 @@ func listTagValue(values []string) string {
 // ffmpeg -c copy, writing to a temp file beside the source and renaming
 // atomically on success. An empty tag value removes the container tag.
 func WriteFileTags(ctx context.Context, absPath string, tags map[string]string) error {
-	if len(tags) == 0 {
-		return nil
-	}
+	return WriteStreamEdits(ctx, absPath, tags, nil)
+}
 
+func rewriteContainer(ctx context.Context, absPath string, info os.FileInfo, extra []string) error {
 	tempPath, err := tempOutputPath(absPath)
 	if err != nil {
 		return err
 	}
 
-	args := []string{"-y", "-loglevel", "error", "-i", absPath, "-map", "0", "-c", "copy"}
-	for _, key := range slices.Sorted(maps.Keys(tags)) {
-		args = append(args, "-metadata", key+"="+tags[key])
-	}
+	defer func() { _ = os.Remove(tempPath) }()
+	args := append([]string{"-y", "-loglevel", "error", "-i", absPath}, extra...)
 	args = append(args, tempPath)
 
-	output, err := exec.CommandContext(
-		ctx,
-		"ffmpeg",
-		args...,
-	).CombinedOutput()
+	output, err := exec.CommandContext(ctx, "ffmpeg", args...).CombinedOutput()
 	if err != nil {
-		_ = os.Remove(tempPath)
-
 		return fmt.Errorf(
 			"%w: ffmpeg %s: %s",
 			ErrFileWriteFailed,
@@ -128,12 +143,62 @@ func WriteFileTags(ctx context.Context, absPath string, tags map[string]string) 
 			strings.TrimSpace(string(output)),
 		)
 	}
+	if mp4FamilyPath(absPath) {
+		err = carryMP4Freeform(absPath, tempPath)
+		if err != nil {
+			return err
+		}
+	}
+
+	return commitTagRewrite(ctx, absPath, tempPath, info)
+}
+
+func commitTagRewrite(ctx context.Context, absPath, tempPath string, info os.FileInfo) error {
+	mtime := time.Now()
+	if mtime.Unix() <= info.ModTime().Unix() {
+		mtime = time.Unix(info.ModTime().Unix()+1, 0)
+	}
+
+	err := os.Chtimes(tempPath, mtime, mtime)
+	if err != nil {
+		return fmt.Errorf("%w: update rewrite timestamp: %w", ErrFileWriteFailed, err)
+	}
+
+	err = os.Chmod(tempPath, info.Mode().Perm())
+	if err != nil {
+		return fmt.Errorf("%w: preserve permissions: %w", ErrFileWriteFailed, err)
+	}
+
+	err = ctx.Err()
+	if err != nil {
+		return fmt.Errorf("tag write canceled: %w", err)
+	}
 
 	err = os.Rename(tempPath, absPath)
 	if err != nil {
-		_ = os.Remove(tempPath)
-
 		return fmt.Errorf("%w: replace %s: %w", ErrFileWriteFailed, filepath.Base(absPath), err)
+	}
+
+	return nil
+}
+
+func checkRewriteSpace(dir string, size int64) error {
+	var stat syscall.Statfs_t
+	err := syscall.Statfs(dir, &stat)
+	if err != nil {
+		return fmt.Errorf("%w: check free space: %w", ErrFileWriteFailed, err)
+	}
+	if size <= 0 || stat.Bsize <= 0 {
+		return nil
+	}
+
+	block := uint64(stat.Bsize)
+	need := uint64(size) / block
+	if uint64(size)%block != 0 {
+		need++
+	}
+	if need > stat.Bavail {
+		return fmt.Errorf("%w: rewrite needs %d bytes: %w", ErrFileWriteFailed, size, syscall.ENOSPC)
 	}
 
 	return nil
@@ -153,7 +218,6 @@ func tempOutputPath(absPath string) (string, error) {
 
 	tempPath := temp.Name()
 	_ = temp.Close()
-	_ = os.Remove(tempPath)
 
 	return tempPath, nil
 }

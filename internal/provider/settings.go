@@ -25,7 +25,12 @@ const (
 	WriteTargetFile = "file"
 )
 
+// DefaultRemuxAsyncMB is the file size above which a remux runs as a background job.
+const DefaultRemuxAsyncMB = 2048
+
 var (
+	// ErrInvalidRemuxThreshold is returned when remuxAsyncMb is negative.
+	ErrInvalidRemuxThreshold = errors.New("remux threshold must not be negative")
 	// ErrNotFound is returned by Store when no settings row exists for a library.
 	ErrNotFound = errors.New("provider settings not found")
 	// ErrInvalidMetadataProvider is returned when metadataProvider is not a registered metadata key.
@@ -49,15 +54,21 @@ var subtitleLangPattern = regexp.MustCompile(`^[a-z]{2}$`)
 
 // Settings is a library's provider configuration (FI-1 L2-L4: admin only, three optional slots).
 type Settings struct {
-	LibraryID                 string    `json:"libraryId"`
-	MetadataProvider          *string   `json:"metadataProvider,omitempty"`
-	PosterProvider            *string   `json:"posterProvider,omitempty"`
-	SubtitleProvider          *string   `json:"subtitleProvider,omitempty"`
-	SubtitleLanguages         []string  `json:"subtitleLanguages"`
-	AllowOverrideUserMetadata bool      `json:"allowOverrideUserMetadata"`
-	MetadataApplyMode         string    `json:"metadataApplyMode"`
-	MetadataWriteTarget       string    `json:"metadataWriteTarget"`
-	UpdatedAt                 time.Time `json:"updatedAt"`
+	LibraryID                 string   `json:"libraryId"`
+	MetadataProvider          *string  `json:"metadataProvider,omitempty"`
+	PosterProvider            *string  `json:"posterProvider,omitempty"`
+	SubtitleProvider          *string  `json:"subtitleProvider,omitempty"`
+	SubtitleLanguages         []string `json:"subtitleLanguages"`
+	AllowOverrideUserMetadata bool     `json:"allowOverrideUserMetadata"`
+	MetadataApplyMode         string   `json:"metadataApplyMode"`
+	MetadataWriteTarget       string   `json:"metadataWriteTarget"`
+	// DialogWriteTarget is the metadata dialog's default destination (db or file).
+	DialogWriteTarget string `json:"dialogWriteTarget"`
+	// AllowFileWrites lets users and providers rewrite media files in this library.
+	AllowFileWrites bool `json:"allowFileWrites"`
+	// RemuxAsyncMB moves remuxes of larger files to a background job; 0 keeps them inline.
+	RemuxAsyncMB int       `json:"remuxAsyncMb"`
+	UpdatedAt    time.Time `json:"updatedAt"`
 }
 
 // DefaultSettings returns the all-slots-empty configuration for a library that has never
@@ -68,7 +79,22 @@ func DefaultSettings(libraryID string) Settings {
 		SubtitleLanguages:   []string{},
 		MetadataApplyMode:   ApplyModeFillMissing,
 		MetadataWriteTarget: WriteTargetDB,
+		DialogWriteTarget:   WriteTargetDB,
+		AllowFileWrites:     true,
+		RemuxAsyncMB:        DefaultRemuxAsyncMB,
 	}
+}
+
+// normalizeSettingsDefaults fills write-policy fields omitted from PATCH bodies.
+func normalizeSettingsDefaults(input Settings) Settings {
+	if input.MetadataWriteTarget == "" {
+		input.MetadataWriteTarget = WriteTargetDB
+	}
+	if input.DialogWriteTarget == "" {
+		input.DialogWriteTarget = WriteTargetDB
+	}
+
+	return input
 }
 
 // IsSubtitleLanguage reports whether code is a valid ISO 639-1 alpha-2 subtitle language.

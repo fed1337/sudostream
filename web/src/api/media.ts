@@ -17,14 +17,28 @@ export type LibraryType = NonNullable<Library["type"]>;
 export type BrowseResponse = SudoStreamInternalMediafsBrowseResponse;
 export type MediaItem = SudoStreamInternalMediafsItem;
 
-export async function fetchBrowse(
-  path?: string,
-  opts?: { limit?: number; offset?: number },
-): Promise<BrowseResponse> {
+export type BrowseListQuery = {
+  limit?: number;
+  offset?: number;
+  sort?: string;
+  order?: string;
+  dirs?: string;
+  q?: string;
+  kind?: string[];
+  include?: string;
+};
+
+export async function fetchBrowse(path?: string, opts?: BrowseListQuery): Promise<BrowseResponse> {
   const trimmed = path?.replace(/^\/+/, "").replace(/\/+$/, "") ?? "";
   const query = {
     limit: opts?.limit,
     offset: opts?.offset,
+    sort: opts?.sort,
+    order: opts?.order,
+    dirs: opts?.dirs,
+    q: opts?.q || undefined,
+    kind: opts?.kind?.length ? opts.kind : undefined,
+    include: opts?.include,
   };
 
   const response = trimmed

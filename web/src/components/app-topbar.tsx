@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { LogOutIcon, SearchIcon, SettingsIcon, UserIcon } from "lucide-react";
 
 import { AppPreferences } from "@/components/app-preferences";
+import { ShortcutsDialog } from "@/components/shortcuts-dialog";
 import { Button } from "@/components/ui/button";
 import { ButtonGroup } from "@/components/ui/button-group";
 import { Field, FieldLabel } from "@/components/ui/field";
@@ -63,6 +64,7 @@ export function AppTopbar() {
 
         <div className="flex shrink-0 items-center gap-0.5 md:gap-1">
           <AppPreferences />
+          <ShortcutsDialog />
           <TopbarIconLink to="/user" label={t("nav.user")}>
             <UserIcon />
           </TopbarIconLink>

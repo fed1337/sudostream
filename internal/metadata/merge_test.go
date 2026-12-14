@@ -248,23 +248,28 @@ func TestEffectiveFields_PathParseOverridesFileEpisode(t *testing.T) {
 
 	allure.Test(
 		t,
-		"parsed filename episode wins over embedded file episode tags",
+		"container episode wins over the filename and the disagreement is a conflict",
 		func(a *allure.Context) {
 			t := a.T()
 			fileEpisode := 1
 			fileTitle := "Wrong"
-			effective := EffectiveFields(
+			resolved := ResolveFields(
 				access.LibraryTypeSeries,
 				"Chilly Willy - 025 - South Pole Pals [SATRip-Rus].avi",
 				VideoFields{Episode: &fileEpisode, EpisodeTitle: &fileTitle},
-				StoredOverride{},
+				VideoFields{},
+				VideoFields{},
+				"",
 			)
 
-			if effective.Episode == nil || *effective.Episode != 25 {
-				t.Fatalf("want parsed episode 25, got %#v", effective.Episode)
+			if resolved.Video.Episode == nil || *resolved.Video.Episode != 1 {
+				t.Fatalf("want container episode 1, got %#v", resolved.Video.Episode)
 			}
-			if effective.EpisodeTitle == nil || *effective.EpisodeTitle != "South Pole Pals" {
-				t.Fatalf("want parsed episode title, got %#v", effective.EpisodeTitle)
+			if resolved.Video.EpisodeTitle == nil || *resolved.Video.EpisodeTitle != fileTitle {
+				t.Fatalf("want container episode title, got %#v", resolved.Video.EpisodeTitle)
+			}
+			if !resolved.Conflict {
+				t.Fatal("want identity conflict when the filename episode differs")
 			}
 		},
 	)

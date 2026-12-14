@@ -504,7 +504,7 @@ func (h *handler) watchDeliveryStatus(
 	}
 
 	cacheKey := h.transcode.CacheKey(filePath, info.ModTime().Unix(), info.Size())
-	err := h.transcode.StartJob(c.Request.Context(), cacheKey, filePath)
+	err := h.startPlaybackJob(c, room.MediaPath, cacheKey, filePath)
 	if err != nil {
 		return string(transcode.StatusError)
 	}

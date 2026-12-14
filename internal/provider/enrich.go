@@ -215,10 +215,6 @@ func (e *Enricher) applyFilmMetadata(
 
 		return nil
 	}
-	if e.skipUserEdited(current, settings, library, relPath, summary) {
-		return nil
-	}
-
 	ok, abortErr := e.tryFileHashMetadata(ctx, adapter, library, settings, relPath, current, summary)
 	if abortErr != nil {
 		return abortErr
@@ -281,9 +277,6 @@ func (e *Enricher) applyShowMetadata( //nolint:cyclop,funlen // catalog + per-fi
 
 			continue
 		}
-		if e.skipUserEdited(current, settings, library, relPath, summary) {
-			continue
-		}
 		handled, abortErr := e.tryFileHashMetadata(ctx, adapter, library, settings, relPath, current, summary)
 		if abortErr != nil {
 			return abortErr
@@ -337,10 +330,6 @@ func (e *Enricher) applyShowMetadata( //nolint:cyclop,funlen // catalog + per-fi
 
 			continue
 		}
-		if e.skipUserEdited(current, settings, library, relPath, summary) {
-			continue
-		}
-
 		patch := metadata.ProviderFields{
 			Show:        fields.Title,
 			Description: fields.Description,
@@ -487,27 +476,6 @@ func (e *Enricher) applyEpisodeCatalog(
 	patch.EpisodeTitle = &title
 }
 
-func (e *Enricher) skipUserEdited(
-	current metadata.MetadataResponse,
-	settings Settings,
-	library access.Library,
-	relPath string,
-	summary *RunSummary,
-) bool {
-	if settings.AllowOverrideUserMetadata || !metadata.IsUserOverridden(current.OverriddenBy) {
-		return false
-	}
-
-	summary.SkippedUser++
-	slog.Debug("provider metadata skipped user-edited file",
-		slog.String("action", "providers.metadata"),
-		slog.String("library_id", library.ID),
-		slog.String("path", relPath),
-	)
-
-	return true
-}
-
 func (e *Enricher) writeFields(
 	ctx context.Context,
 	library access.Library,
@@ -520,12 +488,24 @@ func (e *Enricher) writeFields(
 	if settings.MetadataApplyMode != ApplyModeFullRewrite {
 		fields = fillMissingOnly(fields, current.Effective)
 	}
+	if !settings.AllowOverrideUserMetadata {
+		fields = metadata.OmitUserLocked(fields, current.Source.Override)
+	}
 	if providerFieldsEmpty(fields) {
+		if metadata.IsUserOverridden(current.OverriddenBy) {
+			summary.SkippedUser++
+			slog.Debug("provider metadata skipped locked fields",
+				slog.String("action", "providers.metadata"),
+				slog.String("library_id", library.ID),
+				slog.String("path", relPath),
+			)
+		}
+
 		return
 	}
 
 	target := metadata.PatchTargetOverride
-	if settings.MetadataWriteTarget == WriteTargetFile {
+	if settings.MetadataWriteTarget == WriteTargetFile && settings.AllowFileWrites {
 		target = metadata.PatchTargetFile
 	}
 

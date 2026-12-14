@@ -93,8 +93,78 @@ func TestSearch_SceneReleaseAndACL(t *testing.T) {
 			if len(titled) != 1 {
 				t.Fatalf("override title hits=%+v", titled)
 			}
+
+			suggest := httptest.NewRecorder()
+			suggestRequest := httptest.NewRequestWithContext(
+				ctx,
+				http.MethodGet,
+				"/api/search/suggest?q="+url.QueryEscape("friends"),
+				nil,
+			)
+			setBearerAuth(suggestRequest, adminToken)
+			router.ServeHTTP(suggest, suggestRequest)
+			if suggest.Code != http.StatusOK {
+				t.Fatalf("suggest status=%d body=%s", suggest.Code, suggest.Body.String())
+			}
+
+			anonymous := httptest.NewRecorder()
+			router.ServeHTTP(anonymous, httptest.NewRequestWithContext(
+				ctx,
+				http.MethodGet,
+				"/api/search/suggest?q=friends",
+				nil,
+			))
+			if anonymous.Code != http.StatusUnauthorized {
+				t.Fatalf("suggest auth status=%d", anonymous.Code)
+			}
 		},
 	)
+}
+
+func TestSearchSuggest_Unavailable(t *testing.T) {
+	t.Parallel()
+
+	allure.Test(t, "suggest returns 503 when search is not wired", func(a *allure.Context) {
+		t := a.T()
+		gin.SetMode(gin.TestMode)
+		recorder := httptest.NewRecorder()
+		ctx, _ := gin.CreateTestContext(recorder)
+		ctx.Request = httptest.NewRequest(http.MethodGet, "/api/search/suggest?q=friends", nil)
+		(&handler{}).searchSuggest(ctx)
+		if recorder.Code != http.StatusServiceUnavailable {
+			t.Fatalf("status=%d", recorder.Code)
+		}
+	})
+}
+
+func TestParseSearchFilters_ReadsQuery(t *testing.T) {
+	t.Parallel()
+
+	allure.Test(t, "search query params become folded filters", func(a *allure.Context) {
+		t := a.T()
+		gin.SetMode(gin.TestMode)
+		recorder := httptest.NewRecorder()
+		ctx, _ := gin.CreateTestContext(recorder)
+		ctx.Request = httptest.NewRequest(
+			http.MethodGet,
+			"/api/search?q=friends&genre=Com%C3%A9die&yearFrom=1994&yearTo=nope&sizeMin=10&sizeMax=bad&favorite=1&person=Matt&codec=h264",
+			nil,
+		)
+
+		opts := parseSearchOptions(ctx)
+		if opts.YearFrom == nil || *opts.YearFrom != 1994 || opts.YearTo != nil {
+			t.Fatalf("years=%v %v", opts.YearFrom, opts.YearTo)
+		}
+		if len(opts.Filters.Genres) != 1 || opts.Filters.Genres[0] != metadata.FoldSearchText("Comédie") {
+			t.Fatalf("genres=%v", opts.Filters.Genres)
+		}
+		if opts.Filters.SizeMin == nil || *opts.Filters.SizeMin != 10 || opts.Filters.SizeMax != nil {
+			t.Fatalf("size=%v %v", opts.Filters.SizeMin, opts.Filters.SizeMax)
+		}
+		if !opts.Filters.Favorite || len(opts.Filters.People) != 1 || len(opts.Filters.VideoCodecs) != 1 {
+			t.Fatalf("filters=%+v", opts.Filters)
+		}
+	})
 }
 
 func TestAdmin_ExclusiveLibraryRoots(t *testing.T) {

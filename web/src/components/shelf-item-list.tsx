@@ -2,7 +2,9 @@ import type { ReactNode } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
-import { DownloadIcon, EyeIcon, EyeOffIcon, HeartIcon, PlayIcon } from "lucide-react";
+import { DownloadIcon, EyeIcon, EyeOffIcon, HeartIcon, InfoIcon, PlayIcon } from "lucide-react";
+
+import { useOpenMetadata } from "@/components/file-info-dialog";
 
 import { patchFavoriteState } from "@/api/favorite";
 import { patchWatchState } from "@/api/watch";
@@ -85,6 +87,7 @@ function ShelfItemRow({
   returnTo: string;
 }) {
   const { t } = useTranslation();
+  const openMetadata = useOpenMetadata();
   const queryClient = useQueryClient();
   const path = item.path ?? "";
   const actions = mediaActionsForPath(path, { name: item.title });
@@ -167,6 +170,17 @@ function ShelfItemRow({
               onClick={() => toggleFavorite.mutate()}
             >
               <HeartIcon className={isFavorited ? "fill-current text-red-500" : undefined} />
+            </Button>
+          </IconTooltip>
+          <IconTooltip label={t("browse.metadata")}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label={t("browse.metadata")}
+              onClick={() => openMetadata(path)}
+            >
+              <InfoIcon />
             </Button>
           </IconTooltip>
           <IconTooltip label={t("browse.play")}>

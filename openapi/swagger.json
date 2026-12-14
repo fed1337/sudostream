@@ -365,6 +365,48 @@
                 },
                 "type": "object"
             },
+            "internal_httpapi.MediaBulkDeleteFailure": {
+                "properties": {
+                    "error": {
+                        "type": "string"
+                    },
+                    "path": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "internal_httpapi.MediaBulkDeleteRequest": {
+                "properties": {
+                    "paths": {
+                        "items": {
+                            "type": "string"
+                        },
+                        "type": "array",
+                        "uniqueItems": false
+                    }
+                },
+                "type": "object"
+            },
+            "internal_httpapi.MediaBulkDeleteResponse": {
+                "properties": {
+                    "failed": {
+                        "items": {
+                            "$ref": "#/components/schemas/internal_httpapi.MediaBulkDeleteFailure"
+                        },
+                        "type": "array",
+                        "uniqueItems": false
+                    },
+                    "ok": {
+                        "items": {
+                            "type": "string"
+                        },
+                        "type": "array",
+                        "uniqueItems": false
+                    }
+                },
+                "type": "object"
+            },
             "internal_httpapi.OAuthErrorResponse": {
                 "properties": {
                     "error": {
@@ -449,8 +491,15 @@
             },
             "internal_httpapi.PatchProviderSettingsRequest": {
                 "properties": {
+                    "allowFileWrites": {
+                        "type": "boolean"
+                    },
                     "allowOverrideUserMetadata": {
                         "type": "boolean"
+                    },
+                    "dialogWriteTarget": {
+                        "description": "Omitted metadata write fields keep their stored values.",
+                        "type": "string"
                     },
                     "metadataApplyMode": {
                         "type": "string"
@@ -463,6 +512,9 @@
                     },
                     "posterProvider": {
                         "type": "string"
+                    },
+                    "remuxAsyncMb": {
+                        "type": "integer"
                     },
                     "subtitleLanguages": {
                         "items": {
@@ -718,6 +770,9 @@
             },
             "internal_httpapi.SearchResponse": {
                 "properties": {
+                    "facets": {
+                        "$ref": "#/components/schemas/sudoStream_internal_metadata.SearchFacets"
+                    },
                     "items": {
                         "items": {
                             "$ref": "#/components/schemas/sudoStream_internal_metadata.SearchHit"
@@ -730,6 +785,9 @@
                     },
                     "offset": {
                         "type": "integer"
+                    },
+                    "suggestion": {
+                        "type": "string"
                     },
                     "total": {
                         "type": "integer"
@@ -1087,6 +1145,21 @@
                     },
                     "streamUrl": {
                         "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "internal_httpapi.metadataBulkRequest": {
+                "properties": {
+                    "patch": {
+                        "$ref": "#/components/schemas/sudoStream_internal_metadata.PatchRequest"
+                    },
+                    "paths": {
+                        "items": {
+                            "type": "string"
+                        },
+                        "type": "array",
+                        "uniqueItems": false
                     }
                 },
                 "type": "object"
@@ -1736,6 +1809,9 @@
                     "folder": {
                         "$ref": "#/components/schemas/sudoStream_internal_mediafs.Item"
                     },
+                    "folderStats": {
+                        "$ref": "#/components/schemas/sudoStream_internal_mediafs.FolderStats"
+                    },
                     "limit": {
                         "type": "integer"
                     },
@@ -1751,10 +1827,27 @@
                 },
                 "type": "object"
             },
+            "sudoStream_internal_mediafs.FolderStats": {
+                "properties": {
+                    "bytes": {
+                        "type": "integer"
+                    },
+                    "files": {
+                        "type": "integer"
+                    },
+                    "folders": {
+                        "type": "integer"
+                    }
+                },
+                "type": "object"
+            },
             "sudoStream_internal_mediafs.Item": {
                 "properties": {
                     "actions": {
                         "$ref": "#/components/schemas/sudoStream_internal_mediafs.Action"
+                    },
+                    "baseName": {
+                        "type": "string"
                     },
                     "children": {
                         "items": {
@@ -1772,7 +1865,16 @@
                     "isDir": {
                         "type": "boolean"
                     },
+                    "isSymlink": {
+                        "type": "boolean"
+                    },
+                    "kind": {
+                        "type": "string"
+                    },
                     "mimeType": {
+                        "type": "string"
+                    },
+                    "modifiedAt": {
                         "type": "string"
                     },
                     "name": {
@@ -1807,6 +1909,268 @@
                 },
                 "type": "object"
             },
+            "sudoStream_internal_metadata.BulkFailure": {
+                "properties": {
+                    "error": {
+                        "type": "string"
+                    },
+                    "path": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "sudoStream_internal_metadata.BulkResult": {
+                "properties": {
+                    "failed": {
+                        "items": {
+                            "$ref": "#/components/schemas/sudoStream_internal_metadata.BulkFailure"
+                        },
+                        "type": "array",
+                        "uniqueItems": false
+                    },
+                    "ok": {
+                        "items": {
+                            "type": "string"
+                        },
+                        "type": "array",
+                        "uniqueItems": false
+                    }
+                },
+                "type": "object"
+            },
+            "sudoStream_internal_metadata.Canonical": {
+                "properties": {
+                    "absolute_episode": {
+                        "type": "integer"
+                    },
+                    "air_date": {
+                        "type": "string"
+                    },
+                    "audio_channels": {
+                        "type": "integer"
+                    },
+                    "audio_codec": {
+                        "type": "string"
+                    },
+                    "audio_languages": {
+                        "items": {
+                            "type": "string"
+                        },
+                        "type": "array",
+                        "uniqueItems": false
+                    },
+                    "bitrate": {
+                        "type": "integer"
+                    },
+                    "cast": {
+                        "items": {
+                            "$ref": "#/components/schemas/sudoStream_internal_metadata.Person"
+                        },
+                        "type": "array",
+                        "uniqueItems": false
+                    },
+                    "chapters": {
+                        "items": {
+                            "$ref": "#/components/schemas/sudoStream_internal_metadata.MediaChapter"
+                        },
+                        "type": "array",
+                        "uniqueItems": false
+                    },
+                    "collection": {
+                        "type": "string"
+                    },
+                    "color_primaries": {
+                        "type": "string"
+                    },
+                    "color_space": {
+                        "type": "string"
+                    },
+                    "color_transfer": {
+                        "type": "string"
+                    },
+                    "comment": {
+                        "type": "string"
+                    },
+                    "composer": {
+                        "type": "string"
+                    },
+                    "container_start": {
+                        "type": "number"
+                    },
+                    "content_rating": {
+                        "type": "string"
+                    },
+                    "copyright": {
+                        "type": "string"
+                    },
+                    "countries": {
+                        "items": {
+                            "type": "string"
+                        },
+                        "type": "array",
+                        "uniqueItems": false
+                    },
+                    "crew": {
+                        "items": {
+                            "$ref": "#/components/schemas/sudoStream_internal_metadata.Person"
+                        },
+                        "type": "array",
+                        "uniqueItems": false
+                    },
+                    "description": {
+                        "type": "string"
+                    },
+                    "duration_seconds": {
+                        "type": "number"
+                    },
+                    "ed2k_hash": {
+                        "type": "string"
+                    },
+                    "edition": {
+                        "type": "string"
+                    },
+                    "episode": {
+                        "type": "integer"
+                    },
+                    "episode_code": {
+                        "type": "string"
+                    },
+                    "episode_end": {
+                        "type": "integer"
+                    },
+                    "episode_title": {
+                        "type": "string"
+                    },
+                    "extra_kind": {
+                        "type": "string"
+                    },
+                    "frame_rate": {
+                        "type": "string"
+                    },
+                    "genres": {
+                        "items": {
+                            "type": "string"
+                        },
+                        "type": "array",
+                        "uniqueItems": false
+                    },
+                    "hash_file_size": {
+                        "type": "integer"
+                    },
+                    "height": {
+                        "type": "integer"
+                    },
+                    "ids": {
+                        "$ref": "#/components/schemas/sudoStream_internal_metadata.ExternalIDs"
+                    },
+                    "keywords": {
+                        "items": {
+                            "type": "string"
+                        },
+                        "type": "array",
+                        "uniqueItems": false
+                    },
+                    "media_kind": {
+                        "type": "string"
+                    },
+                    "movie_hash": {
+                        "type": "string"
+                    },
+                    "network": {
+                        "type": "string"
+                    },
+                    "original_language": {
+                        "type": "string"
+                    },
+                    "original_title": {
+                        "type": "string"
+                    },
+                    "part": {
+                        "type": "integer"
+                    },
+                    "part_total": {
+                        "type": "integer"
+                    },
+                    "pix_fmt": {
+                        "type": "string"
+                    },
+                    "recorded_at": {
+                        "type": "string"
+                    },
+                    "release_date": {
+                        "type": "string"
+                    },
+                    "schema_version": {
+                        "type": "integer"
+                    },
+                    "season": {
+                        "type": "integer"
+                    },
+                    "show": {
+                        "type": "string"
+                    },
+                    "sort_show": {
+                        "type": "string"
+                    },
+                    "sort_title": {
+                        "type": "string"
+                    },
+                    "streams": {
+                        "items": {
+                            "$ref": "#/components/schemas/sudoStream_internal_metadata.MediaStream"
+                        },
+                        "type": "array",
+                        "uniqueItems": false
+                    },
+                    "studios": {
+                        "items": {
+                            "type": "string"
+                        },
+                        "type": "array",
+                        "uniqueItems": false
+                    },
+                    "synopsis": {
+                        "type": "string"
+                    },
+                    "tagline": {
+                        "type": "string"
+                    },
+                    "title": {
+                        "type": "string"
+                    },
+                    "video_codec": {
+                        "type": "string"
+                    },
+                    "video_stream_count": {
+                        "type": "integer"
+                    },
+                    "width": {
+                        "type": "integer"
+                    },
+                    "year": {
+                        "type": "integer"
+                    }
+                },
+                "type": "object"
+            },
+            "sudoStream_internal_metadata.ExternalIDs": {
+                "properties": {
+                    "imdb": {
+                        "type": "string"
+                    },
+                    "tmdb": {
+                        "type": "string"
+                    },
+                    "tvdb": {
+                        "type": "string"
+                    },
+                    "tvmaze": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
             "sudoStream_internal_metadata.FilenameHint": {
                 "properties": {
                     "episode": {
@@ -1818,16 +2182,147 @@
                 },
                 "type": "object"
             },
+            "sudoStream_internal_metadata.MediaChapter": {
+                "properties": {
+                    "end": {
+                        "type": "number"
+                    },
+                    "start": {
+                        "type": "number"
+                    },
+                    "title": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "sudoStream_internal_metadata.MediaStream": {
+                "properties": {
+                    "bit_depth": {
+                        "type": "integer"
+                    },
+                    "channels": {
+                        "type": "integer"
+                    },
+                    "codec": {
+                        "type": "string"
+                    },
+                    "color_primaries": {
+                        "type": "string"
+                    },
+                    "color_space": {
+                        "type": "string"
+                    },
+                    "color_transfer": {
+                        "type": "string"
+                    },
+                    "commentary": {
+                        "type": "boolean"
+                    },
+                    "default": {
+                        "type": "boolean"
+                    },
+                    "forced": {
+                        "type": "boolean"
+                    },
+                    "fps": {
+                        "type": "string"
+                    },
+                    "hdr": {
+                        "type": "string"
+                    },
+                    "hearing_impaired": {
+                        "type": "boolean"
+                    },
+                    "height": {
+                        "type": "integer"
+                    },
+                    "index": {
+                        "type": "integer"
+                    },
+                    "language": {
+                        "type": "string"
+                    },
+                    "layout": {
+                        "type": "string"
+                    },
+                    "pix_fmt": {
+                        "type": "string"
+                    },
+                    "profile": {
+                        "type": "string"
+                    },
+                    "title": {
+                        "type": "string"
+                    },
+                    "type": {
+                        "type": "string"
+                    },
+                    "width": {
+                        "type": "integer"
+                    }
+                },
+                "type": "object"
+            },
             "sudoStream_internal_metadata.MetadataResponse": {
                 "properties": {
+                    "default_target": {
+                        "$ref": "#/components/schemas/sudoStream_internal_metadata.PatchTarget",
+                        "description": "DefaultTarget is the dialog's preselected destination (library or file)."
+                    },
                     "display_name": {
                         "type": "string"
                     },
                     "effective": {
                         "$ref": "#/components/schemas/sudoStream_internal_metadata.VideoFields"
                     },
+                    "field_sources": {
+                        "additionalProperties": {
+                            "type": "string"
+                        },
+                        "type": "object"
+                    },
+                    "fields": {
+                        "$ref": "#/components/schemas/sudoStream_internal_metadata.Canonical",
+                        "description": "Fields is the canonical effective document. FieldSources names the winning layer per key."
+                    },
+                    "file_size": {
+                        "description": "FileSize is the probed byte size.",
+                        "type": "integer"
+                    },
+                    "file_values": {
+                        "additionalProperties": {},
+                        "description": "FileValues holds container values that differ from the effective value.",
+                        "type": "object"
+                    },
+                    "file_writable": {
+                        "additionalProperties": {
+                            "type": "boolean"
+                        },
+                        "description": "FileWritable is the set of keys this container can store.",
+                        "type": "object"
+                    },
+                    "file_writes_allowed": {
+                        "description": "FileWritesAllowed is false when the library disables file rewrites.",
+                        "type": "boolean"
+                    },
                     "filename_hint": {
                         "$ref": "#/components/schemas/sudoStream_internal_metadata.FilenameHint"
+                    },
+                    "identity_conflict": {
+                        "type": "boolean"
+                    },
+                    "job_id": {
+                        "description": "JobID is the maintenance run writing the file in the background.",
+                        "type": "string"
+                    },
+                    "library_only": {
+                        "description": "LibraryOnly lists patched keys the container did not store on a file write.\nThey remain in the DB override. Empty on GET and on library-only saves.",
+                        "items": {
+                            "type": "string"
+                        },
+                        "type": "array",
+                        "uniqueItems": false
                     },
                     "library_type": {
                         "$ref": "#/components/schemas/sudoStream_internal_access.LibraryType"
@@ -1840,6 +2335,13 @@
                     },
                     "probed_at": {
                         "type": "string"
+                    },
+                    "raw": {
+                        "additionalProperties": {
+                            "type": "string"
+                        },
+                        "description": "Raw is the container tag capture.",
+                        "type": "object"
                     },
                     "source": {
                         "$ref": "#/components/schemas/sudoStream_internal_metadata.SourceFields"
@@ -1860,6 +2362,13 @@
                     },
                     "target": {
                         "$ref": "#/components/schemas/sudoStream_internal_metadata.PatchTarget"
+                    },
+                    "tracks": {
+                        "items": {
+                            "$ref": "#/components/schemas/sudoStream_internal_metadata.TrackEdit"
+                        },
+                        "type": "array",
+                        "uniqueItems": false
                     }
                 },
                 "type": "object"
@@ -1867,30 +2376,174 @@
             "sudoStream_internal_metadata.PatchTarget": {
                 "enum": [
                     "override",
+                    "library",
                     "file"
                 ],
                 "type": "string",
                 "x-enum-varnames": [
                     "PatchTargetOverride",
+                    "PatchTargetLibrary",
                     "PatchTargetFile"
                 ]
             },
+            "sudoStream_internal_metadata.Person": {
+                "properties": {
+                    "character": {
+                        "type": "string"
+                    },
+                    "job": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "order": {
+                        "type": "integer"
+                    }
+                },
+                "type": "object"
+            },
+            "sudoStream_internal_metadata.SchemaField": {
+                "properties": {
+                    "editable": {
+                        "type": "boolean"
+                    },
+                    "group": {
+                        "type": "string"
+                    },
+                    "key": {
+                        "type": "string"
+                    },
+                    "type": {
+                        "type": "string"
+                    },
+                    "writable": {
+                        "items": {
+                            "type": "string"
+                        },
+                        "type": "array",
+                        "uniqueItems": false
+                    }
+                },
+                "type": "object"
+            },
+            "sudoStream_internal_metadata.SearchFacetCount": {
+                "properties": {
+                    "count": {
+                        "type": "integer"
+                    },
+                    "value": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "sudoStream_internal_metadata.SearchFacets": {
+                "properties": {
+                    "fileType": {
+                        "items": {
+                            "$ref": "#/components/schemas/sudoStream_internal_metadata.SearchFacetCount"
+                        },
+                        "type": "array",
+                        "uniqueItems": false
+                    },
+                    "hdr": {
+                        "items": {
+                            "$ref": "#/components/schemas/sudoStream_internal_metadata.SearchFacetCount"
+                        },
+                        "type": "array",
+                        "uniqueItems": false
+                    },
+                    "kind": {
+                        "items": {
+                            "$ref": "#/components/schemas/sudoStream_internal_metadata.SearchFacetCount"
+                        },
+                        "type": "array",
+                        "uniqueItems": false
+                    },
+                    "library": {
+                        "items": {
+                            "$ref": "#/components/schemas/sudoStream_internal_metadata.SearchFacetCount"
+                        },
+                        "type": "array",
+                        "uniqueItems": false
+                    },
+                    "libraryType": {
+                        "items": {
+                            "$ref": "#/components/schemas/sudoStream_internal_metadata.SearchFacetCount"
+                        },
+                        "type": "array",
+                        "uniqueItems": false
+                    },
+                    "subLang": {
+                        "items": {
+                            "$ref": "#/components/schemas/sudoStream_internal_metadata.SearchFacetCount"
+                        },
+                        "type": "array",
+                        "uniqueItems": false
+                    }
+                },
+                "type": "object"
+            },
             "sudoStream_internal_metadata.SearchHit": {
                 "properties": {
+                    "durationSeconds": {
+                        "type": "number"
+                    },
+                    "episode": {
+                        "type": "integer"
+                    },
+                    "fileType": {
+                        "type": "string"
+                    },
+                    "kind": {
+                        "type": "string"
+                    },
                     "librarySlug": {
                         "type": "string"
                     },
                     "libraryType": {
                         "$ref": "#/components/schemas/sudoStream_internal_access.LibraryType"
                     },
+                    "matchCount": {
+                        "type": "integer"
+                    },
+                    "matchField": {
+                        "type": "string"
+                    },
+                    "matchedTerms": {
+                        "items": {
+                            "type": "string"
+                        },
+                        "type": "array",
+                        "uniqueItems": false
+                    },
                     "path": {
                         "type": "string"
+                    },
+                    "posterUrl": {
+                        "type": "string"
+                    },
+                    "progressSeconds": {
+                        "type": "number"
+                    },
+                    "season": {
+                        "type": "integer"
                     },
                     "showKey": {
                         "type": "string"
                     },
+                    "snippet": {
+                        "type": "string"
+                    },
                     "title": {
                         "type": "string"
+                    },
+                    "watched": {
+                        "type": "boolean"
+                    },
+                    "year": {
+                        "type": "integer"
                     }
                 },
                 "type": "object"
@@ -1902,6 +2555,26 @@
                     },
                     "override": {
                         "$ref": "#/components/schemas/sudoStream_internal_metadata.VideoFields"
+                    }
+                },
+                "type": "object"
+            },
+            "sudoStream_internal_metadata.TrackEdit": {
+                "properties": {
+                    "default": {
+                        "type": "boolean"
+                    },
+                    "forced": {
+                        "type": "boolean"
+                    },
+                    "index": {
+                        "type": "integer"
+                    },
+                    "language": {
+                        "type": "string"
+                    },
+                    "title": {
+                        "type": "string"
                     }
                 },
                 "type": "object"
@@ -1931,14 +2604,50 @@
                     "bitrate": {
                         "type": "integer"
                     },
+                    "cast": {
+                        "items": {
+                            "$ref": "#/components/schemas/sudoStream_internal_metadata.Person"
+                        },
+                        "type": "array",
+                        "uniqueItems": false
+                    },
+                    "chapters": {
+                        "items": {
+                            "$ref": "#/components/schemas/sudoStream_internal_metadata.MediaChapter"
+                        },
+                        "type": "array",
+                        "uniqueItems": false
+                    },
+                    "collection": {
+                        "type": "string"
+                    },
+                    "color_primaries": {
+                        "type": "string"
+                    },
+                    "color_space": {
+                        "type": "string"
+                    },
+                    "color_transfer": {
+                        "type": "string"
+                    },
                     "composer": {
                         "type": "string"
+                    },
+                    "container_start": {
+                        "type": "number"
                     },
                     "content_rating": {
                         "type": "string"
                     },
                     "country": {
                         "type": "string"
+                    },
+                    "crew": {
+                        "items": {
+                            "$ref": "#/components/schemas/sudoStream_internal_metadata.Person"
+                        },
+                        "type": "array",
+                        "uniqueItems": false
                     },
                     "description": {
                         "type": "string"
@@ -1992,6 +2701,9 @@
                     "original_title": {
                         "type": "string"
                     },
+                    "pix_fmt": {
+                        "type": "string"
+                    },
                     "producers": {
                         "items": {
                             "type": "string"
@@ -2010,6 +2722,13 @@
                     },
                     "sort_title": {
                         "type": "string"
+                    },
+                    "streams": {
+                        "items": {
+                            "$ref": "#/components/schemas/sudoStream_internal_metadata.MediaStream"
+                        },
+                        "type": "array",
+                        "uniqueItems": false
                     },
                     "studio": {
                         "type": "string"
@@ -2035,6 +2754,9 @@
                     },
                     "video_codec": {
                         "type": "string"
+                    },
+                    "video_stream_count": {
+                        "type": "integer"
                     },
                     "width": {
                         "type": "integer"
@@ -2150,8 +2872,16 @@
             },
             "sudoStream_internal_provider.Settings": {
                 "properties": {
+                    "allowFileWrites": {
+                        "description": "AllowFileWrites lets users and providers rewrite media files in this library.",
+                        "type": "boolean"
+                    },
                     "allowOverrideUserMetadata": {
                         "type": "boolean"
+                    },
+                    "dialogWriteTarget": {
+                        "description": "DialogWriteTarget is the metadata dialog's default destination (db or file).",
+                        "type": "string"
                     },
                     "libraryId": {
                         "type": "string"
@@ -2167,6 +2897,10 @@
                     },
                     "posterProvider": {
                         "type": "string"
+                    },
+                    "remuxAsyncMb": {
+                        "description": "RemuxAsyncMB moves remuxes of larger files to a background job; 0 keeps them inline.",
+                        "type": "integer"
                     },
                     "subtitleLanguages": {
                         "items": {
@@ -5931,7 +6665,7 @@
                 "description": "Returns immediate children (shallow) for the media root, paginated.",
                 "parameters": [
                     {
-                        "description": "Page size (default 28, max 100)",
+                        "description": "Page size (default 100, max 500)",
                         "in": "query",
                         "name": "limit",
                         "schema": {
@@ -5944,6 +6678,57 @@
                         "name": "offset",
                         "schema": {
                             "type": "integer"
+                        }
+                    },
+                    {
+                        "description": "name, ext, kind, size, modified",
+                        "in": "query",
+                        "name": "sort",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "asc or desc",
+                        "in": "query",
+                        "name": "order",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "first or mixed",
+                        "in": "query",
+                        "name": "dirs",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Filter by file name",
+                        "in": "query",
+                        "name": "q",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Repeatable item kind",
+                        "in": "query",
+                        "name": "kind",
+                        "schema": {
+                            "items": {
+                                "type": "string"
+                            },
+                            "type": "array"
+                        }
+                    },
+                    {
+                        "description": "userState adds watched and favorite flags",
+                        "in": "query",
+                        "name": "include",
+                        "schema": {
+                            "type": "string"
                         }
                     }
                 ],
@@ -6009,7 +6794,7 @@
                         }
                     },
                     {
-                        "description": "Page size (default 28, max 100)",
+                        "description": "Page size (default 100, max 500)",
                         "in": "query",
                         "name": "limit",
                         "schema": {
@@ -6022,6 +6807,57 @@
                         "name": "offset",
                         "schema": {
                             "type": "integer"
+                        }
+                    },
+                    {
+                        "description": "name, ext, kind, size, modified",
+                        "in": "query",
+                        "name": "sort",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "asc or desc",
+                        "in": "query",
+                        "name": "order",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "first or mixed",
+                        "in": "query",
+                        "name": "dirs",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Filter by file name",
+                        "in": "query",
+                        "name": "q",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Repeatable item kind",
+                        "in": "query",
+                        "name": "kind",
+                        "schema": {
+                            "items": {
+                                "type": "string"
+                            },
+                            "type": "array"
+                        }
+                    },
+                    {
+                        "description": "userState adds watched and favorite flags",
+                        "in": "query",
+                        "name": "include",
+                        "schema": {
+                            "type": "string"
                         }
                     }
                 ],
@@ -6913,6 +7749,60 @@
                 ]
             }
         },
+        "/api/media/delete": {
+            "post": {
+                "description": "Moves each path into trash. Paths the caller cannot delete are reported in failed.",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/internal_httpapi.MediaBulkDeleteRequest",
+                                "summary": "body",
+                                "description": "Paths"
+                            }
+                        }
+                    },
+                    "description": "Paths",
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/internal_httpapi.MediaBulkDeleteResponse"
+                                }
+                            }
+                        },
+                        "description": "OK"
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/internal_httpapi.ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "Bad Request"
+                    },
+                    "401": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/internal_httpapi.ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "Unauthorized"
+                    }
+                },
+                "summary": "Delete media paths",
+                "tags": [
+                    "media"
+                ]
+            }
+        },
         "/api/media/{path}": {
             "delete": {
                 "description": "Moves a media path into the trash root; directories are always recursive",
@@ -6991,6 +7881,94 @@
                     }
                 },
                 "summary": "Delete media file or folder",
+                "tags": [
+                    "media"
+                ]
+            }
+        },
+        "/api/metadata/bulk": {
+            "post": {
+                "description": "Applies the same patch to each video path. Paths that fail are listed in failed.",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/internal_httpapi.metadataBulkRequest",
+                                "summary": "body",
+                                "description": "Paths and patch"
+                            }
+                        }
+                    },
+                    "description": "Paths and patch",
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/sudoStream_internal_metadata.BulkResult"
+                                }
+                            }
+                        },
+                        "description": "OK"
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/internal_httpapi.ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "Bad Request"
+                    },
+                    "401": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/internal_httpapi.ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "Unauthorized"
+                    }
+                },
+                "summary": "Bulk edit metadata",
+                "tags": [
+                    "media"
+                ]
+            }
+        },
+        "/api/metadata/schema": {
+            "get": {
+                "description": "Returns canonical keys, types, groups, and which containers can store each key.",
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "items": {
+                                        "$ref": "#/components/schemas/sudoStream_internal_metadata.SchemaField"
+                                    },
+                                    "type": "array"
+                                }
+                            }
+                        },
+                        "description": "OK"
+                    },
+                    "503": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/internal_httpapi.ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "Service Unavailable"
+                    }
+                },
+                "summary": "Metadata field schema",
                 "tags": [
                     "media"
                 ]
@@ -7156,6 +8134,101 @@
                     }
                 },
                 "summary": "Patch video metadata",
+                "tags": [
+                    "media"
+                ]
+            }
+        },
+        "/api/metadata/{path}/write-job": {
+            "post": {
+                "description": "Saves to the library, then writes the file via a metadata.write maintenance run.",
+                "parameters": [
+                    {
+                        "description": "Path under media root",
+                        "in": "path",
+                        "name": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/sudoStream_internal_metadata.PatchRequest",
+                                "summary": "body",
+                                "description": "Fields and track edits (target is ignored)"
+                            }
+                        }
+                    },
+                    "description": "Fields and track edits (target is ignored)",
+                    "required": true
+                },
+                "responses": {
+                    "202": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/sudoStream_internal_metadata.MetadataResponse"
+                                }
+                            }
+                        },
+                        "description": "Accepted"
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/internal_httpapi.ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "Bad Request"
+                    },
+                    "403": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/internal_httpapi.ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "Forbidden"
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/internal_httpapi.ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "Not Found"
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/internal_httpapi.ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "Conflict"
+                    },
+                    "503": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/internal_httpapi.ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "Service Unavailable"
+                    }
+                },
+                "summary": "Write metadata to a file in the background",
                 "tags": [
                     "media"
                 ]
@@ -7639,7 +8712,7 @@
         },
         "/api/search": {
             "get": {
-                "description": "Finds indexed videos in readable libraries by filename and metadata tokens.",
+                "description": "Finds indexed videos in readable libraries. Shows group unless a match is episode-specific.",
                 "parameters": [
                     {
                         "description": "Search query",
@@ -7664,6 +8737,302 @@
                         "name": "offset",
                         "schema": {
                             "type": "integer"
+                        }
+                    },
+                    {
+                        "description": "Result shape: all, series, episode, film, file",
+                        "in": "query",
+                        "name": "kind",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "relevance, title, year, added, duration",
+                        "in": "query",
+                        "name": "sort",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Library slug, repeatable",
+                        "in": "query",
+                        "name": "library",
+                        "schema": {
+                            "items": {
+                                "type": "string"
+                            },
+                            "type": "array"
+                        }
+                    },
+                    {
+                        "description": "Library type",
+                        "in": "query",
+                        "name": "libraryType",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "File type (only video is indexed)",
+                        "in": "query",
+                        "name": "fileType",
+                        "schema": {
+                            "items": {
+                                "type": "string"
+                            },
+                            "type": "array"
+                        }
+                    },
+                    {
+                        "description": "Minimum catalog year",
+                        "in": "query",
+                        "name": "yearFrom",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "description": "Maximum catalog year",
+                        "in": "query",
+                        "name": "yearTo",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "description": "Show key; returns matching episodes of that show",
+                        "in": "query",
+                        "name": "show",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Genre, repeatable (any match)",
+                        "in": "query",
+                        "name": "genre",
+                        "schema": {
+                            "items": {
+                                "type": "string"
+                            },
+                            "type": "array"
+                        }
+                    },
+                    {
+                        "description": "sd, 720p, 1080p, 4k",
+                        "in": "query",
+                        "name": "resolution",
+                        "schema": {
+                            "items": {
+                                "type": "string"
+                            },
+                            "type": "array"
+                        }
+                    },
+                    {
+                        "description": "Video codec",
+                        "in": "query",
+                        "name": "codec",
+                        "schema": {
+                            "items": {
+                                "type": "string"
+                            },
+                            "type": "array"
+                        }
+                    },
+                    {
+                        "description": "Audio language",
+                        "in": "query",
+                        "name": "audioLang",
+                        "schema": {
+                            "items": {
+                                "type": "string"
+                            },
+                            "type": "array"
+                        }
+                    },
+                    {
+                        "description": "Subtitle language",
+                        "in": "query",
+                        "name": "subLang",
+                        "schema": {
+                            "items": {
+                                "type": "string"
+                            },
+                            "type": "array"
+                        }
+                    },
+                    {
+                        "description": "hdr10, hlg, dovi",
+                        "in": "query",
+                        "name": "hdr",
+                        "schema": {
+                            "items": {
+                                "type": "string"
+                            },
+                            "type": "array"
+                        }
+                    },
+                    {
+                        "description": "lt30, 30-60, 60-120, gt120",
+                        "in": "query",
+                        "name": "duration",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "7d, 30d, 90d, 1y (indexed_at)",
+                        "in": "query",
+                        "name": "added",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Person name",
+                        "in": "query",
+                        "name": "person",
+                        "schema": {
+                            "items": {
+                                "type": "string"
+                            },
+                            "type": "array"
+                        }
+                    },
+                    {
+                        "description": "Person role when person is set",
+                        "in": "query",
+                        "name": "role",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Collection",
+                        "in": "query",
+                        "name": "collection",
+                        "schema": {
+                            "items": {
+                                "type": "string"
+                            },
+                            "type": "array"
+                        }
+                    },
+                    {
+                        "description": "Network",
+                        "in": "query",
+                        "name": "network",
+                        "schema": {
+                            "items": {
+                                "type": "string"
+                            },
+                            "type": "array"
+                        }
+                    },
+                    {
+                        "description": "Studio",
+                        "in": "query",
+                        "name": "studio",
+                        "schema": {
+                            "items": {
+                                "type": "string"
+                            },
+                            "type": "array"
+                        }
+                    },
+                    {
+                        "description": "Country",
+                        "in": "query",
+                        "name": "country",
+                        "schema": {
+                            "items": {
+                                "type": "string"
+                            },
+                            "type": "array"
+                        }
+                    },
+                    {
+                        "description": "Content rating",
+                        "in": "query",
+                        "name": "rating",
+                        "schema": {
+                            "items": {
+                                "type": "string"
+                            },
+                            "type": "array"
+                        }
+                    },
+                    {
+                        "description": "Recorded-at lower bound",
+                        "in": "query",
+                        "name": "recordedFrom",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Recorded-at upper bound",
+                        "in": "query",
+                        "name": "recordedTo",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Capture device",
+                        "in": "query",
+                        "name": "device",
+                        "schema": {
+                            "items": {
+                                "type": "string"
+                            },
+                            "type": "array"
+                        }
+                    },
+                    {
+                        "description": "Metadata status",
+                        "in": "query",
+                        "name": "meta",
+                        "schema": {
+                            "items": {
+                                "type": "string"
+                            },
+                            "type": "array"
+                        }
+                    },
+                    {
+                        "description": "Minimum file size in bytes",
+                        "in": "query",
+                        "name": "sizeMin",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "description": "Maximum file size in bytes",
+                        "in": "query",
+                        "name": "sizeMax",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "description": "unwatched, in_progress, watched",
+                        "in": "query",
+                        "name": "watch",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Only favorites",
+                        "in": "query",
+                        "name": "favorite",
+                        "schema": {
+                            "type": "boolean"
                         }
                     }
                 ],
@@ -7700,6 +9069,58 @@
                     }
                 },
                 "summary": "Search media",
+                "tags": [
+                    "media"
+                ]
+            }
+        },
+        "/api/search/suggest": {
+            "get": {
+                "description": "Returns up to eight title matches. No facets and no description-only hits.",
+                "parameters": [
+                    {
+                        "description": "Search query",
+                        "in": "query",
+                        "name": "q",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/internal_httpapi.SearchResponse"
+                                }
+                            }
+                        },
+                        "description": "OK"
+                    },
+                    "401": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/internal_httpapi.ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "Unauthorized"
+                    },
+                    "500": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/internal_httpapi.ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "Internal Server Error"
+                    }
+                },
+                "summary": "Suggest search titles",
                 "tags": [
                     "media"
                 ]

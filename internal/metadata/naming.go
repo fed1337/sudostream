@@ -11,6 +11,23 @@ import (
 
 //nolint:gochecknoglobals // compiled once
 var (
+	episodeDualPattern = regexp.MustCompile(
+		`(?i)(?:^|[\s._-])s(\d{1,2})[\s._-]*e(\d{1,3})[\s._-]*e(\d{1,3})(?:[\s._-]|$)`,
+	)
+	airDatePattern = regexp.MustCompile(
+		`(?:^|[\s._-])((?:19|20)\d{2}-\d{2}-\d{2})(?:[\s._-]|$)`,
+	)
+	partOfPattern = regexp.MustCompile(
+		`(?i)(?:^|[\s._-])(?:part|pt|cd|disc)[\s._-]*(\d{1,2})[\s._-]*(?:of|/)[\s._-]*(\d{1,2})(?:[\s._-]|$)`,
+	)
+	partPattern = regexp.MustCompile(
+		`(?i)(?:^|[\s._-])(?:part|pt|cd|disc)[\s._-]*(\d{1,2})(?:[\s._-]|$)`,
+	)
+	editionBracePattern = regexp.MustCompile(`(?i)\{edition-([^}]+)\}`)
+	editionWordPattern  = regexp.MustCompile(
+		`(?i)director'?s\s+cut|extended(?:\s+cut)?|imax|unrated|remastered`,
+	)
+	trailerSuffixPattern = regexp.MustCompile(`(?i)(?:^|[\s._-])trailer$`)
 	// S01E02 / S5EP02 / S2ep12 (optional P after E).
 	episodePattern = regexp.MustCompile(
 		`(?i)(?:^|[\s._-])[s](\d{1,2})[\s._-]*e(?:p)?(\d{1,3})(?:[\s._-]|$)`,
@@ -105,6 +122,16 @@ var (
 	digitsOnlyPattern = regexp.MustCompile(`^\d{1,4}$`)
 )
 
+// Folder names that mark a file as an extra rather than a catalog episode.
+var extraFolderKinds = map[string]string{ //nolint:gochecknoglobals // static set
+	"extras":      "extra",
+	"featurettes": "featurette",
+	"trailers":    "trailer",
+	"interviews":  "interview",
+	"deleted":     "deleted",
+	"shorts":      "short",
+}
+
 // Quality / source tokens stripped from titles (lowercase compare).
 var junkTokens = map[string]struct{}{ //nolint:gochecknoglobals // static set
 	"1080p": {}, "720p": {}, "480p": {}, "2160p": {}, "4k": {}, "uhd": {},
@@ -114,7 +141,7 @@ var junkTokens = map[string]struct{}{ //nolint:gochecknoglobals // static set
 	"10bit": {}, "8bit": {}, "aac": {}, "ac3": {}, "dts": {}, "truehd": {},
 	"atmos": {}, "remux": {}, "proper": {}, "repack": {}, "extended": {},
 	"unrated": {}, "directors": {}, "cut": {}, "open": {}, "matte": {},
-	"complete": {}, "series": {}, "season": {}, "seasons": {}, "episode": {},
+	"complete": {}, "series": {}, fieldSeason: {}, "seasons": {}, fieldEpisode: {},
 	"mp4": {}, "mkv": {}, "avi": {}, "rus": {}, "eng": {}, "multi": {},
 	"sub": {}, "subs": {}, "internal": {}, "limited": {}, "readnfo": {},
 	"amzn": {}, "nf": {}, "dsnp": {}, "it": {}, "web": {}, "hdclub": {},
@@ -131,11 +158,18 @@ type FilmIdentity struct {
 
 // SeriesIdentity is a heuristic show/season/episode from a path.
 type SeriesIdentity struct {
-	Show         string
-	ShowKey      string
-	Season       *int
-	Episode      *int
-	EpisodeTitle string
+	Show            string
+	ShowKey         string
+	Season          *int
+	Episode         *int
+	EpisodeEnd      *int
+	AbsoluteEpisode *int
+	EpisodeTitle    string
+	AirDate         string
+	Part            *int
+	PartTotal       *int
+	Edition         string
+	ExtraKind       string
 }
 
 // NormalizeShowKey builds a stable grouping key from a show display name.
@@ -184,13 +218,24 @@ func ParseSeriesIdentity(relPath string) SeriesIdentity {
 	show := deriveShowName(basename, parent, grandparent, abs)
 	showKey := NormalizeShowKey(show)
 
-	return SeriesIdentity{
+	identity := SeriesIdentity{
 		Show:         show,
 		ShowKey:      showKey,
 		Season:       season,
 		Episode:      episode,
 		EpisodeTitle: episodeTitle,
 	}
+	identity.EpisodeEnd = parseEpisodeEnd(basename)
+	if abs != nil {
+		number := abs.Number
+		identity.AbsoluteEpisode = &number
+	}
+	identity.AirDate = parseAirDate(basename)
+	identity.Part, identity.PartTotal = parsePart(basename)
+	identity.Edition = parseEdition(basename)
+	identity.ExtraKind = parseExtraKind(relPath, basename)
+
+	return identity
 }
 
 func pathParents(relPath string) (string, string) {
@@ -239,6 +284,26 @@ func resolveSeasonEpisode(
 	return season, episode, episodeTitle, abs
 }
 
+//nolint:mnd // regexp capture groups
+func parseEpisodeEnd(basename string) *int {
+	if match := episodeDualPattern.FindStringSubmatch(basename); len(match) == 4 {
+		start := atoiPtr(match[2])
+		end := atoiPtr(match[3])
+		if start != nil && end != nil && *end > *start {
+			return end
+		}
+	}
+	if match := episodeRangePattern.FindStringSubmatch(basename); len(match) == 4 {
+		start := atoiPtr(match[2])
+		end := atoiPtr(match[3])
+		if start != nil && end != nil && *end > *start {
+			return end
+		}
+	}
+
+	return nil
+}
+
 // ParseFilenameHint extracts season/episode from a basename (no extension).
 func ParseFilenameHint(basename string) *FilenameHint {
 	season, episode := parseSeasonEpisode(basename)
@@ -251,6 +316,9 @@ func ParseFilenameHint(basename string) *FilenameHint {
 
 //nolint:mnd // regexp capture group counts
 func parseSeasonEpisode(basename string) (*int, *int) {
+	if match := episodeDualPattern.FindStringSubmatch(basename); len(match) == 4 {
+		return atoiPtr(match[1]), atoiPtr(match[2])
+	}
 	if match := episodeRangePattern.FindStringSubmatch(basename); len(match) >= 3 {
 		return atoiPtr(match[1]), atoiPtr(match[2])
 	}

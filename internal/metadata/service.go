@@ -322,6 +322,7 @@ func (i *Indexer) indexRoot( //nolint:cyclop,funlen // walk callback
 		}
 
 		fields = attachIdentityHashes(ctx, absPath, fields, existingOriginal)
+		fields = placeMKVLevel70(library.Type, fields)
 
 		err = i.store.UpsertOriginal(
 			ctx,
@@ -585,6 +586,8 @@ type Service struct {
 	indexer   *Indexer
 	writeTags func(ctx context.Context, absPath string, tags map[string]string) error
 	probe     func(ctx context.Context, absPath string) (VideoFields, error)
+	policy    WritePolicySource
+	jobs      JobRunner
 }
 
 // Repository persists metadata rows for the domain service.
@@ -608,13 +611,7 @@ type Repository interface {
 	DeletePath(ctx context.Context, libraryID, relPath string) error
 	MarkTrashed(ctx context.Context, libraryID, relPath string, trashedAt time.Time) error
 	ClearTrashed(ctx context.Context, libraryID, relPath string) error
-	Search(
-		ctx context.Context,
-		libraryIDs []string,
-		tokens []string,
-		rawQuery string,
-		limit, offset int,
-	) ([]SearchRow, int, error)
+	Search(ctx context.Context, query SearchQuery) ([]SearchMatch, error)
 	ListActiveIndexedPaths(ctx context.Context, libraryID string) ([]string, error)
 }
 
@@ -849,133 +846,130 @@ func (s *Service) ClearTrashedForPath(ctx context.Context, rawPath string) error
 	return nil
 }
 
-// Search returns indexed videos matching query tokens in readable libraries.
-func (s *Service) Search( //nolint:cyclop // hydrate hits from rows + library map
+// Search returns grouped hits for libraries the caller already decided are readable.
+func (s *Service) Search(
 	ctx context.Context,
-	libraryIDs []string,
-	query string,
-	limit, offset int,
-) ([]SearchHit, int, error) {
-	if s == nil || s.store == nil || s.access == nil {
-		return nil, 0, ErrServiceUnavailable
+	libraries []access.Library,
+	opts SearchOptions,
+) (SearchPage, error) {
+	if s == nil || s.store == nil {
+		return SearchPage{}, ErrServiceUnavailable
 	}
 
-	tokens := NormalizeSearchQuery(query)
-	if len(libraryIDs) == 0 || len(tokens) == 0 {
-		return []SearchHit{}, 0, nil
+	parsed := ParseSearchQuery(opts.Query)
+	if len(libraries) == 0 || !parsed.Searchable() {
+		return SearchPage{Hits: []SearchHit{}}, nil
 	}
+	tokens := parsed.Tokens
 
-	opts := mediafs.NormalizePageOpts(mediafs.PageOpts{Limit: limit, Offset: offset})
-	rows, total, err := s.store.Search(
-		ctx,
-		libraryIDs,
-		tokens,
-		strings.Join(tokens, " "),
-		opts.Limit,
-		opts.Offset,
-	)
-	if err != nil {
-		return nil, 0, fmt.Errorf("search metadata: %w", err)
-	}
-
-	libraries, err := s.access.ListLibraries(ctx)
-	if err != nil {
-		return nil, 0, fmt.Errorf("list libraries: %w", err)
-	}
-
-	byID := make(map[string]access.Library, len(libraries))
+	ids := make([]string, 0, len(libraries))
 	for _, library := range libraries {
-		byID[library.ID] = library
+		if library.ID != "" {
+			ids = append(ids, library.ID)
+		}
 	}
 
-	hits := make([]SearchHit, 0, len(rows))
-	for _, row := range rows {
-		if access.IsHiddenRelPath(row.RelPath) {
-			continue
-		}
-
-		library, ok := byID[row.LibraryID]
-		if !ok {
-			continue
-		}
-
-		title := strings.TrimSpace(row.Title)
-		if title == "" {
-			title = strings.TrimSuffix(filepath.Base(row.RelPath), filepath.Ext(row.RelPath))
-		}
-
-		hit := SearchHit{
-			Path:        row.RelPath,
-			Title:       title,
-			LibrarySlug: library.Slug,
-			LibraryType: library.Type,
-		}
-		if hit.LibrarySlug == "" {
-			hit.LibrarySlug = library.RelPath
-		}
-		if library.Type == access.LibraryTypeSeries {
-			hit.ShowKey = row.ShowKey
-			if hit.ShowKey == "" {
-				hit.ShowKey = ParseSeriesIdentity(row.RelPath).ShowKey
-			}
-		}
-
-		hits = append(hits, hit)
+	textParts := append(append([]string{}, tokens...), parsed.Phrases...)
+	query := SearchQuery{
+		LibraryIDs: ids,
+		Tokens:     tokens,
+		Phrases:    parsed.Phrases,
+		Exclude:    parsed.Exclude,
+		Text:       strings.Join(textParts, " "),
+		YearFrom:   opts.YearFrom,
+		YearTo:     opts.YearTo,
+		Season:     parsed.Season,
+		Episode:    parsed.Episode,
+		ShowKey:    opts.ShowKey,
+		Filters:    opts.Filters,
+	}
+	matches, err := s.store.Search(ctx, query)
+	if err != nil {
+		return SearchPage{}, fmt.Errorf("search metadata: %w", err)
 	}
 
-	return hits, total, nil
+	page := PresentSearch(matches, libraries, opts, textParts)
+	page = s.withSuggestion(ctx, page, ids, strings.Join(tokens, " "))
+
+	return s.withStreamFacets(ctx, page, query, matches, libraries, opts)
+}
+
+type titleSuggester interface {
+	SuggestTitle(ctx context.Context, libraryIDs []string, text string) (string, error)
+}
+
+func searchAllowsVideo(fileTypes []string) bool {
+	if len(fileTypes) == 0 {
+		return true
+	}
+	for _, fileType := range fileTypes {
+		if strings.EqualFold(strings.TrimSpace(fileType), SearchFileTypeVideo) {
+			return true
+		}
+	}
+
+	return false
 }
 
 // Get returns metadata for a media path.
 func (s *Service) Get(ctx context.Context, rawPath string) (MetadataResponse, error) {
-	if s == nil || s.access == nil || s.store == nil {
-		return MetadataResponse{}, ErrServiceUnavailable
-	}
-
-	relPath := normalizeMediaPath(rawPath)
-	if relPath == "" {
-		return MetadataResponse{}, mediafs.ErrInvalidPath
-	}
-
-	if !s.isVideoMediaPath(relPath) {
-		return MetadataResponse{}, ErrNotVideo
-	}
-
-	library, libraryType, err := s.libraryForPath(ctx, relPath)
+	relPath, library, libraryType, err := s.resolveVideoMetadataPath(ctx, rawPath)
 	if err != nil {
 		return MetadataResponse{}, err
 	}
 
-	row, err := s.store.Get(ctx, library.ID, relPath)
-	original := VideoFields{}
-	override := StoredOverride{}
-	var probedAt *time.Time
-	var overriddenBy *string
-
-	if err == nil {
-		original = row.Original
-		override = row.Override
-		probedAt = row.ProbedAt
-		overriddenBy = row.OverriddenBy
-	} else if !errors.Is(err, ErrNotFound) {
-		return MetadataResponse{}, fmt.Errorf("load metadata: %w", err)
+	row, found, err := s.metadataRow(ctx, library.ID, relPath)
+	if err != nil {
+		return MetadataResponse{}, err
 	}
 
-	effective := EffectiveFields(libraryType, relPath, original, override)
+	original := VideoFields{}
+	var probedAt *time.Time
+	var overriddenBy *string
+	scheme := ""
+	var raw map[string]string
+	var fileSize *int64
+	if found {
+		original = row.Original
+		probedAt = row.ProbedAt
+		overriddenBy = row.OverriddenBy
+		scheme = row.Scheme
+		raw = row.ContainerRaw
+		fileSize = row.FileSize
+	}
+
+	user, provider, providerSource := SplitRowLayers(row)
+	resolved := ResolveFields(
+		libraryType, relPath, original, user, provider, providerSource,
+	)
+
+	policy, err := s.writePolicy(ctx, library.ID)
+	if err != nil {
+		return MetadataResponse{}, err
+	}
 
 	return MetadataResponse{
 		Path:                   relPath,
 		LibraryType:            libraryType,
+		FileWritesAllowed:      policy.AllowFileWrites && s.media != nil,
+		DefaultTarget:          policy.DefaultTarget,
 		UsesMetadataForDisplay: UsesMetadataForDisplay(libraryType),
 		Source: SourceFields{
 			Original: original,
-			Override: override.VideoFields,
+			Override: user,
 		},
-		Effective:    effective,
-		DisplayName:  DisplayName(libraryType, relPath, original, override),
-		OverriddenBy: overriddenBy,
-		FilenameHint: FilenameHintForPath(relPath),
-		ProbedAt:     probedAt,
+		Effective:        resolved.Video,
+		Fields:           resolved.Fields,
+		FieldSources:     resolved.Sources,
+		IdentityConflict: resolved.Conflict,
+		FileValues:       DifferingFileValues(original, resolved.Video),
+		FileWritable:     fileWritableKeys(scheme, relPath),
+		Raw:              raw,
+		FileSize:         fileSize,
+		DisplayName:      DisplayName(libraryType, relPath, resolved.Video, StoredOverride{}),
+		OverriddenBy:     overriddenBy,
+		FilenameHint:     FilenameHintForPath(relPath),
+		ProbedAt:         probedAt,
 	}, nil
 }
 
@@ -993,6 +987,155 @@ func (s *Service) Patch(
 	return s.patch(ctx, rawPath, request, FormatUserOverriddenBy(userID))
 }
 
+const maxMetadataBulk = 100
+
+// PatchMany applies one patch to each path. Failures are reported per path.
+func (s *Service) PatchMany(
+	ctx context.Context,
+	paths []string,
+	request PatchRequest,
+	userID string,
+) (BulkResult, error) {
+	if s == nil || s.access == nil || s.store == nil {
+		return BulkResult{}, ErrServiceUnavailable
+	}
+	if len(paths) == 0 || len(paths) > maxMetadataBulk {
+		return BulkResult{}, ErrInvalidPatchValue
+	}
+
+	result := BulkResult{OK: []string{}, Failed: []BulkFailure{}}
+	for _, path := range paths {
+		_, err := s.Patch(ctx, path, request, userID)
+		if err != nil {
+			result.Failed = append(result.Failed, BulkFailure{Path: path, Error: bulkPatchError(err)})
+
+			continue
+		}
+		result.OK = append(result.OK, path)
+	}
+
+	return result, nil
+}
+
+func bulkPatchError(err error) string {
+	switch {
+	case errors.Is(err, ErrNotVideo), errors.Is(err, mediafs.ErrInvalidPath), errors.Is(err, mediafs.ErrPathOutsideRoot):
+		return "invalid path"
+	case errors.Is(err, ErrUnknownLibrary), errors.Is(err, ErrNotFound):
+		return "not found"
+	case errors.Is(err, ErrFileWriteFailed):
+		return "file write failed"
+	default:
+		return "metadata request failed"
+	}
+}
+
+// RemapLibrary rebuilds container fields from stored raw tags. It does not run ffprobe.
+func (s *Service) RemapLibrary(ctx context.Context, library access.Library) (int, error) {
+	if s == nil || s.store == nil {
+		return 0, ErrServiceUnavailable
+	}
+
+	paths, err := s.store.ListActiveIndexedPaths(ctx, library.ID)
+	if err != nil {
+		return 0, fmt.Errorf("list metadata for remap: %w", err)
+	}
+
+	start := time.Now()
+	remapped := 0
+	for _, relPath := range paths {
+		if s.remapPath(ctx, library.ID, relPath) {
+			remapped++
+		}
+	}
+
+	observability.RecordMetadataRemap(remapped, time.Since(start))
+	slog.Info("metadata remap finished",
+		slog.String("action", "metadata.remap"),
+		slog.String("library_id", library.ID),
+		slog.Int("files", remapped),
+	)
+
+	return remapped, nil
+}
+
+func (s *Service) resolveVideoMetadataPath(
+	ctx context.Context,
+	rawPath string,
+) (string, access.Library, access.LibraryType, error) {
+	if s == nil || s.access == nil || s.store == nil {
+		return "", access.Library{}, "", ErrServiceUnavailable
+	}
+
+	relPath := normalizeMediaPath(rawPath)
+	if relPath == "" {
+		return "", access.Library{}, "", mediafs.ErrInvalidPath
+	}
+	if !s.isVideoMediaPath(relPath) {
+		return "", access.Library{}, "", ErrNotVideo
+	}
+
+	library, libraryType, err := s.libraryForPath(ctx, relPath)
+	if err != nil {
+		return "", access.Library{}, "", err
+	}
+
+	return relPath, library, libraryType, nil
+}
+
+func (s *Service) metadataRow(ctx context.Context, libraryID, relPath string) (Row, bool, error) {
+	row, err := s.store.Get(ctx, libraryID, relPath)
+	if errors.Is(err, ErrNotFound) {
+		return Row{}, false, nil
+	}
+	if err != nil {
+		return Row{}, false, fmt.Errorf("load metadata: %w", err)
+	}
+
+	return row, true, nil
+}
+
+func (s *Service) withSuggestion(ctx context.Context, page SearchPage, libraryIDs []string, text string) SearchPage {
+	if page.Total > 0 || text == "" {
+		return page
+	}
+	suggester, ok := s.store.(titleSuggester)
+	if !ok {
+		return page
+	}
+	suggestion, err := suggester.SuggestTitle(ctx, libraryIDs, text)
+	if err != nil || suggestion == "" {
+		return page
+	}
+	page.Suggestion = suggestion
+
+	return page
+}
+
+func (s *Service) withStreamFacets(
+	ctx context.Context,
+	page SearchPage,
+	query SearchQuery,
+	matches []SearchMatch,
+	libraries []access.Library,
+	opts SearchOptions,
+) (SearchPage, error) {
+	if !searchAllowsVideo(opts.FileTypes) {
+		page.Hits = []SearchHit{}
+		page.Total = 0
+	} else {
+		err := s.addStreamFacets(ctx, &page.Facets, query, matches, libraries, opts)
+		if err != nil {
+			return SearchPage{}, err
+		}
+	}
+	if page.Hits == nil {
+		page.Hits = []SearchHit{}
+	}
+
+	return page, nil
+}
+
 func (s *Service) patch(
 	ctx context.Context,
 	rawPath string,
@@ -1000,10 +1143,10 @@ func (s *Service) patch(
 	overriddenBy string,
 ) (MetadataResponse, error) {
 	switch request.Target {
-	case PatchTargetOverride:
+	case PatchTargetOverride, PatchTargetLibrary:
 		return s.patchOverride(ctx, rawPath, request.Fields, overriddenBy)
 	case PatchTargetFile:
-		return s.patchFile(ctx, rawPath, request.Fields, overriddenBy)
+		return s.patchFile(ctx, rawPath, request.Fields, request.Tracks, overriddenBy)
 	case "":
 		return MetadataResponse{}, ErrInvalidTarget
 	default:
@@ -1035,6 +1178,9 @@ func (s *Service) patchOverride(
 	row, err := s.store.Get(ctx, library.ID, relPath)
 	if err == nil {
 		current = row.Override
+		if strings.HasPrefix(overriddenBy, overriddenByProviderPrefix) {
+			current = StoredOverride{VideoFields: row.Provider}
+		}
 	} else if !errors.Is(err, ErrNotFound) {
 		return MetadataResponse{}, fmt.Errorf("load metadata: %w", err)
 	}
@@ -1059,85 +1205,62 @@ func (s *Service) patchOverride(
 	return s.Get(ctx, relPath)
 }
 
-func (s *Service) patchFile( //nolint:cyclop // file-tag patch handles many field branches
+func (s *Service) patchFile(
 	ctx context.Context,
 	rawPath string,
 	fields map[string]*jsonValue,
+	tracks []TrackEdit,
 	overriddenBy string,
 ) (MetadataResponse, error) {
-	if s.media == nil {
-		return MetadataResponse{}, ErrFileTargetUnsupported
+	write, err := s.prepareFileWrite(ctx, rawPath, fields, tracks, overriddenBy)
+	if err != nil {
+		return MetadataResponse{}, err
+	}
+	if s.runsInBackground(write) {
+		return s.startWriteJob(ctx, write)
 	}
 
-	relPath := normalizeMediaPath(rawPath)
-	if relPath == "" {
-		return MetadataResponse{}, mediafs.ErrInvalidPath
-	}
-
-	if !s.isVideoMediaPath(relPath) {
-		return MetadataResponse{}, ErrNotVideo
-	}
-
-	library, _, err := s.libraryForPath(ctx, relPath)
+	libraryOnly, err := s.runFileWrite(ctx, write, writeModeInline)
 	if err != nil {
 		return MetadataResponse{}, err
 	}
 
-	current := VideoFields{}
-	override := StoredOverride{}
-	row, err := s.store.Get(ctx, library.ID, relPath)
-	if err == nil {
-		current = row.Original
-		override = row.Override
-	} else if !errors.Is(err, ErrNotFound) {
-		return MetadataResponse{}, fmt.Errorf("load metadata: %w", err)
-	}
-
-	updated, err := ApplyPatchFields(StoredOverride{VideoFields: current}, fields)
+	response, err := s.Get(ctx, write.relPath)
 	if err != nil {
 		return MetadataResponse{}, err
 	}
 
-	absPath, err := s.media.FilePath(relPath)
-	if err != nil {
-		return MetadataResponse{}, fmt.Errorf("resolve media file: %w", err)
-	}
+	response.LibraryOnly = libraryOnly
 
-	err = s.writeFileTags(ctx, absPath, fileTagUpdates(fields, updated.VideoFields))
-	if err != nil {
-		return MetadataResponse{}, err
-	}
-
-	err = s.persistAfterFileWrite(ctx, library.ID, relPath, absPath, override, fields, overriddenBy)
-	if err != nil {
-		return MetadataResponse{}, err
-	}
-
-	return s.Get(ctx, relPath)
+	return response, nil
 }
 
 func (s *Service) persistAfterFileWrite(
 	ctx context.Context,
-	libraryID, relPath, absPath string,
+	libraryID string,
+	libraryType access.LibraryType,
+	relPath, absPath string,
 	override StoredOverride,
 	fields map[string]*jsonValue,
+	intended VideoFields,
 	overriddenBy string,
-) error {
+) ([]string, error) {
 	start := time.Now()
 	probed, err := s.probeFile(ctx, absPath)
 	if err != nil {
 		observability.RecordMetadataProbe("error", time.Since(start))
 
-		return fmt.Errorf("probe rewritten file: %w", err)
+		return nil, fmt.Errorf("%w: probe rewritten file: %w", ErrFileWriteFailed, err)
 	}
 
 	observability.RecordMetadataProbe("success", time.Since(start))
 
 	info, err := os.Stat(absPath)
 	if err != nil {
-		return fmt.Errorf("stat rewritten file: %w", err)
+		return nil, fmt.Errorf("stat rewritten file: %w", err)
 	}
 
+	probed = placeMKVLevel70(libraryType, attachIdentityHashes(ctx, absPath, probed, VideoFields{}))
 	err = s.store.UpsertOriginal(
 		ctx,
 		libraryID,
@@ -1148,23 +1271,142 @@ func (s *Service) persistAfterFileWrite(
 		time.Now().UTC(),
 	)
 	if err != nil {
-		return fmt.Errorf("update original metadata: %w", err)
+		return nil, fmt.Errorf("update original metadata: %w", err)
 	}
 
-	cleared := ClearOverrideKeys(override, fields)
+	kept, libraryOnly := retainUnstoredFileFields(override, fields, intended, probed)
 	err = s.store.UpdateOverride(
 		ctx,
 		libraryID,
 		relPath,
-		cleared,
+		kept,
 		time.Now().UTC(),
 		overriddenBy,
 	)
 	if err != nil {
-		return fmt.Errorf("clear override after file write: %w", err)
+		return nil, fmt.Errorf("clear override after file write: %w", err)
 	}
 
-	return nil
+	if len(libraryOnly) > 0 {
+		slog.Info("metadata file tags kept in library",
+			"path", relPath,
+			"library_only", libraryOnly,
+		)
+	}
+
+	return libraryOnly, nil
+}
+
+func (s *Service) remapPath(ctx context.Context, libraryID, relPath string) bool {
+	row, err := s.store.Get(ctx, libraryID, relPath)
+	if err != nil {
+		return false
+	}
+	raw := row.ContainerRaw
+	if len(raw) == 0 {
+		raw = row.Original.ProbeRaw
+	}
+	if len(raw) == 0 {
+		return false
+	}
+	scheme := row.Scheme
+	if scheme == "" {
+		scheme = row.Original.ProbeScheme
+	}
+	if scheme == "" {
+		scheme = SchemeGeneric
+	}
+	fields := RemapContainer(scheme, raw, row.Original)
+	infoSize := int64(0)
+	if row.FileSize != nil {
+		infoSize = *row.FileSize
+	}
+	mtime := time.Now().UTC()
+	if row.FileMtime != nil {
+		mtime = *row.FileMtime
+	}
+	probed := time.Now().UTC()
+	if row.ProbedAt != nil {
+		probed = *row.ProbedAt
+	}
+	err = s.store.UpsertOriginal(ctx, libraryID, relPath, fields, mtime, infoSize, probed)
+	if err != nil {
+		slog.Warn("metadata remap failed",
+			slog.String("action", "metadata.remap"),
+			slog.String("library_id", libraryID),
+			slog.String("path", relPath),
+			slog.String("error", err.Error()),
+		)
+
+		return false
+	}
+
+	return true
+}
+
+func (s *Service) writeContainer(
+	ctx context.Context,
+	absPath, scheme string,
+	tags map[string]string,
+	fields VideoFields,
+	tracks []TrackEdit,
+) error {
+	if matroskaFile(scheme, absPath) {
+		return writeMatroska(ctx, absPath, tags, fields, tracks)
+	}
+	if len(tracks) > 0 {
+		return WriteStreamEdits(ctx, absPath, tags, tracks)
+	}
+	if len(tags) == 0 {
+		return nil
+	}
+
+	return s.writeFileTags(ctx, absPath, tags)
+}
+
+// writeMatroska never remuxes: ffmpeg flattens target levels, repeated
+// actors, and nested characters. Without mkvpropedit the tags stay in the
+// library and track edits are refused.
+func writeMatroska(
+	ctx context.Context,
+	absPath string,
+	tags map[string]string,
+	fields VideoFields,
+	tracks []TrackEdit,
+) error {
+	if len(tags) == 0 && len(tracks) == 0 {
+		return nil
+	}
+	if !mkvpropeditAvailable() {
+		if len(tracks) > 0 {
+			return fmt.Errorf("%w: mkvpropedit is not installed", ErrFileWriteFailed)
+		}
+		slog.Warn("metadata file write skipped",
+			slog.String("action", "metadata.write"),
+			slog.String("reason", "mkvpropedit not installed"),
+			slog.String("file", filepath.Base(absPath)),
+		)
+
+		return nil
+	}
+	var target *VideoFields
+	if len(tags) > 0 {
+		target = &fields
+	}
+
+	return WriteMKVTags(ctx, absPath, target, tracks)
+}
+
+func matroskaFile(scheme, absPath string) bool {
+	if scheme != "" {
+		return scheme == SchemeMatroska
+	}
+	switch strings.ToLower(filepath.Ext(absPath)) {
+	case ".mkv", ".mk3d", ".webm":
+		return true
+	default:
+		return false
+	}
 }
 
 func (s *Service) writeFileTags(

@@ -162,6 +162,116 @@ func TestStore_MetadataCRUD(t *testing.T) {
 	)
 }
 
+func TestStore_LayersKeepUserTitle(t *testing.T) { //nolint:paralleltest
+	if os.Getenv("SUDOSTREAM_DATABASE_URL") == "" {
+		t.Skip("SUDOSTREAM_DATABASE_URL not set")
+	}
+
+	allure.Test(t, "postgres layers keep a user title when a provider writes a plot", func(a *allure.Context) {
+		t := a.T()
+		ctx := context.Background()
+		database := setupMetadataTestDatabase(ctx, t)
+		accessStore := accesspostgres.NewStore(database.GORM)
+		store := NewStore(database.GORM)
+
+		library, err := accessStore.UpsertLibrary(ctx, access.Library{
+			Slug:    "layers",
+			RelPath: "layers",
+			Name:    "Layers",
+			Type:    access.LibraryTypeSeries,
+		})
+		if err != nil {
+			t.Fatalf("upsert library: %v", err)
+		}
+
+		fileTitle := "File Title"
+		relPath := "layers/Show.S02E05E06.mkv"
+		now := time.Date(2024, 3, 4, 5, 6, 7, 0, time.UTC)
+		err = store.UpsertOriginal(ctx, library.ID, relPath, metadata.VideoFields{
+			Title:       &fileTitle,
+			ProbeScheme: metadata.SchemeMatroska,
+			ProbeRaw:    map[string]string{"TITLE": fileTitle},
+		}, now, 8, now)
+		if err != nil {
+			t.Fatalf("upsert: %v", err)
+		}
+
+		row, err := store.Get(ctx, library.ID, relPath)
+		if err != nil {
+			t.Fatalf("get: %v", err)
+		}
+		if row.Scheme != metadata.SchemeMatroska || row.ContainerRaw["TITLE"] != fileTitle {
+			t.Fatalf("container capture scheme=%s raw=%#v", row.Scheme, row.ContainerRaw)
+		}
+
+		userTitle := "User Title"
+		err = store.UpdateOverride(
+			ctx,
+			library.ID,
+			relPath,
+			metadata.StoredOverride{VideoFields: metadata.VideoFields{Title: &userTitle}},
+			now,
+			"user:1",
+		)
+		if err != nil {
+			t.Fatalf("user override: %v", err)
+		}
+
+		plot := "Provider plot"
+		err = store.UpdateOverride(
+			ctx,
+			library.ID,
+			relPath,
+			metadata.StoredOverride{VideoFields: metadata.VideoFields{Description: &plot}},
+			now,
+			"provider:tmdb",
+		)
+		if err != nil {
+			t.Fatalf("provider override: %v", err)
+		}
+
+		row, err = store.Get(ctx, library.ID, relPath)
+		if err != nil {
+			t.Fatalf("get layers: %v", err)
+		}
+		if row.Override.Title == nil || *row.Override.Title != userTitle {
+			t.Fatalf("user title=%v", row.Override.Title)
+		}
+		if row.Provider.Description == nil || *row.Provider.Description != plot {
+			t.Fatalf("provider description=%v", row.Provider.Description)
+		}
+		if row.ProviderKey != "provider:tmdb" {
+			t.Fatalf("provider key=%s", row.ProviderKey)
+		}
+		if row.OverriddenBy == nil || *row.OverriddenBy != "user:1" {
+			t.Fatalf("overridden_by=%v", row.OverriddenBy)
+		}
+
+		missing := "layers/missing.mkv"
+		err = store.UpdateOverride(
+			ctx,
+			library.ID,
+			missing,
+			metadata.StoredOverride{VideoFields: metadata.VideoFields{Description: &plot}},
+			now,
+			"provider:tmdb",
+		)
+		if err != nil {
+			t.Fatalf("provider on new path: %v", err)
+		}
+		row, err = store.Get(ctx, library.ID, missing)
+		if err != nil {
+			t.Fatalf("get missing: %v", err)
+		}
+		if row.Provider.Description == nil || *row.Provider.Description != plot {
+			t.Fatalf("new provider description=%v", row.Provider.Description)
+		}
+		if row.OverriddenBy == nil || *row.OverriddenBy != "provider:tmdb" {
+			t.Fatalf("new overridden_by=%v", row.OverriddenBy)
+		}
+	})
+}
+
 func TestStore_ListUnwatchedHidesCompletedAndContinue( //nolint:cyclop,paralleltest
 	t *testing.T,
 ) {
@@ -298,14 +408,16 @@ func TestStore_Search_SceneRelease( //nolint:cyclop,paralleltest // integration 
 			}
 
 			tokens := metadata.NormalizeSearchQuery("friends")
-			rows, total, err := store.Search(ctx, []string{library.ID}, tokens, "friends", 20, 0)
+			rows, err := store.Search(ctx, metadata.SearchQuery{
+				LibraryIDs: []string{library.ID}, Tokens: tokens, Text: "friends",
+			})
 			if err != nil {
 				t.Fatalf("search: %v", err)
 			}
-			if total != 1 || len(rows) != 1 || rows[0].RelPath != relPath {
-				t.Fatalf("rows=%+v total=%d", rows, total)
+			if len(rows) != 1 || rows[0].RelPath != relPath {
+				t.Fatalf("rows=%+v", rows)
 			}
-			if rows[0].Title == "" {
+			if rows[0].DisplayName == "" {
 				t.Fatal("search rows must include catalog_display_name title for batch hydrate")
 			}
 			if rows[0].ShowKey == "" {
@@ -326,12 +438,14 @@ func TestStore_Search_SceneRelease( //nolint:cyclop,paralleltest // integration 
 				t.Fatalf("upsert trash: %v", err)
 			}
 
-			rows, total, err = store.Search(ctx, []string{library.ID}, tokens, "friends", 20, 0)
+			rows, err = store.Search(ctx, metadata.SearchQuery{
+				LibraryIDs: []string{library.ID}, Tokens: tokens, Text: "friends",
+			})
 			if err != nil {
 				t.Fatalf("search after trash: %v", err)
 			}
-			if total != 1 || rows[0].RelPath != relPath {
-				t.Fatalf("trash leaked: rows=%+v total=%d", rows, total)
+			if len(rows) != 1 || rows[0].RelPath != relPath {
+				t.Fatalf("trash leaked: rows=%+v", rows)
 			}
 
 			err = store.MarkTrashed(ctx, library.ID, relPath, time.Now().UTC())
@@ -339,21 +453,25 @@ func TestStore_Search_SceneRelease( //nolint:cyclop,paralleltest // integration 
 				t.Fatalf("mark trashed: %v", err)
 			}
 
-			rows, total, err = store.Search(ctx, []string{library.ID}, tokens, "friends", 20, 0)
+			rows, err = store.Search(ctx, metadata.SearchQuery{
+				LibraryIDs: []string{library.ID}, Tokens: tokens, Text: "friends",
+			})
 			if err != nil {
 				t.Fatalf("search after mark trashed: %v", err)
 			}
-			if total != 0 || len(rows) != 0 {
-				t.Fatalf("soft-deleted original leaked: rows=%+v total=%d", rows, total)
+			if len(rows) != 0 {
+				t.Fatalf("soft-deleted original leaked: rows=%+v", rows)
 			}
 
 			err = store.ClearTrashed(ctx, library.ID, relPath)
 			if err != nil {
 				t.Fatalf("clear trashed: %v", err)
 			}
-			rows, total, err = store.Search(ctx, []string{library.ID}, tokens, "friends", 20, 0)
-			if err != nil || total != 1 || len(rows) != 1 {
-				t.Fatalf("after clear: rows=%+v total=%d err=%v", rows, total, err)
+			rows, err = store.Search(ctx, metadata.SearchQuery{
+				LibraryIDs: []string{library.ID}, Tokens: tokens, Text: "friends",
+			})
+			if err != nil || len(rows) != 1 {
+				t.Fatalf("after clear: rows=%+v err=%v", rows, err)
 			}
 		},
 	)
@@ -516,6 +634,201 @@ func TestStore_CatalogDenormQueries( //nolint:cyclop,funlen,paralleltest // inte
 			}
 		},
 	)
+}
+
+func TestStore_Search_AccentFold(t *testing.T) {
+	if os.Getenv("SUDOSTREAM_DATABASE_URL") == "" {
+		t.Skip("SUDOSTREAM_DATABASE_URL not set")
+	}
+
+	allure.Test(t, "search folds accents in the document and the query", func(a *allure.Context) {
+		t := a.T()
+		ctx := context.Background()
+		database := setupMetadataTestDatabase(ctx, t)
+		accessStore := accesspostgres.NewStore(database.GORM)
+		store := NewStore(database.GORM)
+
+		library, err := accessStore.UpsertLibrary(ctx, access.Library{
+			Slug:    "films-fold",
+			RelPath: "films-fold",
+			Name:    "Films",
+			Type:    access.LibraryTypeFilm,
+		})
+		if err != nil {
+			t.Fatalf("upsert library: %v", err)
+		}
+
+		relPath := "cafe.mkv"
+		title := "Café de Flore"
+		err = store.UpsertOriginal(
+			ctx,
+			library.ID,
+			relPath,
+			metadata.VideoFields{Title: &title},
+			time.Now().UTC(),
+			4,
+			time.Now().UTC(),
+		)
+		if err != nil {
+			t.Fatalf("upsert: %v", err)
+		}
+
+		tokens := metadata.NormalizeSearchQuery("café")
+		rows, err := store.Search(ctx, metadata.SearchQuery{
+			LibraryIDs: []string{library.ID}, Tokens: tokens, Text: "cafe",
+		})
+		if err != nil {
+			t.Fatalf("search folded query: %v", err)
+		}
+		if len(rows) != 1 || rows[0].DisplayName != title {
+			t.Fatalf("fresh row: rows=%+v", rows)
+		}
+
+		err = store.db.WithContext(ctx).Exec(
+			`UPDATE media_metadata
+			 SET search_document = ?, search_fold_version = 0,
+			     search_tsv = ''::tsvector, search_episode_tsv = ''::tsvector,
+			     search_title = ?
+			 WHERE library_id = ? AND rel_path = ?`,
+			"café de flore",
+			"café de flore",
+			library.ID,
+			relPath,
+		).Error
+		if err != nil {
+			t.Fatalf("reset fold: %v", err)
+		}
+
+		rows, err = store.Search(ctx, metadata.SearchQuery{
+			LibraryIDs: []string{library.ID}, Tokens: tokens, Text: "cafe",
+		})
+		if err != nil {
+			t.Fatalf("search stale document: %v", err)
+		}
+		if len(rows) != 0 {
+			t.Fatalf("stale accented document matched cafe: rows=%+v", rows)
+		}
+
+		updated, err := store.BackfillCatalogDenorm(ctx)
+		if err != nil {
+			t.Fatalf("backfill: %v", err)
+		}
+		if updated != 1 {
+			t.Fatalf("backfill rows: %d", updated)
+		}
+
+		rows, err = store.Search(ctx, metadata.SearchQuery{
+			LibraryIDs: []string{library.ID}, Tokens: tokens, Text: "cafe",
+		})
+		if err != nil {
+			t.Fatalf("search after backfill: %v", err)
+		}
+		if len(rows) != 1 || rows[0].DisplayName != title {
+			t.Fatalf("after backfill: rows=%+v", rows)
+		}
+
+		var stored metadataModel
+		err = store.db.WithContext(ctx).
+			Where("library_id = ? AND rel_path = ?", library.ID, relPath).
+			First(&stored).Error
+		if err != nil {
+			t.Fatalf("reload: %v", err)
+		}
+		if stored.SearchFoldVersion != metadata.SearchFoldVersion {
+			t.Fatalf("fold version: %d", stored.SearchFoldVersion)
+		}
+		if stored.CatalogDisplayName != title {
+			t.Fatalf("display name folded: %q", stored.CatalogDisplayName)
+		}
+
+		again, err := store.BackfillCatalogDenorm(ctx)
+		if err != nil {
+			t.Fatalf("second backfill: %v", err)
+		}
+		if again != 0 {
+			t.Fatalf("second backfill rows: %d", again)
+		}
+	})
+}
+
+func TestStore_Search_RankGroups(t *testing.T) {
+	if os.Getenv("SUDOSTREAM_DATABASE_URL") == "" {
+		t.Skip("SUDOSTREAM_DATABASE_URL not set")
+	}
+
+	allure.Test(t, "search ranks a show above a film and a substring filename", func(a *allure.Context) {
+		t := a.T()
+		ctx := context.Background()
+		database := setupMetadataTestDatabase(ctx, t)
+		accessStore := accesspostgres.NewStore(database.GORM)
+		store := NewStore(database.GORM)
+
+		series, err := accessStore.UpsertLibrary(ctx, access.Library{
+			Slug: "shows", RelPath: "shows", Name: "Shows", Type: access.LibraryTypeSeries,
+		})
+		if err != nil {
+			t.Fatalf("series library: %v", err)
+		}
+		films, err := accessStore.UpsertLibrary(ctx, access.Library{
+			Slug: "films", RelPath: "films", Name: "Films", Type: access.LibraryTypeFilm,
+		})
+		if err != nil {
+			t.Fatalf("film library: %v", err)
+		}
+		home, err := accessStore.UpsertLibrary(ctx, access.Library{
+			Slug: "home", RelPath: "home", Name: "Home", Type: access.LibraryTypeOther,
+		})
+		if err != nil {
+			t.Fatalf("home library: %v", err)
+		}
+
+		show := "Friends"
+		episodeTitle := "The One with All the Friends"
+		filmTitle := "Friends with Benefits"
+		now := time.Now().UTC()
+		rows := []struct {
+			library access.Library
+			path    string
+			fields  metadata.VideoFields
+		}{
+			{series, "shows/friends/s01e01.mkv", metadata.VideoFields{Show: &show}},
+			{series, "shows/friends/s02e01.mkv", metadata.VideoFields{Show: &show, EpisodeTitle: &episodeTitle}},
+			{films, "films/Friends with Benefits.mkv", metadata.VideoFields{Title: &filmTitle}},
+			{home, "home/girlfriends.mkv", metadata.VideoFields{}},
+		}
+		for _, row := range rows {
+			err = store.UpsertOriginal(ctx, row.library.ID, row.path, row.fields, now, 4, now)
+			if err != nil {
+				t.Fatalf("upsert %s: %v", row.path, err)
+			}
+		}
+
+		tokens := metadata.NormalizeSearchQuery("friends")
+		matches, err := store.Search(ctx, metadata.SearchQuery{
+			LibraryIDs: []string{series.ID, films.ID, home.ID},
+			Tokens:     tokens,
+			Text:       "friends",
+		})
+		if err != nil {
+			t.Fatalf("search: %v", err)
+		}
+		page := metadata.PresentSearch(matches, []access.Library{series, films, home}, metadata.SearchOptions{
+			Limit: 20,
+		}, tokens)
+		if page.Total < 3 {
+			t.Fatalf("hits=%+v", page.Hits)
+		}
+		if page.Hits[0].Kind != metadata.SearchHitSeries || page.Hits[0].MatchCount != 2 {
+			t.Fatalf("first=%+v", page.Hits[0])
+		}
+		if page.Hits[1].Kind != metadata.SearchHitFilm {
+			t.Fatalf("second=%+v", page.Hits[1])
+		}
+		last := page.Hits[len(page.Hits)-1]
+		if last.Path != "home/girlfriends.mkv" {
+			t.Fatalf("last=%+v", last)
+		}
+	})
 }
 
 // setupMetadataTestDatabase provisions an isolated Postgres schema per test.

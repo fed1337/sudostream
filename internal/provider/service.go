@@ -48,6 +48,7 @@ func (s *Service) PatchSettings(
 	input Settings,
 ) (Settings, error) {
 	input.LibraryID = libraryID
+	input = normalizeSettingsDefaults(input)
 
 	err := s.validate(&input)
 	if err != nil {
@@ -80,10 +81,11 @@ func (s *Service) validate(input *Settings) error {
 		return ErrInvalidApplyMode
 	}
 
-	switch input.MetadataWriteTarget {
-	case WriteTargetDB, WriteTargetFile:
-	default:
+	if !validWriteTarget(input.MetadataWriteTarget) || !validWriteTarget(input.DialogWriteTarget) {
 		return ErrInvalidWriteTarget
+	}
+	if input.RemuxAsyncMB < 0 {
+		return ErrInvalidRemuxThreshold
 	}
 
 	langs, err := normalizeSubtitleLanguages(input.SubtitleLanguages)
@@ -99,6 +101,10 @@ func (s *Service) validate(input *Settings) error {
 	input.SubtitleLanguages = langs
 
 	return nil
+}
+
+func validWriteTarget(target string) bool {
+	return target == WriteTargetDB || target == WriteTargetFile
 }
 
 func normalizeSubtitleLanguages(codes []string) ([]string, error) {

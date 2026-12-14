@@ -84,6 +84,53 @@ func providerPatchFields(fields ProviderFields) map[string]*jsonValue {
 	return patch
 }
 
+// OmitUserLocked drops provider values for keys the user layer already holds.
+//
+//nolint:cyclop // one lock check per provider field
+func OmitUserLocked(fields ProviderFields, user VideoFields) ProviderFields {
+	if user.Title != nil {
+		fields.Title = nil
+	}
+	if user.Show != nil {
+		fields.Show = nil
+	}
+	if user.Description != nil {
+		fields.Description = nil
+	}
+	if user.Studio != nil {
+		fields.Studio = nil
+	}
+	if user.EpisodeTitle != nil {
+		fields.EpisodeTitle = nil
+	}
+	if user.Year != nil {
+		fields.Year = nil
+	}
+	if user.Season != nil {
+		fields.Season = nil
+	}
+	if user.Episode != nil {
+		fields.Episode = nil
+	}
+	if user.IMDBID != nil {
+		fields.IMDBID = nil
+	}
+	if user.TMDBID != nil {
+		fields.TMDBID = nil
+	}
+	if user.TVDBID != nil {
+		fields.TVDBID = nil
+	}
+	if user.TvmazeID != nil {
+		fields.TvmazeID = nil
+	}
+	if len(user.Genres) > 0 {
+		fields.Genres = nil
+	}
+
+	return fields
+}
+
 func putProviderString(patch map[string]*jsonValue, key string, value *string) {
 	if value == nil {
 		return

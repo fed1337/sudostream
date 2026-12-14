@@ -10,8 +10,10 @@ import (
 
 // Action identifiers for maintenance jobs.
 const (
-	ActionLibrariesScan      = "libraries.scan"
-	ActionMetadataScan       = "metadata.scan"
+	ActionLibrariesScan = "libraries.scan"
+	ActionMetadataScan  = "metadata.scan"
+	// ActionMetadataRemap rebuilds canonical fields from stored raw tags.
+	ActionMetadataRemap      = "metadata.remap"
 	ActionThumbnailsWarm     = "thumbnails.warm"
 	ActionPlaybackCachePurge = "playback.cache.purge"
 	// ActionProvidersMetadata runs the metadata provider task for a library.
@@ -120,7 +122,7 @@ func IsGlobalAction(action string) bool {
 // IsLibraryAction reports whether action requires a library ID.
 func IsLibraryAction(action string) bool {
 	switch action {
-	case ActionMetadataScan, ActionThumbnailsWarm,
+	case ActionMetadataScan, ActionMetadataRemap, ActionThumbnailsWarm,
 		ActionProvidersMetadata, ActionProvidersPosters, ActionProvidersSubtitles,
 		ActionPlaybackSkipDetect:
 		return true

@@ -37,7 +37,7 @@ Before the first start:
         `:ro` — browse / play / metadata DB override work. Prefer this for a watch-only host. Soft-delete and “save tags to file” **will not work** on a read-only libraries.
 
     === "Read-write"
-        `:rw` — required for soft-delete (trash) and for **save tags to file** (ffmpeg remux into the original).
+        `:rw` — required for soft-delete (trash) and for **save to file** metadata (rewrites the media file).
 
 ## 3. Start
 

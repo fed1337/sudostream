@@ -107,7 +107,7 @@ Setup egress proxy if needed: **Admin → Settings → Network**.
 | Setting | Description |
 |---------|-------------|
 | **Provider** | Slot enricher (`tmdb`, `tvdb`, `tvmaze`, `anilist`, `anidb`, …) or **None** (job no-ops) |
-| **Metadata write target** | **Database** — DB overrides only (effective tags in UI). **File** — ffmpeg remux tags into the media file (needs writable `/media`) |
+| **Metadata write target** | **Database** — overrides in the library index only. **File** — writes into the media file (needs writable `/media`; blocked when file rewrites are disabled for the library) |
 | **Metadata apply mode** | **Fill missing only** — write empty fields only. **Full rewrite** — overwrite existing provider/effective fields according to the next flag |
 | **Allow overriding user-edited metadata** | **Off (default):** any file a user has ever edited (`user:…` provenance) is **skipped**. **On:** automation may overwrite those too |
 | Schedule enabled / Cron | Shared schedule controls |

@@ -61,6 +61,7 @@ import { extractApiErrorMessage, translateApiError } from "@/lib/api-error";
 import { LIBRARY_TYPES } from "@/lib/library-types";
 import {
   LIBRARY_CARD_TITLE_CLASS,
+  LibraryFileWritesCard,
   MaintenanceActionCard,
   ProviderTaskCard,
   type ProviderTaskValues,
@@ -70,12 +71,27 @@ type ScheduleInput = SudoStreamInternalMaintenanceScheduleInput;
 type ProviderAvailability = InternalHttpapiProviderAvailability;
 
 const METADATA_ACTION = "metadata.scan";
+const METADATA_REMAP_ACTION = "metadata.remap";
 const THUMBS_ACTION = "thumbnails.warm";
 const PROVIDERS_METADATA_ACTION = "providers.metadata";
 const PROVIDERS_POSTERS_ACTION = "providers.posters";
 const PROVIDERS_SUBTITLES_ACTION = "providers.subtitles";
 const SKIP_INTRO_ACTION = "playback.skip.detect";
 const NONE_PROVIDER = "none";
+const DEFAULT_REMUX_ASYNC_MB = 2048;
+
+type ProvidersSaveBody = {
+  metadataProvider: string;
+  posterProvider: string;
+  subtitleProvider: string;
+  subtitleLanguages: string[];
+  allowOverrideUserMetadata: boolean;
+  metadataApplyMode: string;
+  metadataWriteTarget: string;
+  dialogWriteTarget: string;
+  allowFileWrites: boolean;
+  remuxAsyncMb: number;
+};
 const PROVIDER_LIBRARY_TYPES: LibraryType[] = ["film", "series"];
 
 export { MaintenanceActionCard } from "@/pages/admin/libraries/maintenance-cards";
@@ -122,6 +138,8 @@ export default function AdminLibraryDetailPage() {
 
   const [metadataCron, setMetadataCron] = useState("");
   const [metadataEnabled, setMetadataEnabled] = useState(false);
+  const [remapCron, setRemapCron] = useState("");
+  const [remapEnabled, setRemapEnabled] = useState(false);
   const [thumbsCron, setThumbsCron] = useState("");
   const [thumbsEnabled, setThumbsEnabled] = useState(false);
   const [providersMetadataCron, setProvidersMetadataCron] = useState("");
@@ -140,6 +158,10 @@ export default function AdminLibraryDetailPage() {
   const [allowOverrideUserMetadata, setAllowOverrideUserMetadata] = useState(false);
   const [metadataApplyMode, setMetadataApplyMode] = useState("fill_missing");
   const [metadataWriteTarget, setMetadataWriteTarget] = useState("db");
+  const [dialogWriteTarget, setDialogWriteTarget] = useState("db");
+  const [allowFileWrites, setAllowFileWrites] = useState(true);
+  const [remuxAsyncMb, setRemuxAsyncMb] = useState(DEFAULT_REMUX_ASYNC_MB);
+  const [fileWritesSaveError, setFileWritesSaveError] = useState<string | null>(null);
   const [hydratedLibraryId, setHydratedLibraryId] = useState<string | null>(null);
   const [hydratedMaintenanceId, setHydratedMaintenanceId] = useState<string | null>(null);
   const [hydratedProvidersId, setHydratedProvidersId] = useState<string | null>(null);
@@ -176,6 +198,7 @@ export default function AdminLibraryDetailPage() {
     setHydratedMaintenanceId(id);
     const actions = maintenanceQuery.data.actions ?? [];
     const metadata = actions.find((action) => action.action === METADATA_ACTION);
+    const remap = actions.find((action) => action.action === METADATA_REMAP_ACTION);
     const thumbs = actions.find((action) => action.action === THUMBS_ACTION);
     const providersMetadata = actions.find((action) => action.action === PROVIDERS_METADATA_ACTION);
     const providersPosters = actions.find((action) => action.action === PROVIDERS_POSTERS_ACTION);
@@ -185,6 +208,8 @@ export default function AdminLibraryDetailPage() {
     const skipIntro = actions.find((action) => action.action === SKIP_INTRO_ACTION);
     setMetadataCron(metadata?.schedule?.cron ?? "");
     setMetadataEnabled(Boolean(metadata?.schedule?.enabled));
+    setRemapCron(remap?.schedule?.cron ?? "");
+    setRemapEnabled(Boolean(remap?.schedule?.enabled));
     setThumbsCron(thumbs?.schedule?.cron ?? "");
     setThumbsEnabled(Boolean(thumbs?.schedule?.enabled));
     setProvidersMetadataCron(providersMetadata?.schedule?.cron ?? "");
@@ -208,8 +233,26 @@ export default function AdminLibraryDetailPage() {
       setAllowOverrideUserMetadata(Boolean(settings.allowOverrideUserMetadata));
       setMetadataApplyMode(settings.metadataApplyMode ?? "fill_missing");
       setMetadataWriteTarget(settings.metadataWriteTarget ?? "db");
+      setDialogWriteTarget(settings.dialogWriteTarget ?? "db");
+      setAllowFileWrites(settings.allowFileWrites ?? true);
+      setRemuxAsyncMb(settings.remuxAsyncMb ?? DEFAULT_REMUX_ASYNC_MB);
     }
   }
+
+  const buildProvidersSaveBody = (
+    overrides: Partial<ProvidersSaveBody> = {},
+  ): ProvidersSaveBody => ({
+    metadataProvider: overrides.metadataProvider ?? metadataProvider,
+    posterProvider: overrides.posterProvider ?? posterProvider,
+    subtitleProvider: overrides.subtitleProvider ?? subtitleProvider,
+    subtitleLanguages: overrides.subtitleLanguages ?? subtitleLanguages,
+    allowOverrideUserMetadata: overrides.allowOverrideUserMetadata ?? allowOverrideUserMetadata,
+    metadataApplyMode: overrides.metadataApplyMode ?? metadataApplyMode,
+    metadataWriteTarget: overrides.metadataWriteTarget ?? metadataWriteTarget,
+    dialogWriteTarget: overrides.dialogWriteTarget ?? dialogWriteTarget,
+    allowFileWrites: overrides.allowFileWrites ?? allowFileWrites,
+    remuxAsyncMb: overrides.remuxAsyncMb ?? remuxAsyncMb,
+  });
 
   const saveLibraryMutation = useMutation({
     mutationFn: async (values: LibrarySettingsValues) => {
@@ -250,15 +293,7 @@ export default function AdminLibraryDetailPage() {
   });
 
   const saveProvidersMutation = useMutation({
-    mutationFn: async (body: {
-      metadataProvider: string;
-      posterProvider: string;
-      subtitleProvider: string;
-      subtitleLanguages: string[];
-      allowOverrideUserMetadata: boolean;
-      metadataApplyMode: string;
-      metadataWriteTarget: string;
-    }) => {
+    mutationFn: async (body: ProvidersSaveBody) => {
       const response = await patchApiAdminLibrariesByIdProviders({
         path: { id },
         body: {
@@ -271,6 +306,9 @@ export default function AdminLibraryDetailPage() {
           allowOverrideUserMetadata: body.allowOverrideUserMetadata,
           metadataApplyMode: body.metadataApplyMode,
           metadataWriteTarget: body.metadataWriteTarget,
+          dialogWriteTarget: body.dialogWriteTarget,
+          allowFileWrites: body.allowFileWrites,
+          remuxAsyncMb: body.remuxAsyncMb,
         },
       });
       if (response.error || !response.data) {
@@ -384,21 +422,13 @@ export default function AdminLibraryDetailPage() {
   const saveMaintenance = async (
     schedule: ScheduleInput,
     setValidationError: (value: string | null) => void,
-    providersBody?: {
-      metadataProvider: string;
-      posterProvider: string;
-      subtitleProvider: string;
-      subtitleLanguages: string[];
-      allowOverrideUserMetadata: boolean;
-      metadataApplyMode: string;
-      metadataWriteTarget: string;
-    },
+    providersBody?: Partial<ProvidersSaveBody>,
   ) => {
     setValidationError(null);
 
     try {
       if (providersBody) {
-        await saveProvidersMutation.mutateAsync(providersBody);
+        await saveProvidersMutation.mutateAsync(buildProvidersSaveBody(providersBody));
       }
       await saveScheduleMutation.mutateAsync([schedule]);
     } catch (error) {
@@ -425,6 +455,7 @@ export default function AdminLibraryDetailPage() {
 
   const actions = maintenanceQuery.data?.actions ?? [];
   const metadataStatus = actions.find((action) => action.action === METADATA_ACTION);
+  const remapStatus = actions.find((action) => action.action === METADATA_REMAP_ACTION);
   const thumbsStatus = actions.find((action) => action.action === THUMBS_ACTION);
   const providersMetadataStatus = actions.find(
     (action) => action.action === PROVIDERS_METADATA_ACTION,
@@ -665,6 +696,33 @@ export default function AdminLibraryDetailPage() {
       />
 
       <MaintenanceActionCard
+        title={t("admin.metadataRemapTitle")}
+        description={t("admin.metadataRemapDescription")}
+        cron={remapCron}
+        enabled={remapEnabled}
+        status={remapStatus}
+        saving={saving}
+        running={Boolean(remapStatus?.running) || running}
+        onSave={(values) => {
+          setRemapCron(values.cron);
+          setRemapEnabled(values.enabled);
+          void saveMaintenance(
+            {
+              action: METADATA_REMAP_ACTION,
+              cron: values.cron,
+              enabled: values.enabled,
+            },
+            () => undefined,
+          );
+        }}
+        onRun={() => {
+          runMutation.mutate(METADATA_REMAP_ACTION);
+        }}
+        canceling={cancelMutation.isPending}
+        onCancel={cancelForStatus(remapStatus)}
+      />
+
+      <MaintenanceActionCard
         title={t("admin.thumbnailsWarmTitle")}
         description={t("admin.thumbnailsWarmDescription")}
         cron={thumbsCron}
@@ -717,6 +775,32 @@ export default function AdminLibraryDetailPage() {
           }}
           canceling={cancelMutation.isPending}
           onCancel={cancelForStatus(skipIntroStatus)}
+        />
+      ) : null}
+
+      {supportsProviders ? (
+        <LibraryFileWritesCard
+          dialogWriteTarget={dialogWriteTarget}
+          allowFileWrites={allowFileWrites}
+          remuxAsyncMb={remuxAsyncMb}
+          saving={saveProvidersMutation.isPending}
+          saveError={fileWritesSaveError}
+          onSave={(values) => {
+            setFileWritesSaveError(null);
+            setDialogWriteTarget(values.dialogWriteTarget);
+            setAllowFileWrites(values.allowFileWrites);
+            setRemuxAsyncMb(values.remuxAsyncMb);
+            void saveProvidersMutation.mutateAsync(buildProvidersSaveBody(values), {
+              onError: (error) => {
+                setFileWritesSaveError(
+                  translateApiError(error, t, { fallbackKey: "admin.providersSaveFailed" }),
+                );
+              },
+              onSuccess: () => {
+                setFileWritesSaveError(null);
+              },
+            });
+          }}
         />
       ) : null}
 

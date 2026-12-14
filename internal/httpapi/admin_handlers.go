@@ -173,6 +173,10 @@ func (h *adminHandler) createUser(c *gin.Context) {
 			c.JSON(http.StatusConflict, ErrorResponse{Error: userExistsMessage})
 		case errors.Is(err, auth.ErrInvalidRole):
 			c.JSON(http.StatusBadRequest, ErrorResponse{Error: invalidRoleMessage})
+		case errors.Is(err, auth.ErrMissingCredentials):
+			c.JSON(http.StatusBadRequest, ErrorResponse{Error: errEmailAndPasswordRequired})
+		case errors.Is(err, auth.ErrPasswordTooShort):
+			c.JSON(http.StatusBadRequest, ErrorResponse{Error: errPasswordTooShort})
 		default:
 			c.JSON(http.StatusInternalServerError, ErrorResponse{Error: "create user failed"})
 		}

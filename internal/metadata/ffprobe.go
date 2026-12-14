@@ -15,24 +15,48 @@ import (
 const yearPrefixLength = 4
 
 type ffprobeOutput struct {
-	Format  ffprobeFormat   `json:"format"`
-	Streams []ffprobeStream `json:"streams"`
+	Format   ffprobeFormat    `json:"format"`
+	Streams  []ffprobeStream  `json:"streams"`
+	Chapters []ffprobeChapter `json:"chapters"`
 }
 
 type ffprobeFormat struct {
-	Duration string            `json:"duration"`
-	BitRate  string            `json:"bit_rate"` //nolint:tagliatelle // ffprobe JSON
-	Tags     map[string]string `json:"tags"`
+	FormatName string            `json:"format_name"` //nolint:tagliatelle // ffprobe JSON
+	Duration   string            `json:"duration"`
+	StartTime  string            `json:"start_time"` //nolint:tagliatelle // ffprobe JSON
+	BitRate    string            `json:"bit_rate"`   //nolint:tagliatelle // ffprobe JSON
+	Tags       map[string]string `json:"tags"`
+}
+
+type ffprobeSideData struct {
+	SideDataType string `json:"side_data_type"` //nolint:tagliatelle // ffprobe JSON
+}
+
+type ffprobeChapter struct {
+	StartTime string            `json:"start_time"` //nolint:tagliatelle // ffprobe JSON
+	EndTime   string            `json:"end_time"`   //nolint:tagliatelle // ffprobe JSON
+	Tags      map[string]string `json:"tags"`
 }
 
 type ffprobeStream struct {
-	CodecType  string            `json:"codec_type"` //nolint:tagliatelle // ffprobe JSON
-	CodecName  string            `json:"codec_name"` //nolint:tagliatelle // ffprobe JSON
-	Width      int               `json:"width"`
-	Height     int               `json:"height"`
-	RFrameRate string            `json:"r_frame_rate"` //nolint:tagliatelle // ffprobe JSON
-	Channels   int               `json:"channels"`
-	Tags       map[string]string `json:"tags"`
+	Index            int               `json:"index"`
+	CodecType        string            `json:"codec_type"` //nolint:tagliatelle // ffprobe JSON
+	CodecName        string            `json:"codec_name"` //nolint:tagliatelle // ffprobe JSON
+	Profile          string            `json:"profile"`
+	Width            int               `json:"width"`
+	Height           int               `json:"height"`
+	PixFmt           string            `json:"pix_fmt"`             //nolint:tagliatelle // ffprobe JSON
+	BitsPerRawSample string            `json:"bits_per_raw_sample"` //nolint:tagliatelle // ffprobe JSON
+	RFrameRate       string            `json:"r_frame_rate"`        //nolint:tagliatelle // ffprobe JSON
+	AvgFrameRate     string            `json:"avg_frame_rate"`      //nolint:tagliatelle // ffprobe JSON
+	Channels         int               `json:"channels"`
+	ChannelLayout    string            `json:"channel_layout"`  //nolint:tagliatelle // ffprobe JSON
+	ColorTransfer    string            `json:"color_transfer"`  //nolint:tagliatelle // ffprobe JSON
+	ColorPrimaries   string            `json:"color_primaries"` //nolint:tagliatelle // ffprobe JSON
+	ColorSpace       string            `json:"color_space"`     //nolint:tagliatelle // ffprobe JSON
+	Disposition      map[string]int    `json:"disposition"`
+	Tags             map[string]string `json:"tags"`
+	SideData         []ffprobeSideData `json:"side_data_list"` //nolint:tagliatelle // ffprobe JSON
 }
 
 // ProbePath runs ffprobe on absPath and returns normalized metadata.
@@ -49,6 +73,7 @@ func ProbePathContext(ctx context.Context, absPath string) (VideoFields, error) 
 		"-print_format", "json",
 		"-show_format",
 		"-show_streams",
+		"-show_chapters",
 		absPath,
 	).Output()
 	if err != nil {
@@ -61,7 +86,7 @@ func ProbePathContext(ctx context.Context, absPath string) (VideoFields, error) 
 		return VideoFields{}, fmt.Errorf("parse ffprobe json: %w", err)
 	}
 
-	return mapFFProbe(parsed), nil
+	return applyNativeMKV(absPath, applyNativeMP4(absPath, mapFFProbe(parsed))), nil
 }
 
 // ParseFFProbeJSON maps recorded ffprobe JSON into VideoFields (for tests).
@@ -75,15 +100,14 @@ func ParseFFProbeJSON(raw []byte) (VideoFields, error) {
 	return mapFFProbe(parsed), nil
 }
 
-func mapFFProbe( //nolint:cyclop,gocognit // ffprobe tag mapping is intentionally explicit
-	parsed ffprobeOutput,
-) VideoFields {
-	fields := VideoFields{}
+func mapFFProbe(parsed ffprobeOutput) VideoFields {
+	scheme := SchemeFromFormat(parsed.Format.FormatName)
+	fields := VideoFromCanonical(AdaptTags(scheme, parsed.Format.Tags))
+	fields.ProbeScheme = scheme
+	fields.ProbeRaw = cloneTagMap(parsed.Format.Tags)
 
 	// Editorial tags come from the container/format only. Stream titles are
 	// track labels (e.g. "DD 2.0 @ 192 kbps") and must not become the file title.
-	tags := cloneTagMap(parsed.Format.Tags)
-	applyTagMappings(&fields, tags)
 
 	if parsed.Format.Duration != "" {
 		seconds, parseErr := strconv.ParseFloat(parsed.Format.Duration, 64)
@@ -99,152 +123,196 @@ func mapFFProbe( //nolint:cyclop,gocognit // ffprobe tag mapping is intentionall
 		}
 	}
 
-	var audioLanguages []string
-	for _, stream := range parsed.Streams {
-		switch stream.CodecType {
-		case "video":
-			if fields.VideoCodec == nil && stream.CodecName != "" {
-				codec := stream.CodecName
-				fields.VideoCodec = &codec
-			}
-			if fields.Width == nil && stream.Width > 0 {
-				width := stream.Width
-				fields.Width = &width
-			}
-			if fields.Height == nil && stream.Height > 0 {
-				height := stream.Height
-				fields.Height = &height
-			}
-			if fields.FrameRate == nil && stream.RFrameRate != "" && stream.RFrameRate != "0/0" {
-				frameRate := stream.RFrameRate
-				fields.FrameRate = &frameRate
-			}
-		case "audio":
-			if fields.AudioCodec == nil && stream.CodecName != "" {
-				codec := stream.CodecName
-				fields.AudioCodec = &codec
-			}
-			if fields.AudioChannels == nil && stream.Channels > 0 {
-				channels := stream.Channels
-				fields.AudioChannels = &channels
-			}
-			if lang := firstNonEmpty(stream.Tags["language"], stream.Tags["LANGUAGE"]); lang != "" {
-				audioLanguages = appendUnique(audioLanguages, lang)
-			}
-		}
+	start, parseErr := strconv.ParseFloat(parsed.Format.StartTime, 64)
+	if parseErr == nil {
+		fields.ContainerStart = &start
 	}
 
-	if len(audioLanguages) > 0 {
-		fields.AudioLanguages = audioLanguages
-	}
+	applyProbedStreams(&fields, parsed.Streams)
+	fields.Chapters = probedChapters(parsed.Chapters)
 
 	return fields
 }
 
-func applyTagMappings(fields *VideoFields, tags map[string]string) {
-	setString(fields, &fields.Title, tags, "title", "TITLE", "Title")
-	setString(fields, &fields.SortTitle, tags, "sort_name", "SORT_NAME")
-	setString(fields, &fields.OriginalTitle, tags, "original_title", "ORIGINAL_TITLE")
-	setString(fields, &fields.EpisodeTitle, tags, "episode_title", "EPISODE_TITLE", "subtitle")
-	setString(fields, &fields.Show, tags, "show", "SHOW", "series", "SERIES", "tvshow", "TVSHOW")
-	setString(
-		fields,
-		&fields.Description,
-		tags,
-		"description",
-		"DESCRIPTION",
-		"synopsis",
-		"SYNOPSIS",
-		"comment",
-		"COMMENT",
-	)
-	setString(fields, &fields.Studio, tags, "studio", "STUDIO", "publisher", "PUBLISHER")
-	setString(fields, &fields.Composer, tags, "composer", "COMPOSER")
-	setString(fields, &fields.Language, tags, "language", "LANGUAGE", "lang", "LANG")
-	setString(fields, &fields.Country, tags, "country", "COUNTRY")
-	setString(
-		fields,
-		&fields.ContentRating,
-		tags,
-		"content_rating",
-		"CONTENT_RATING",
-		"rating",
-		"RATING",
-	)
-	setString(fields, &fields.IMDBID, tags, "imdb_id", "IMDB_ID", "IMDB")
-	setString(fields, &fields.TMDBID, tags, "tmdb_id", "TMDB_ID", "TMDB")
-
-	if season := firstIntTag(
-		tags,
-		"season_number",
-		"SEASON_NUMBER",
-		"season",
-		"SEASON",
-	); season != nil {
-		fields.Season = season
-	}
-
-	if episode := firstIntTag(
-		tags,
-		"episode_id",
-		"EPISODE_ID",
-		"episode",
-		"EPISODE",
-		"episode_sort",
-	); episode != nil {
-		fields.Episode = episode
-	}
-
-	if year := firstIntTag(tags, "year", "YEAR", "date", "DATE"); year != nil {
-		fields.Year = year
-	}
-
-	if release := firstNonEmpty(
-		tags["release_date"],
-		tags["RELEASE_DATE"],
-		tags["date"],
-		tags["DATE"],
-	); release != "" {
-		normalized := normalizeReleaseDate(release)
-		if normalized != "" {
-			fields.ReleaseDate = &normalized
-		}
-	}
-
-	fields.Genres = splitList(firstNonEmpty(tags["genre"], tags["GENRE"]))
-	fields.Directors = splitList(firstNonEmpty(tags["director"], tags["DIRECTOR"]))
-	fields.Actors = splitList(
-		firstNonEmpty(tags["actor"], tags["ACTOR"], tags["actors"], tags["ACTORS"]),
-	)
-	fields.Writers = splitList(firstNonEmpty(tags["writer"], tags["WRITER"]))
-	fields.Producers = splitList(firstNonEmpty(tags["producer"], tags["PRODUCER"]))
-	fields.Tags = splitList(
-		firstNonEmpty(tags["keywords"], tags["KEYWORDS"], tags["tags"], tags["TAGS"]),
-	)
-}
-
-func setString(fields *VideoFields, target **string, tags map[string]string, keys ...string) {
-	if *target != nil {
+func applyProbedStreams(fields *VideoFields, streams []ffprobeStream) {
+	if len(streams) == 0 {
 		return
 	}
 
-	value := firstNonEmptyLookup(tags, keys...)
-	if value == "" {
-		return
+	var audioLanguages []string
+	videoCount := 0
+	mapped := make([]MediaStream, 0, len(streams))
+	for _, stream := range streams {
+		item, keep := takeProbedStream(stream)
+		if !keep {
+			continue
+		}
+
+		mapped = append(mapped, item)
+		videoCount = noteProbedStream(fields, stream, item, videoCount, &audioLanguages)
 	}
 
-	*target = &value
-	_ = fields
+	if videoCount > 0 {
+		fields.VideoStreamCount = &videoCount
+	}
+	if len(audioLanguages) > 0 {
+		fields.AudioLanguages = audioLanguages
+	}
+	if len(mapped) > 0 {
+		fields.Streams = mapped
+	}
 }
 
-func firstNonEmptyLookup(tags map[string]string, keys ...string) string {
-	for _, key := range keys {
-		if value := strings.TrimSpace(tags[key]); value != "" {
-			return value
+func takeProbedStream(stream ffprobeStream) (MediaStream, bool) {
+	if stream.CodecType == streamVideo && stream.Disposition["attached_pic"] == 1 {
+		return MediaStream{}, false
+	}
+
+	return mediaStreamFromProbe(stream), true
+}
+
+func noteProbedStream(
+	fields *VideoFields,
+	stream ffprobeStream,
+	item MediaStream,
+	videoCount int,
+	audioLanguages *[]string,
+) int {
+	switch stream.CodecType {
+	case streamVideo:
+		videoCount++
+		applyFirstVideo(fields, stream, videoCount)
+	case streamAudio:
+		applyFirstAudio(fields, stream)
+		if item.Language != "" {
+			*audioLanguages = appendUnique(*audioLanguages, item.Language)
 		}
 	}
 
-	return ""
+	return videoCount
+}
+
+func applyFirstVideo(fields *VideoFields, stream ffprobeStream, count int) {
+	if count != 1 {
+		return
+	}
+
+	assignProbeString(&fields.VideoCodec, stream.CodecName)
+	assignProbeInt(&fields.Width, stream.Width)
+	assignProbeInt(&fields.Height, stream.Height)
+	frameRate := firstNonEmpty(stream.AvgFrameRate, stream.RFrameRate)
+	if frameRate == "0/0" {
+		frameRate = ""
+	}
+	assignProbeString(&fields.FrameRate, frameRate)
+	assignProbeString(&fields.PixFmt, stream.PixFmt)
+	assignProbeString(&fields.ColorTransfer, stream.ColorTransfer)
+	assignProbeString(&fields.ColorPrimaries, stream.ColorPrimaries)
+	assignProbeString(&fields.ColorSpace, stream.ColorSpace)
+}
+
+func assignProbeString(dst **string, value string) {
+	value = strings.TrimSpace(value)
+	if *dst != nil || value == "" {
+		return
+	}
+
+	*dst = &value
+}
+
+func assignProbeInt(dst **int, value int) {
+	if *dst != nil || value <= 0 {
+		return
+	}
+
+	*dst = &value
+}
+
+func applyFirstAudio(fields *VideoFields, stream ffprobeStream) {
+	if fields.AudioCodec == nil && stream.CodecName != "" {
+		codec := stream.CodecName
+		fields.AudioCodec = &codec
+	}
+	if fields.AudioChannels == nil && stream.Channels > 0 {
+		channels := stream.Channels
+		fields.AudioChannels = &channels
+	}
+}
+
+func mediaStreamFromProbe(stream ffprobeStream) MediaStream {
+	side := make([]string, 0, len(stream.SideData))
+	for _, item := range stream.SideData {
+		side = append(side, item.SideDataType)
+	}
+
+	item := MediaStream{
+		Index:          stream.Index,
+		Type:           stream.CodecType,
+		Codec:          stream.CodecName,
+		Profile:        strings.TrimSpace(stream.Profile),
+		PixFmt:         strings.TrimSpace(stream.PixFmt),
+		BitDepth:       bitDepthFromProbe(stream.BitsPerRawSample, stream.PixFmt),
+		FPS:            firstNonEmpty(stream.AvgFrameRate, stream.RFrameRate),
+		HDR:            hdrLabel(stream.CodecName, stream.ColorTransfer, side),
+		Layout:         strings.TrimSpace(stream.ChannelLayout),
+		Language:       firstNonEmpty(stream.Tags["language"], stream.Tags["LANGUAGE"]),
+		Title:          firstNonEmpty(stream.Tags["title"], stream.Tags["TITLE"], mp4TrackName(stream.Tags["handler_name"])),
+		ColorTransfer:  strings.TrimSpace(stream.ColorTransfer),
+		ColorPrimaries: strings.TrimSpace(stream.ColorPrimaries),
+		ColorSpace:     strings.TrimSpace(stream.ColorSpace),
+	}
+	if stream.Width > 0 {
+		width := stream.Width
+		item.Width = &width
+	}
+	if stream.Height > 0 {
+		height := stream.Height
+		item.Height = &height
+	}
+	if stream.Channels > 0 {
+		channels := stream.Channels
+		item.Channels = &channels
+	}
+	if stream.Disposition != nil {
+		item.Default = stream.Disposition["default"] == 1
+		item.Forced = stream.Disposition["forced"] == 1
+		item.HearingImpaired = stream.Disposition["hearing_impaired"] == 1
+		item.Commentary = stream.Disposition["comment"] == 1 || stream.Disposition["description"] == 1
+	}
+
+	return item
+}
+
+func probedChapters(raw []ffprobeChapter) []MediaChapter {
+	if len(raw) == 0 {
+		return nil
+	}
+
+	chapters := make([]MediaChapter, 0, len(raw))
+	for _, chapter := range raw {
+		start, _ := strconv.ParseFloat(chapter.StartTime, 64)
+		end, _ := strconv.ParseFloat(chapter.EndTime, 64)
+		title := ""
+		if chapter.Tags != nil {
+			title = strings.TrimSpace(firstNonEmpty(chapter.Tags["title"], chapter.Tags["TITLE"]))
+		}
+		chapters = append(chapters, MediaChapter{Start: start, End: end, Title: title})
+	}
+
+	return chapters
+}
+
+// mp4TrackName is the MP4 handler name when it is a real track label.
+// Muxer defaults ("SoundHandler", "Core Media Audio", …) are not titles.
+func mp4TrackName(handler string) string {
+	name := strings.TrimSpace(handler)
+	lower := strings.ToLower(name)
+	if strings.Contains(lower, "handler") || strings.HasPrefix(lower, "core media") ||
+		strings.HasPrefix(lower, "iso media") {
+		return ""
+	}
+
+	return name
 }
 
 func firstNonEmpty(values ...string) string {
@@ -257,34 +325,76 @@ func firstNonEmpty(values ...string) string {
 	return ""
 }
 
-func firstIntTag(tags map[string]string, keys ...string) *int {
-	raw := firstNonEmptyLookup(tags, keys...)
-	if raw == "" {
-		return nil
+func parseIntTag(raw string) (int, bool) {
+	if raw == "" || !isAllDigits(raw) {
+		return 0, false
 	}
 
 	digits := strings.TrimLeft(raw, "0")
 	if digits == "" {
-		zero := 0
-
-		return &zero
+		return 0, true
 	}
 
 	parsed, err := strconv.Atoi(digits)
 	if err != nil {
-		return nil
+		return 0, false
 	}
 
-	return &parsed
+	return parsed, true
+}
+
+func isAllDigits(raw string) bool {
+	if raw == "" {
+		return false
+	}
+
+	for _, r := range raw {
+		if r < '0' || r > '9' {
+			return false
+		}
+	}
+
+	return true
+}
+
+// parseYearValue accepts a plain integer or an ISO date/timestamp whose year
+// is the first four digits (2011, 2011-05-04, 2011-05-04T07:00:00Z).
+func parseYearValue(raw string) (int, bool) {
+	raw = strings.TrimSpace(raw)
+	if year, ok := parseIntTag(raw); ok {
+		return year, true
+	}
+
+	if len(raw) < yearPrefixLength || !isAllDigits(raw[:yearPrefixLength]) {
+		return 0, false
+	}
+
+	if len(raw) > yearPrefixLength {
+		switch raw[yearPrefixLength] {
+		case '-', 'T', 't':
+		default:
+			return 0, false
+		}
+	}
+
+	parsed, err := strconv.Atoi(raw[:yearPrefixLength])
+	if err != nil {
+		return 0, false
+	}
+
+	return parsed, true
 }
 
 func splitList(raw string) []string {
-	if strings.TrimSpace(raw) == "" {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
 		return nil
 	}
 
+	// A spaced slash is a list separator. "Face/Off" and "AC/DC" stay one value.
+	raw = strings.ReplaceAll(raw, " / ", ",")
 	parts := strings.FieldsFunc(raw, func(r rune) bool {
-		return r == ',' || r == ';' || r == '/'
+		return r == ',' || r == ';' || r == '|'
 	})
 
 	out := make([]string, 0, len(parts))

@@ -126,6 +126,31 @@ RUN set -eux; \
     cp -a /opt/hw/lib/. "/opt/hw-install/usr/lib/${LIBARCH}/"; \
     chown -R "${APP_UID}:${APP_GID}" /opt/hw-install
 
+# mkvpropedit edits Matroska tags in place (target levels, repeated tags) where an ffmpeg
+# remux would flatten them. Copy only the binary and the shared libraries distroless lacks;
+# mkvmerge and the rest of mkvtoolnix stay out.
+FROM debian:trixie-slim AS mkvpropedit
+
+ARG TARGETARCH
+
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+
+RUN set -eux; \
+    case "$TARGETARCH" in \
+    amd64) LIBARCH=x86_64-linux-gnu ;; \
+    arm64) LIBARCH=aarch64-linux-gnu ;; \
+    *) echo "unsupported TARGETARCH: $TARGETARCH" >&2; exit 1 ;; \
+    esac; \
+    apt-get update \
+    && apt-get install -y --no-install-recommends mkvtoolnix \
+    && rm -rf /var/lib/apt/lists/*; \
+    mkdir -p /opt/mkv/usr/bin "/opt/mkv/usr/lib/${LIBARCH}"; \
+    cp /usr/bin/mkvpropedit /opt/mkv/usr/bin/; \
+    ldd /usr/bin/mkvpropedit \
+    | awk '/=> \// {print $3}' \
+    | grep -Ev '/(libc|libm|libdl|libpthread|librt|libgcc_s|libstdc\+\+)\.so' \
+    | xargs -r -I{} cp -L {} "/opt/mkv/usr/lib/${LIBARCH}/"
+
 FROM debian:trixie-slim AS runtime-prep
 
 ARG APP_UID=65532
@@ -168,6 +193,7 @@ COPY --from=builder --chown=${APP_UID}:${APP_GID} /out/sudostream /usr/local/bin
 COPY --from=runtime-prep --chown=${APP_UID}:${APP_GID} /var/lib/sudostream /var/lib/sudostream
 COPY --from=runtime-prep --chown=${APP_UID}:${APP_GID} /trash /trash
 COPY --from=hw-prep --chown=${APP_UID}:${APP_GID} /opt/hw-install/usr /usr
+COPY --from=mkvpropedit /opt/mkv/usr /usr
 
 USER ${APP_UID}:${APP_GID}
 

@@ -8,13 +8,33 @@ import (
 	"strings"
 	"sudoStream/internal/access"
 	"sudoStream/internal/metadata"
+	"time"
 
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
+const suggestMinSimilarity = 0.4
+
 type searchCapabilities struct {
-	pgTrgm   bool
-	unaccent bool
+	pgTrgm bool
+}
+
+func textArrayExpr(values []string) clause.Expr {
+	if len(values) == 0 {
+		return clause.Expr{SQL: "ARRAY[]::text[]"}
+	}
+	placeholders := make([]string, len(values))
+	args := make([]any, len(values))
+	for i, value := range values {
+		placeholders[i] = "?"
+		args[i] = value
+	}
+
+	return clause.Expr{
+		SQL:  "ARRAY[" + strings.Join(placeholders, ",") + "]::text[]",
+		Vars: args,
+	}
 }
 
 func (s *Store) refreshSearchDocument(ctx context.Context, libraryID, relPath string) error {
@@ -30,27 +50,80 @@ func (s *Store) refreshDerivedColumns(ctx context.Context, libraryID, relPath st
 		return err
 	}
 
-	document := metadata.BuildSearchDocument(relPath, row.Original, row.Override.VideoFields)
 	libraryType, typeErr := s.libraryType(ctx, libraryID)
 	if typeErr != nil {
 		slog.Warn("catalog denorm: library type lookup failed",
-			"library_id", libraryID, "err", typeErr)
+			columnLibraryID, libraryID, "err", typeErr)
 		libraryType = access.LibraryTypeOther
 	}
-	denorm := metadata.CatalogDenormFrom(libraryType, relPath, row.Original, row.Override)
+	user, provider, providerSource := metadata.SplitRowLayers(row)
+	resolved := metadata.ResolveFields(
+		libraryType, relPath, row.Original, user, provider, providerSource,
+	)
+	err = s.upsertLayer(
+		ctx,
+		libraryID,
+		relPath,
+		metadata.SourceFilename,
+		"",
+		metadata.FilenameCanonical(libraryType, relPath),
+		nil,
+		time.Now().UTC(),
+	)
+	if err != nil {
+		return err
+	}
+	effectiveRaw, err := encodeFields(resolved.Fields)
+	if err != nil {
+		return err
+	}
+	sourcesRaw, err := encodeFields(resolved.Sources)
+	if err != nil {
+		return err
+	}
+	document := metadata.BuildSearchDocument(relPath, resolved.Video, metadata.VideoFields{})
+	denorm := metadata.CatalogDenormFrom(
+		libraryType, relPath, resolved.Video, metadata.StoredOverride{},
+	)
+	index := metadata.BuildSearchIndex(libraryType, relPath, resolved.Video, metadata.VideoFields{})
+	filters := metadata.FilterColumnsFrom(resolved.Fields)
 
 	err = s.db.WithContext(ctx).
 		Model(&metadataModel{}).
 		Where("library_id = ? AND rel_path = ?", libraryID, relPath).
 		Updates(map[string]any{
-			"search_document":       document,
-			"catalog_show_key":      denorm.ShowKey,
-			"catalog_season":        denorm.Season,
-			"catalog_episode":       denorm.Episode,
-			"catalog_sort_title":    denorm.SortTitle,
-			"catalog_year":          denorm.Year,
-			"catalog_episode_title": denorm.EpisodeTitle,
-			"catalog_display_name":  denorm.DisplayName,
+			"search_document":           document,
+			"search_fold_version":       metadata.SearchFoldVersion,
+			"search_title":              index.Title,
+			"search_kind":               index.Kind,
+			"search_tsv":                searchVectorExpr(index),
+			"search_episode_tsv":        episodeVectorExpr(index),
+			"catalog_show_key":          denorm.ShowKey,
+			"catalog_season":            denorm.Season,
+			"catalog_episode":           denorm.Episode,
+			"catalog_sort_title":        denorm.SortTitle,
+			"catalog_year":              denorm.Year,
+			"catalog_episode_title":     denorm.EpisodeTitle,
+			"catalog_display_name":      denorm.DisplayName,
+			"effective_fields":          effectiveRaw,
+			"field_sources":             sourcesRaw,
+			columnIdentityConflict:      resolved.Conflict,
+			"filter_version":            metadata.SearchFilterVersion,
+			"filter_genres":             textArrayExpr(filters.Genres),
+			"filter_height":             filters.Height,
+			"filter_video_codec":        filters.VideoCodec,
+			"filter_audio_languages":    textArrayExpr(filters.AudioLanguages),
+			"filter_subtitle_languages": textArrayExpr(filters.SubtitleLanguages),
+			"filter_hdr":                textArrayExpr(filters.HDR),
+			"filter_duration_seconds":   filters.DurationSeconds,
+			"filter_people":             textArrayExpr(filters.People),
+			"filter_collection":         filters.Collection,
+			"filter_network":            filters.Network,
+			"filter_studios":            textArrayExpr(filters.Studios),
+			"filter_countries":          textArrayExpr(filters.Countries),
+			"filter_rating":             filters.Rating,
+			"filter_recorded_at":        filters.RecordedAt,
+			"filter_device":             filters.Device,
 		}).Error
 	if err != nil {
 		return fmt.Errorf("update derived metadata columns: %w", err)
@@ -76,8 +149,9 @@ func (s *Store) libraryType(ctx context.Context, libraryID string) (access.Libra
 	return access.LibraryType(libType), nil
 }
 
-// BackfillCatalogDenorm recomputes catalog_* (+ search_document) for rows still at
-// migration defaults (empty sort title). Safe to call on every startup.
+// BackfillCatalogDenorm recomputes catalog_* and search_document for rows still at
+// migration defaults (empty sort title) or an older FoldSearchText generation.
+// Safe to call on every startup.
 func (s *Store) BackfillCatalogDenorm(ctx context.Context) (int, error) {
 	var keys []struct {
 		LibraryID string
@@ -85,8 +159,12 @@ func (s *Store) BackfillCatalogDenorm(ctx context.Context) (int, error) {
 	}
 	err := s.db.WithContext(ctx).
 		Model(&metadataModel{}).
-		Select("library_id", "rel_path").
-		Where("catalog_sort_title = ''").
+		Select(columnLibraryID, columnRelPath).
+		Where(
+			"catalog_sort_title = '' OR search_fold_version < ? OR effective_fields = '{}'::jsonb OR filter_version < ?",
+			metadata.SearchFoldVersion,
+			metadata.SearchFilterVersion,
+		).
 		Find(&keys).Error
 	if err != nil {
 		return 0, fmt.Errorf("list metadata for catalog denorm backfill: %w", err)
@@ -97,7 +175,7 @@ func (s *Store) BackfillCatalogDenorm(ctx context.Context) (int, error) {
 		refreshErr := s.refreshDerivedColumns(ctx, key.LibraryID, key.RelPath)
 		if refreshErr != nil {
 			slog.Warn("catalog denorm backfill row failed",
-				"library_id", key.LibraryID, "path", key.RelPath, "err", refreshErr)
+				columnLibraryID, key.LibraryID, "path", key.RelPath, "err", refreshErr)
 
 			continue
 		}
@@ -110,13 +188,12 @@ func (s *Store) BackfillCatalogDenorm(ctx context.Context) (int, error) {
 func (s *Store) searchCaps(ctx context.Context) searchCapabilities {
 	s.capsOnce.Do(func() {
 		s.pgTrgm = extensionInstalled(s.db.WithContext(ctx), "pg_trgm")
-		s.unaccent = extensionInstalled(s.db.WithContext(ctx), "unaccent")
 		if !s.pgTrgm {
 			slog.Warn("pg_trgm extension missing; search uses ILIKE without trigram ranking")
 		}
 	})
 
-	return searchCapabilities{pgTrgm: s.pgTrgm, unaccent: s.unaccent}
+	return searchCapabilities{pgTrgm: s.pgTrgm}
 }
 
 func extensionInstalled(db *gorm.DB, name string) bool {
@@ -131,127 +208,65 @@ func extensionInstalled(db *gorm.DB, name string) bool {
 	return count > 0
 }
 
-// Search returns metadata rows matching all query tokens.
-func (s *Store) Search(
-	ctx context.Context,
-	libraryIDs []string,
-	tokens []string,
-	rawQuery string,
-	limit, offset int,
-) ([]metadata.SearchRow, int, error) {
-	if len(libraryIDs) == 0 || len(tokens) == 0 {
-		return nil, 0, nil
+func searchVectorExpr(index metadata.SearchIndex) clause.Expr {
+	return gorm.Expr(
+		"setweight(to_tsvector('simple', ?), 'A') || "+
+			"setweight(to_tsvector('simple', ?), 'B') || "+
+			"setweight(to_tsvector('simple', ?), 'C') || "+
+			"setweight(to_tsvector('simple', ?), 'D')",
+		index.WeightA, index.WeightB, index.WeightC, index.WeightD,
+	)
+}
+
+func episodeVectorExpr(index metadata.SearchIndex) clause.Expr {
+	return gorm.Expr(
+		"setweight(to_tsvector('simple', ?), 'B') || setweight(to_tsvector('simple', ?), 'D')",
+		index.EpisodeTitle, index.EpisodeBody,
+	)
+}
+
+const searchCandidateLimit = 5000
+
+// Search returns indexed files matching every token. Grouping and paging happen
+// in metadata.PresentSearch. tokens and Text must already be folded.
+func (s *Store) Search(ctx context.Context, query metadata.SearchQuery) ([]metadata.SearchMatch, error) {
+	if len(query.LibraryIDs) == 0 || !queryHasMatch(query) {
+		return nil, nil
 	}
 
 	caps := s.searchCaps(ctx)
-	tokens, rawQuery = s.foldSearchQuery(ctx, caps, tokens, rawQuery)
-	if len(tokens) == 0 {
-		return nil, 0, nil
-	}
-
-	base := s.db.WithContext(ctx).
-		Model(&metadataModel{}).
-		Where("library_id IN ?", libraryIDs).
-		Scopes(activeMetadataFilter)
-
-	for _, token := range tokens {
-		base = base.Where(
-			"search_document ILIKE ? ESCAPE '\\'",
-			"%"+metadata.EscapeILIKEToken(token)+"%",
-		)
-	}
-
-	var total int64
-	err := base.Session(&gorm.Session{}).Count(&total).Error
+	tsQuery := metadata.SearchTSQuery(query.Tokens)
+	rows, err := s.scanSearchMatches(ctx, query, tsQuery, caps.pgTrgm)
 	if err != nil {
-		return nil, 0, fmt.Errorf("count search: %w", err)
+		return nil, err
 	}
 
-	query := base.Session(&gorm.Session{})
-	if caps.pgTrgm && rawQuery != "" {
-		query = query.Order(gorm.Expr("public.similarity(search_document, ?) DESC", rawQuery))
-	} else {
-		query = query.Order("rel_path ASC")
+	return rows, nil
+}
+
+// SuggestTitle returns the closest indexed display name when a query misses.
+func (s *Store) SuggestTitle(ctx context.Context, libraryIDs []string, text string) (string, error) {
+	if !s.searchCaps(ctx).pgTrgm || strings.TrimSpace(text) == "" || len(libraryIDs) == 0 {
+		return "", nil
 	}
 
-	var models []metadataModel
-	err = query.Limit(limit).Offset(offset).
-		Select("library_id", "rel_path", "catalog_display_name", "catalog_show_key").
-		Find(&models).Error
+	var title string
+	err := s.db.WithContext(ctx).Raw(`
+		SELECT catalog_display_name
+		FROM media_metadata
+		WHERE library_id IN ?
+			AND trashed_at IS NULL
+			AND catalog_display_name <> ''
+			AND public.word_similarity(?, search_title) > ?
+		ORDER BY public.word_similarity(?, search_title) DESC
+		LIMIT 1
+	`, libraryIDs, text, suggestMinSimilarity, text).Scan(&title).Error
 	if err != nil {
-		return nil, 0, fmt.Errorf("search metadata: %w", err)
+		return "", fmt.Errorf("suggest search title: %w", err)
+	}
+	if metadata.FoldSearchText(title) == text {
+		return "", nil
 	}
 
-	rows := make([]metadata.SearchRow, 0, len(models))
-	for _, model := range models {
-		rows = append(rows, metadata.SearchRow{
-			LibraryID: model.LibraryID,
-			RelPath:   model.RelPath,
-			Title:     model.CatalogDisplayName,
-			ShowKey:   model.CatalogShowKey,
-		})
-	}
-
-	return rows, int(total), nil
-}
-
-func (s *Store) foldSearchQuery(
-	ctx context.Context,
-	caps searchCapabilities,
-	tokens []string,
-	rawQuery string,
-) ([]string, string) {
-	if !caps.unaccent {
-		return tokens, rawQuery
-	}
-
-	folded := s.unaccentBatch(ctx, append([]string{rawQuery}, tokens...))
-	if len(folded) != len(tokens)+1 {
-		return tokens, rawQuery
-	}
-
-	return nonEmptyStrings(folded[1:]), folded[0]
-}
-
-// unaccentBatch folds values in one SQL round-trip via VALUES (preserves input order).
-func (s *Store) unaccentBatch(ctx context.Context, values []string) []string {
-	if len(values) == 0 {
-		return nil
-	}
-
-	args := make([]any, len(values))
-	var query strings.Builder
-	query.WriteString(`SELECT public.unaccent(v.t) FROM (VALUES `)
-	for i, value := range values {
-		if i > 0 {
-			query.WriteByte(',')
-		}
-		query.WriteString("(?)")
-		args[i] = value
-	}
-	query.WriteString(`) AS v(t)`)
-
-	var folded []string
-	err := s.db.WithContext(ctx).Raw(query.String(), args...).Scan(&folded).Error
-	if err != nil || len(folded) != len(values) {
-		return values
-	}
-	for i, value := range folded {
-		if value == "" {
-			folded[i] = values[i]
-		}
-	}
-
-	return folded
-}
-
-func nonEmptyStrings(values []string) []string {
-	out := make([]string, 0, len(values))
-	for _, value := range values {
-		if value != "" {
-			out = append(out, value)
-		}
-	}
-
-	return out
+	return title, nil
 }

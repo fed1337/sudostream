@@ -213,6 +213,8 @@ func TestRunAction_UnavailableAndFailurePaths(t *testing.T) {
 		assertUnavailable(t, summary, err, errAccessUnavailable)
 		summary, err = empty.runMetadataScan(ctx, "lib")
 		assertUnavailable(t, summary, err, errIndexerUnavailable)
+		summary, err = empty.runMetadataRemap(ctx, "lib")
+		assertUnavailable(t, summary, err, errRemapUnavailable)
 		summary, err = empty.runThumbnailsWarm(ctx, "lib")
 		assertUnavailable(t, summary, err, errThumbsUnavailable)
 		summary, err = empty.runPlaybackCachePurge(ctx)

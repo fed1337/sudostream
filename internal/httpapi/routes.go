@@ -30,6 +30,7 @@ import (
 	"sudoStream/internal/trash"
 	"sudoStream/internal/usersub"
 	"sudoStream/internal/watch"
+	"time"
 
 	"github.com/gin-gonic/gin"
 )
@@ -243,6 +244,7 @@ func RegisterRoutes(
 		api.GET("/browse", mediaHandler.browseRoot)
 		api.GET("/browse/*path", mediaHandler.browse)
 		api.GET("/libraries", mediaHandler.listReadableLibraries)
+		api.GET("/search/suggest", mediaHandler.searchSuggest)
 		api.GET("/search", mediaHandler.searchMedia)
 		api.GET("/catalog/:librarySlug", mediaHandler.getLibraryCatalog)
 		api.GET("/catalog/:librarySlug/shows/:showKey", mediaHandler.getShowCatalog)
@@ -263,7 +265,10 @@ func RegisterRoutes(
 		api.PATCH("/watch/*path", mediaHandler.patchWatch)
 		api.GET("/favorite/*path", mediaHandler.getFavorite)
 		api.PATCH("/favorite/*path", mediaHandler.patchFavorite)
+		api.POST("/media/delete", mediaHandler.deleteMediaBulk)
 		api.DELETE("/media/*path", mediaHandler.deleteMedia)
+		// schema is served by getMetadata: Gin cannot register /metadata/schema beside /metadata/*path.
+		api.POST("/metadata/*path", mediaHandler.postMetadata)
 		api.GET("/metadata/*path", mediaHandler.getMetadata)
 		api.PATCH("/metadata/*path", mediaHandler.patchMetadata)
 	}
@@ -366,8 +371,14 @@ func wireTranscodeHwAccel(service *transcode.Service, store transcode.SettingsSt
 //	@Description	Returns immediate children (shallow) for the media root, paginated.
 //	@Tags			media
 //	@Produce		json
-//	@Param			limit	query		int	false	"Page size (default 28, max 100)"
-//	@Param			offset	query		int	false	"Offset (default 0)"
+//	@Param			limit	query		int			false	"Page size (default 100, max 500)"
+//	@Param			offset	query		int			false	"Offset (default 0)"
+//	@Param			sort	query		string		false	"name, ext, kind, size, modified"
+//	@Param			order	query		string		false	"asc or desc"
+//	@Param			dirs	query		string		false	"first or mixed"
+//	@Param			q		query		string		false	"Filter by file name"
+//	@Param			kind	query		[]string	false	"Repeatable item kind"
+//	@Param			include	query		string		false	"userState adds watched and favorite flags"
 //	@Success		200		{object}	mediafs.BrowseResponse
 //	@Failure		400		{object}	ErrorResponse
 //	@Failure		404		{object}	ErrorResponse
@@ -383,9 +394,15 @@ func (h *handler) browseRoot(c *gin.Context) {
 //	@Description	Returns immediate children (shallow) for a path under the media root, paginated.
 //	@Tags			media
 //	@Produce		json
-//	@Param			path	path		string	true	"Path under media root"
-//	@Param			limit	query		int		false	"Page size (default 28, max 100)"
-//	@Param			offset	query		int		false	"Offset (default 0)"
+//	@Param			path	path		string		true	"Path under media root"
+//	@Param			limit	query		int			false	"Page size (default 100, max 500)"
+//	@Param			offset	query		int			false	"Offset (default 0)"
+//	@Param			sort	query		string		false	"name, ext, kind, size, modified"
+//	@Param			order	query		string		false	"asc or desc"
+//	@Param			dirs	query		string		false	"first or mixed"
+//	@Param			q		query		string		false	"Filter by file name"
+//	@Param			kind	query		[]string	false	"Repeatable item kind"
+//	@Param			include	query		string		false	"userState adds watched and favorite flags"
 //	@Success		200		{object}	mediafs.BrowseResponse
 //	@Failure		400		{object}	ErrorResponse
 //	@Failure		404		{object}	ErrorResponse
@@ -396,6 +413,7 @@ func (h *handler) browse(c *gin.Context) {
 }
 
 func (h *handler) browseWithPath(c *gin.Context, rawPath string) {
+	started := time.Now()
 	if !h.ensureBrowseAccess(c, rawPath) {
 		return
 	}
@@ -432,13 +450,16 @@ func (h *handler) browseWithPath(c *gin.Context, rawPath string) {
 		}
 	}
 
-	mediafs.ApplyPage(&response, parsePageOpts(c))
+	mediafs.ApplyBrowseQuery(&response, parseBrowseQuery(c))
 
 	if userOK && h.access != nil {
 		response = h.enrichBrowsePermissions(c, user, response)
-		response = h.enrichBrowseWatched(c, user, response)
+		if includeUserState(c) {
+			response = h.enrichBrowseWatched(c, user, response)
+		}
 	}
 
+	observability.RecordBrowse(time.Since(started), response.Total)
 	c.JSON(http.StatusOK, response)
 }
 

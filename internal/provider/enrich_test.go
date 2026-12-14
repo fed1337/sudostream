@@ -299,6 +299,7 @@ func metadataSettings(mode, target string, allowOverride bool) Settings {
 		MetadataApplyMode:         mode,
 		MetadataWriteTarget:       target,
 		AllowOverrideUserMetadata: allowOverride,
+		AllowFileWrites:           true,
 	}
 }
 
@@ -395,8 +396,13 @@ func TestEnricher_Metadata_SkipsUserEditedUnlessAllowed(t *testing.T) {
 					[]string{enrichFilmPath},
 				)
 				fixture.adapter.filmFields = FilmFields{Title: new(providerTitle)}
+				locked := "Local Title"
 				fixture.metadata.rows[enrichFilmPath] = metadata.MetadataResponse{
 					OverriddenBy: new("user:42"),
+					Source: metadata.SourceFields{Override: metadata.VideoFields{
+						Title: &locked,
+					}},
+					Effective: metadata.VideoFields{Title: &locked},
 				}
 
 				summary, err := fixture.enricher.Enrich(

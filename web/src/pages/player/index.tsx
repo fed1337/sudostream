@@ -1,16 +1,8 @@
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type CSSProperties,
-  type ReactNode,
-} from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { ArrowLeftIcon, DownloadIcon, UsersIcon } from "lucide-react";
+import { ArrowLeftIcon, DownloadIcon, InfoIcon, UsersIcon } from "lucide-react";
 
 import { fetchPlayback, isHlsPlaybackReady, uploadUserSubtitle } from "@/api/playback";
 import { createWatchRoom, watchMemberStorageKey } from "@/api/watch-together";
@@ -25,21 +17,11 @@ import {
 } from "@/client/@tanstack/react-query.gen";
 import { AppPreferences } from "@/components/app-preferences";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { MetadataDialogHost, useOpenMetadata } from "@/components/file-info-dialog";
 import { Button } from "@/components/ui/button";
-import { Separator } from "@/components/ui/separator";
-import {
-  Sidebar,
-  SidebarContent,
-  SidebarHeader,
-  SidebarInset,
-  SidebarProvider,
-  SidebarTrigger,
-} from "@/components/ui/sidebar";
 import { Skeleton } from "@/components/ui/skeleton";
-import { MetadataInspector } from "@/components/metadata/metadata-inspector";
 import { SubtitleStyleMenu } from "@/components/player/subtitle-style-menu";
 import { VideoJSPlayer } from "@/components/player/videojs-player";
-import { useIsMobile } from "@/hooks/use-mobile";
 import { metadataDisplayName, useMetadata } from "@/hooks/use-metadata";
 import { nextCatalogSeason, useShowSeasonEpisodeOptions } from "@/lib/catalog-show-episodes";
 import { buildDeviceProfile } from "@/lib/device-profile";
@@ -63,7 +45,7 @@ export default function PlayerPage() {
   const [searchParams] = useSearchParams();
   const { "*": mediaPath } = useParams<{ "*": string | undefined }>();
   const returnTo = searchParams.get("return") ?? "/";
-  const isMobile = useIsMobile();
+  const openMetadata = useOpenMetadata();
   const [playerError, setPlayerError] = useState(false);
   const handlePlayerError = useCallback(() => setPlayerError(true), []);
   /** Media path that should auto-start after EOF auto-next (history state is cleared below). */
@@ -413,15 +395,9 @@ export default function PlayerPage() {
     void navigate(returnTo);
   };
 
-  const header = (sidebarTrigger: boolean) => (
+  const header = (
     <header className="flex h-14 shrink-0 items-center gap-2 border-b md:h-16 md:gap-3">
       <div className="flex min-w-0 flex-1 items-center gap-2 px-4 md:gap-3 md:px-5">
-        {sidebarTrigger ? (
-          <>
-            <SidebarTrigger className="-ml-1" />
-            <Separator orientation="vertical" className="mr-1" />
-          </>
-        ) : null}
         <Button variant="ghost" onClick={goBack}>
           <ArrowLeftIcon data-icon="inline-start" />
           {t("player.back")}
@@ -430,6 +406,20 @@ export default function PlayerPage() {
           {metadataQuery.isLoading ? <Skeleton className="h-6 w-48" /> : displayName}
         </h1>
         <div className="ml-auto flex shrink-0 items-center gap-1 md:gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            disabled={!mediaPath}
+            aria-label={t("browse.metadata")}
+            onClick={() => {
+              if (mediaPath) {
+                openMetadata(mediaPath);
+              }
+            }}
+          >
+            <InfoIcon data-icon="inline-start" />
+            {t("browse.metadata")}
+          </Button>
           <SubtitleStyleMenu />
           <Button
             variant="outline"
@@ -528,39 +518,11 @@ export default function PlayerPage() {
     <div className="flex h-svh min-h-0 flex-col overflow-hidden">{chrome}</div>
   );
 
-  if (isMobile) {
-    return shell(
-      <>
-        {header(false)}
-        <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-          {stage}
-          <div className="max-h-[40vh] shrink-0 overflow-y-auto border-t bg-muted/20 p-4">
-            <MetadataInspector path={mediaPath} editable />
-          </div>
-        </div>
-      </>,
-    );
-  }
-
-  return (
-    <SidebarProvider
-      storageId="metadata"
-      className="h-svh! min-h-0!"
-      style={{ "--sidebar-width": "32rem" } as CSSProperties}
-    >
-      <Sidebar collapsible="offcanvas" className="border-r">
-        <SidebarHeader className="h-16 shrink-0 justify-center border-b px-5 py-0">
-          <h2 className="truncate text-xl font-semibold">{t("metadata.inspectorTitle")}</h2>
-        </SidebarHeader>
-        <SidebarContent className="min-w-0 gap-4 overflow-x-hidden p-5">
-          <MetadataInspector path={mediaPath} editable variant="sidebar" />
-        </SidebarContent>
-      </Sidebar>
-
-      <SidebarInset className="min-h-0 overflow-hidden">
-        {header(true)}
-        <div className="flex min-h-0 flex-1 flex-col overflow-hidden">{stage}</div>
-      </SidebarInset>
-    </SidebarProvider>
+  return shell(
+    <>
+      {header}
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden">{stage}</div>
+      <MetadataDialogHost />
+    </>,
   );
 }

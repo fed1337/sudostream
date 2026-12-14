@@ -232,51 +232,17 @@ func (s *Service) HoldProcessingJob(cacheKey string) {
 }
 
 // StartJob probes a source and publishes its HLS playlists if that has not happened yet.
-func (s *Service) StartJob(_ context.Context, cacheKey, mediaPath string) error {
-	s.mu.Lock()
+func (s *Service) StartJob(ctx context.Context, cacheKey, mediaPath string) error {
+	return s.startJob(ctx, cacheKey, mediaPath, nil)
+}
 
-	outDir := filepath.Join(s.cacheDir, cacheKey)
-	if isTranscodeComplete(outDir) {
-		s.mu.Unlock()
-		observability.RecordHLSCacheLookup("hit")
-		s.touchCache(cacheKey)
-
-		return nil
-	}
-
-	if _, ok := s.jobs[cacheKey]; ok {
-		s.mu.Unlock()
-
-		return nil
-	}
-
-	if _, hasErr := readTranscodeError(outDir); hasErr {
-		s.mu.Unlock()
-
-		return nil
-	}
-
-	observability.RecordHLSCacheLookup("miss")
-
-	//nolint:mnd // permissions
-	err := os.MkdirAll(outDir, 0o750)
-	if err != nil {
-		s.mu.Unlock()
-
-		return fmt.Errorf("create out dir: %w", err)
-	}
-
-	job := &Job{cacheKey: cacheKey, mediaPath: mediaPath, outDir: outDir}
-	s.jobs[cacheKey] = job
-	s.publishJobGaugesLocked()
-	s.wg.Add(1)
-	s.mu.Unlock()
-
-	//nolint:contextcheck // background probe uses service-owned shutdown context
-	go job.Run(s)
-	s.touchCache(cacheKey)
-
-	return nil
+// StartJobWithSource publishes playlists from a stored probe and skips ffprobe.
+func (s *Service) StartJobWithSource(
+	ctx context.Context,
+	cacheKey, mediaPath string,
+	source SourceInfo,
+) error {
+	return s.startJob(ctx, cacheKey, mediaPath, &source)
 }
 
 // RemoveCache deletes the cached HLS package for a cache key.
@@ -369,6 +335,53 @@ func (s *Service) CacheDirStats() (int, int64) {
 // CurrentSettings returns the live admin transcode preferences.
 func (s *Service) CurrentSettings() TranscodeSettings {
 	return s.currentSettings()
+}
+
+func (s *Service) startJob(_ context.Context, cacheKey, mediaPath string, probed *SourceInfo) error {
+	s.mu.Lock()
+
+	outDir := filepath.Join(s.cacheDir, cacheKey)
+	if isTranscodeComplete(outDir) {
+		s.mu.Unlock()
+		observability.RecordHLSCacheLookup("hit")
+		s.touchCache(cacheKey)
+
+		return nil
+	}
+
+	if _, ok := s.jobs[cacheKey]; ok {
+		s.mu.Unlock()
+
+		return nil
+	}
+
+	if _, hasErr := readTranscodeError(outDir); hasErr {
+		s.mu.Unlock()
+
+		return nil
+	}
+
+	observability.RecordHLSCacheLookup("miss")
+
+	//nolint:mnd // permissions
+	err := os.MkdirAll(outDir, 0o750)
+	if err != nil {
+		s.mu.Unlock()
+
+		return fmt.Errorf("create out dir: %w", err)
+	}
+
+	job := &Job{cacheKey: cacheKey, mediaPath: mediaPath, outDir: outDir, probed: probed}
+	s.jobs[cacheKey] = job
+	s.publishJobGaugesLocked()
+	s.wg.Add(1)
+	s.mu.Unlock()
+
+	//nolint:contextcheck // background probe uses service-owned shutdown context
+	go job.Run(s)
+	s.touchCache(cacheKey)
+
+	return nil
 }
 
 func (s *Service) publishCacheStats() {

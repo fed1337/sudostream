@@ -87,6 +87,53 @@ See [OIDC SSO](admin/oidc-sso.md).
 
 ---
 
+## Search
+
+Header search and the full **Search** page query the metadata index in libraries you can read.
+
+| Topic | Behavior |
+|-------|----------|
+| **Matching** | Filenames, titles, descriptions, people, and episode codes (`S01E05`, `1x05`). Quoted phrases and `-word` exclusions narrow results |
+| **Suggestion** | Close matches may offer “Did you mean …?” |
+| **Kinds** | Tabs for all, series, episodes, films, or loose files |
+| **Filters** | Genre, year, watch state, resolution, codecs, audio/subtitle languages, HDR, duration, added date, favorites, and metadata health flags |
+| **Series** | Open a show to list matching episodes, then return to all hits |
+
+Run a **metadata scan** before expecting rich results; browse still works without it.
+
+---
+
+## Browse & files
+
+**Browse** keeps the real folder tree. The files view supports sorting, a name filter, optional columns (size, modified, kind, extension), and multi-select.
+
+| Action | Notes |
+|--------|-------|
+| **Info** | Quick file details and a link into the metadata editor |
+| **Bulk delete** | Soft-delete selected items to the recycle bin (needs `delete` on the library) |
+| **Bulk metadata** | Apply the same field values to many videos at once |
+
+Folder stats show child folder/file counts for the current directory.
+
+---
+
+## Metadata editing
+
+Effective metadata merges **tags from the file**, your **library overrides**, and optional **provider** fills. The editor shows where each value came from.
+
+| Save target | What happens |
+|-------------|--------------|
+| **Save to DB** | Changes live in the library only; the file on disk is untouched |
+| **Save to file** | Writes supported fields into the container (needs a writable media mount) |
+
+Some fields cannot be stored in every format — those stay **library only** and the UI tells you after save. Track titles and language/default/forced flags are updated when the container supports them.
+
+Provider jobs can target **database** or **file** independently of manual edits. User-edited files stay protected from automation unless you allow overrides on the provider card.
+
+Per library, **Admin → library → File metadata writes** sets the dialog default (Library / File), whether file rewrites are allowed at all, and the size threshold for background remux jobs.
+
+---
+
 ## Libraries & ACL
 
 Mapped folders become permissioned collections; the on-disk tree stays visible in browse.
@@ -125,7 +172,7 @@ Optional enrichment only. Assign per library; run on cron or **Run now**.
 
 - Set **priorities across metadata sources** — original file tags, manual edits, and automated provider writes —
   including whether automation only fills gaps or rewrites fields
-- Optional save-tags-to-file needs a writable media mount
+- **File** write target needs a writable media mount and library permission to rewrite files
 - Provider egress proxy
 
 ---
@@ -230,7 +277,8 @@ same [playback](#playback) decisions where applicable.
 | **Browse**                 | Explorer/Finder-style view of the real directory tree                                                |
 | **Catalog**                | Tiles from indexed metadata (empty until scan). Not a replacement for browse                         |
 | **Override**               | DB field merged over original tags for **effective** metadata                                        |
-| **Save to file**           | Writes tags back via ffmpeg remux — needs writable media mount                                       |
+| **Save to file**           | Embeds supported tags in the media file (Matroska in-place; MP4/MOV remux when needed); needs `:rw` media |
+| **Library only**           | Field saved in the DB because the file format could not store it on write                             |
 | **Provider**               | Optional enricher (TMDB, …); per-library metadata / poster / subtitle slots                          |
 | **Apply mode**             | Wether a provider only `fill_missing` tags or `full_rewrite`                                         |
 | **Direct Play**            | Stream original file if codecs are supported by the client; no transcode                             |

@@ -137,7 +137,7 @@ func (h *handler) serveHLSTranscode(
 	mediaPath, resource, cacheKey, filePath string,
 ) {
 	if resource == hlsMasterPlaylist {
-		err := h.transcode.StartJob(c.Request.Context(), cacheKey, filePath)
+		err := h.startPlaybackJob(c, mediaPath, cacheKey, filePath)
 		if err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{errorKey: "failed to start transcode"})
 
@@ -413,7 +413,7 @@ func (h *handler) respondPlayback(c *gin.Context, req PlaybackNegotiateRequest) 
 	}
 
 	if req.Transcode || req.Fallback {
-		err = h.transcode.StartJob(c.Request.Context(), cacheKey, filePath)
+		err = h.startPlaybackJob(c, mediaPath, cacheKey, filePath)
 		if err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{errorKey: "failed to start transcode"})
 
@@ -630,13 +630,13 @@ func (h *handler) sourceCapsForPlayback(
 		}, meta.Chapters, nil
 	}
 
-	if caps, ok := h.capsFromMetadataIndex(c, mediaPath, container); ok {
-		return caps, nil, nil
-	}
-
-	source, err := transcode.ProbeSource(c.Request.Context(), filePath)
-	if err != nil {
-		return playback.SourceCaps{}, nil, fmt.Errorf("probe source for playback: %w", err)
+	source, ok := h.storedPlaybackSource(c, mediaPath)
+	if !ok {
+		var err error
+		source, err = transcode.ProbeSource(c.Request.Context(), filePath)
+		if err != nil {
+			return playback.SourceCaps{}, nil, fmt.Errorf("probe source for playback: %w", err)
+		}
 	}
 
 	return playback.SourceCaps{
@@ -650,42 +650,34 @@ func (h *handler) sourceCapsForPlayback(
 	}, source.Chapters, nil
 }
 
-// capsFromMetadataIndex builds SourceCaps from the SQL metadata index when present.
-// RemuxOK stays false: the index lacks HDR/color fields needed for RemuxEligible.
-func (h *handler) capsFromMetadataIndex(
-	c *gin.Context,
-	mediaPath, container string,
-) (playback.SourceCaps, bool) {
+func (h *handler) storedPlaybackSource(c *gin.Context, mediaPath string) (transcode.SourceInfo, bool) {
 	if h.metadata == nil {
-		return playback.SourceCaps{}, false
+		return transcode.SourceInfo{}, false
+	}
+	_, info, err := h.openVideoFile(mediaPath)
+	if err != nil {
+		return transcode.SourceInfo{}, false
+	}
+	fields, ok := h.metadata.StoredProbe(c.Request.Context(), mediaPath, info.ModTime(), info.Size())
+	if !ok {
+		return transcode.SourceInfo{}, false
 	}
 
-	response, err := h.metadata.Get(c.Request.Context(), mediaPath)
-	if err != nil || response.ProbedAt == nil {
-		return playback.SourceCaps{}, false
+	return transcode.StoredSource(fields)
+}
+
+func (h *handler) startPlaybackJob(c *gin.Context, mediaPath, cacheKey, filePath string) error {
+	var err error
+	if source, ok := h.storedPlaybackSource(c, mediaPath); ok {
+		err = h.transcode.StartJobWithSource(c.Request.Context(), cacheKey, filePath, source)
+	} else {
+		err = h.transcode.StartJob(c.Request.Context(), cacheKey, filePath)
+	}
+	if err != nil {
+		return fmt.Errorf("start transcode: %w", err)
 	}
 
-	fields := response.Effective
-	if fields.VideoCodec == nil || fields.Height == nil {
-		return playback.SourceCaps{}, false
-	}
-
-	caps := playback.SourceCaps{
-		Container:  container,
-		VideoCodec: *fields.VideoCodec,
-		Height:     *fields.Height,
-	}
-	if fields.AudioCodec != nil {
-		caps.AudioCodec = *fields.AudioCodec
-	}
-	if fields.Bitrate != nil {
-		caps.Bitrate = *fields.Bitrate
-	}
-	if fields.DurationSeconds != nil {
-		caps.DurationSeconds = *fields.DurationSeconds
-	}
-
-	return caps, true
+	return nil
 }
 
 func (h *handler) playbackSeriesContext(c *gin.Context, mediaPath string) *PlaybackSeriesContext {

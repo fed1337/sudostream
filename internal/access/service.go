@@ -217,6 +217,14 @@ func (s *Service) FilterBrowseResponse(
 		}
 	}
 
+	if shared, ok := sharedChildLibrary(libraries, response.Path); ok {
+		response.Folder.Children = childrenInSharedLibrary(
+			response.Folder.Children, shared, user, grants,
+		)
+
+		return response, nil
+	}
+
 	filtered := make([]mediafs.Item, 0, len(response.Folder.Children))
 
 	for _, child := range response.Folder.Children {
@@ -239,6 +247,65 @@ func (s *Service) FilterBrowseResponse(
 	response.Folder.Children = filtered
 
 	return response, nil
+}
+
+// sharedChildLibrary is the library that owns this folder when no other library
+// root sits underneath it. Children then share that library, so ACL is one check.
+func sharedChildLibrary(libraries []Library, folderPath string) (Library, bool) {
+	folderPath = NormalizeRelPath(folderPath)
+	if folderPath == "" {
+		return Library{}, false
+	}
+
+	library, ok := MatchLibrary(libraries, folderPath)
+	if !ok {
+		return Library{}, false
+	}
+	for _, other := range libraries {
+		if other.ID == library.ID {
+			continue
+		}
+		for _, root := range other.RootPaths() {
+			if PathWithinRoot(root, folderPath) {
+				return Library{}, false
+			}
+		}
+	}
+
+	return library, true
+}
+
+func childrenInSharedLibrary(
+	children []mediafs.Item,
+	library Library,
+	user auth.PublicUser,
+	grants map[string]LibraryPermissions,
+) []mediafs.Item {
+	if user.Role != auth.RoleAdmin {
+		perms, found := grants[library.ID]
+		if !found || !perms.Read {
+			return []mediafs.Item{}
+		}
+	}
+
+	kept := make([]mediafs.Item, 0, len(children))
+	for _, child := range children {
+		if childBelongsToLibrary(library, child.Path) {
+			kept = append(kept, child)
+		}
+	}
+
+	return kept
+}
+
+func childBelongsToLibrary(library Library, childPath string) bool {
+	for _, root := range library.RootPaths() {
+		if PathWithinRoot(childPath, root) {
+			return true
+		}
+	}
+
+	return false
 }
 
 // ListLibraries returns registered libraries.

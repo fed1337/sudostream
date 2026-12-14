@@ -90,6 +90,20 @@ export const zInternalHttpapiLogoutResponse = z.object({
   endSessionUrl: z.string().optional()
 });
 
+export const zInternalHttpapiMediaBulkDeleteFailure = z.object({
+  error: z.string().optional(),
+  path: z.string().optional()
+});
+
+export const zInternalHttpapiMediaBulkDeleteRequest = z.object({
+  paths: z.array(z.string()).optional()
+});
+
+export const zInternalHttpapiMediaBulkDeleteResponse = z.object({
+  failed: z.array(zInternalHttpapiMediaBulkDeleteFailure).optional(),
+  ok: z.array(z.string()).optional()
+});
+
 export const zInternalHttpapiOAuthErrorResponse = z.object({
   error: z.string().optional(),
   error_description: z.string().optional(),
@@ -109,11 +123,14 @@ export const zInternalHttpapiPatchLibraryRequest = z.object({
 });
 
 export const zInternalHttpapiPatchProviderSettingsRequest = z.object({
+  allowFileWrites: z.boolean().optional(),
   allowOverrideUserMetadata: z.boolean().optional(),
+  dialogWriteTarget: z.string().optional(),
   metadataApplyMode: z.string().optional(),
   metadataProvider: z.string().optional(),
   metadataWriteTarget: z.string().optional(),
   posterProvider: z.string().optional(),
+  remuxAsyncMb: z.int().optional(),
   subtitleLanguages: z.array(z.string()).optional(),
   subtitleProvider: z.string().optional()
 });
@@ -598,13 +615,23 @@ export const zSudoStreamInternalMediafsBreadcrumb = z.object({
   path: z.string().optional()
 });
 
+export const zSudoStreamInternalMediafsFolderStats = z.object({
+  bytes: z.int().optional(),
+  files: z.int().optional(),
+  folders: z.int().optional()
+});
+
 export const zSudoStreamInternalMediafsItem = z.object({
   actions: zSudoStreamInternalMediafsAction.optional(),
+  baseName: z.string().optional(),
   children: z.array(z.lazy((): any => zSudoStreamInternalMediafsItem)).optional(),
   extension: z.string().optional(),
   favorited: z.boolean().optional(),
   isDir: z.boolean().optional(),
+  isSymlink: z.boolean().optional(),
+  kind: z.string().optional(),
   mimeType: z.string().optional(),
+  modifiedAt: z.string().optional(),
   name: z.string().optional(),
   path: z.string().optional(),
   size: z.int().optional(),
@@ -614,6 +641,7 @@ export const zSudoStreamInternalMediafsItem = z.object({
 export const zSudoStreamInternalMediafsBrowseResponse = z.object({
   breadcrumbs: z.array(zSudoStreamInternalMediafsBreadcrumb).optional(),
   folder: zSudoStreamInternalMediafsItem.optional(),
+  folderStats: zSudoStreamInternalMediafsFolderStats.optional(),
   limit: z.int().optional(),
   offset: z.int().optional(),
   path: z.string().optional(),
@@ -633,26 +661,190 @@ export const zInternalHttpapiTrashTreeResponse = z.object({
   path: z.string().optional()
 });
 
+export const zSudoStreamInternalMetadataBulkFailure = z.object({
+  error: z.string().optional(),
+  path: z.string().optional()
+});
+
+export const zSudoStreamInternalMetadataBulkResult = z.object({
+  failed: z.array(zSudoStreamInternalMetadataBulkFailure).optional(),
+  ok: z.array(z.string()).optional()
+});
+
+export const zSudoStreamInternalMetadataExternalIds = z.object({
+  imdb: z.string().optional(),
+  tmdb: z.string().optional(),
+  tvdb: z.string().optional(),
+  tvmaze: z.string().optional()
+});
+
 export const zSudoStreamInternalMetadataFilenameHint = z.object({
   episode: z.int().optional(),
   season: z.int().optional()
 });
 
-export const zSudoStreamInternalMetadataPatchTarget = z.enum(['override', 'file']);
-
-export const zSudoStreamInternalMetadataSearchHit = z.object({
-  librarySlug: z.string().optional(),
-  libraryType: zSudoStreamInternalAccessLibraryType.optional(),
-  path: z.string().optional(),
-  showKey: z.string().optional(),
+export const zSudoStreamInternalMetadataMediaChapter = z.object({
+  end: z.number().optional(),
+  start: z.number().optional(),
   title: z.string().optional()
 });
 
+export const zSudoStreamInternalMetadataMediaStream = z.object({
+  bit_depth: z.int().optional(),
+  channels: z.int().optional(),
+  codec: z.string().optional(),
+  color_primaries: z.string().optional(),
+  color_space: z.string().optional(),
+  color_transfer: z.string().optional(),
+  commentary: z.boolean().optional(),
+  default: z.boolean().optional(),
+  forced: z.boolean().optional(),
+  fps: z.string().optional(),
+  hdr: z.string().optional(),
+  hearing_impaired: z.boolean().optional(),
+  height: z.int().optional(),
+  index: z.int().optional(),
+  language: z.string().optional(),
+  layout: z.string().optional(),
+  pix_fmt: z.string().optional(),
+  profile: z.string().optional(),
+  title: z.string().optional(),
+  type: z.string().optional(),
+  width: z.int().optional()
+});
+
+export const zSudoStreamInternalMetadataPatchTarget = z.enum([
+  'override',
+  'library',
+  'file'
+]);
+
+export const zSudoStreamInternalMetadataPerson = z.object({
+  character: z.string().optional(),
+  job: z.string().optional(),
+  name: z.string().optional(),
+  order: z.int().optional()
+});
+
+export const zSudoStreamInternalMetadataCanonical = z.object({
+  absolute_episode: z.int().optional(),
+  air_date: z.string().optional(),
+  audio_channels: z.int().optional(),
+  audio_codec: z.string().optional(),
+  audio_languages: z.array(z.string()).optional(),
+  bitrate: z.int().optional(),
+  cast: z.array(zSudoStreamInternalMetadataPerson).optional(),
+  chapters: z.array(zSudoStreamInternalMetadataMediaChapter).optional(),
+  collection: z.string().optional(),
+  color_primaries: z.string().optional(),
+  color_space: z.string().optional(),
+  color_transfer: z.string().optional(),
+  comment: z.string().optional(),
+  composer: z.string().optional(),
+  container_start: z.number().optional(),
+  content_rating: z.string().optional(),
+  copyright: z.string().optional(),
+  countries: z.array(z.string()).optional(),
+  crew: z.array(zSudoStreamInternalMetadataPerson).optional(),
+  description: z.string().optional(),
+  duration_seconds: z.number().optional(),
+  ed2k_hash: z.string().optional(),
+  edition: z.string().optional(),
+  episode: z.int().optional(),
+  episode_code: z.string().optional(),
+  episode_end: z.int().optional(),
+  episode_title: z.string().optional(),
+  extra_kind: z.string().optional(),
+  frame_rate: z.string().optional(),
+  genres: z.array(z.string()).optional(),
+  hash_file_size: z.int().optional(),
+  height: z.int().optional(),
+  ids: zSudoStreamInternalMetadataExternalIds.optional(),
+  keywords: z.array(z.string()).optional(),
+  media_kind: z.string().optional(),
+  movie_hash: z.string().optional(),
+  network: z.string().optional(),
+  original_language: z.string().optional(),
+  original_title: z.string().optional(),
+  part: z.int().optional(),
+  part_total: z.int().optional(),
+  pix_fmt: z.string().optional(),
+  recorded_at: z.string().optional(),
+  release_date: z.string().optional(),
+  schema_version: z.int().optional(),
+  season: z.int().optional(),
+  show: z.string().optional(),
+  sort_show: z.string().optional(),
+  sort_title: z.string().optional(),
+  streams: z.array(zSudoStreamInternalMetadataMediaStream).optional(),
+  studios: z.array(z.string()).optional(),
+  synopsis: z.string().optional(),
+  tagline: z.string().optional(),
+  title: z.string().optional(),
+  video_codec: z.string().optional(),
+  video_stream_count: z.int().optional(),
+  width: z.int().optional(),
+  year: z.int().optional()
+});
+
+export const zSudoStreamInternalMetadataSchemaField = z.object({
+  editable: z.boolean().optional(),
+  group: z.string().optional(),
+  key: z.string().optional(),
+  type: z.string().optional(),
+  writable: z.array(z.string()).optional()
+});
+
+export const zSudoStreamInternalMetadataSearchFacetCount = z.object({
+  count: z.int().optional(),
+  value: z.string().optional()
+});
+
+export const zSudoStreamInternalMetadataSearchFacets = z.object({
+  fileType: z.array(zSudoStreamInternalMetadataSearchFacetCount).optional(),
+  hdr: z.array(zSudoStreamInternalMetadataSearchFacetCount).optional(),
+  kind: z.array(zSudoStreamInternalMetadataSearchFacetCount).optional(),
+  library: z.array(zSudoStreamInternalMetadataSearchFacetCount).optional(),
+  libraryType: z.array(zSudoStreamInternalMetadataSearchFacetCount).optional(),
+  subLang: z.array(zSudoStreamInternalMetadataSearchFacetCount).optional()
+});
+
+export const zSudoStreamInternalMetadataSearchHit = z.object({
+  durationSeconds: z.number().optional(),
+  episode: z.int().optional(),
+  fileType: z.string().optional(),
+  kind: z.string().optional(),
+  librarySlug: z.string().optional(),
+  libraryType: zSudoStreamInternalAccessLibraryType.optional(),
+  matchCount: z.int().optional(),
+  matchField: z.string().optional(),
+  matchedTerms: z.array(z.string()).optional(),
+  path: z.string().optional(),
+  posterUrl: z.string().optional(),
+  progressSeconds: z.number().optional(),
+  season: z.int().optional(),
+  showKey: z.string().optional(),
+  snippet: z.string().optional(),
+  title: z.string().optional(),
+  watched: z.boolean().optional(),
+  year: z.int().optional()
+});
+
 export const zInternalHttpapiSearchResponse = z.object({
+  facets: zSudoStreamInternalMetadataSearchFacets.optional(),
   items: z.array(zSudoStreamInternalMetadataSearchHit).optional(),
   limit: z.int().optional(),
   offset: z.int().optional(),
+  suggestion: z.string().optional(),
   total: z.int().optional()
+});
+
+export const zSudoStreamInternalMetadataTrackEdit = z.object({
+  default: z.boolean().optional(),
+  forced: z.boolean().optional(),
+  index: z.int().optional(),
+  language: z.string().optional(),
+  title: z.string().optional()
 });
 
 export const zSudoStreamInternalMetadataVideoFields = z.object({
@@ -661,9 +853,17 @@ export const zSudoStreamInternalMetadataVideoFields = z.object({
   audio_codec: z.string().optional(),
   audio_languages: z.array(z.string()).optional(),
   bitrate: z.int().optional(),
+  cast: z.array(zSudoStreamInternalMetadataPerson).optional(),
+  chapters: z.array(zSudoStreamInternalMetadataMediaChapter).optional(),
+  collection: z.string().optional(),
+  color_primaries: z.string().optional(),
+  color_space: z.string().optional(),
+  color_transfer: z.string().optional(),
   composer: z.string().optional(),
+  container_start: z.number().optional(),
   content_rating: z.string().optional(),
   country: z.string().optional(),
+  crew: z.array(zSudoStreamInternalMetadataPerson).optional(),
   description: z.string().optional(),
   directors: z.array(z.string()).optional(),
   duration_seconds: z.number().optional(),
@@ -678,11 +878,13 @@ export const zSudoStreamInternalMetadataVideoFields = z.object({
   language: z.string().optional(),
   movie_hash: z.string().optional(),
   original_title: z.string().optional(),
+  pix_fmt: z.string().optional(),
   producers: z.array(z.string()).optional(),
   release_date: z.string().optional(),
   season: z.int().optional(),
   show: z.string().optional(),
   sort_title: z.string().optional(),
+  streams: z.array(zSudoStreamInternalMetadataMediaStream).optional(),
   studio: z.string().optional(),
   tags: z.array(z.string()).optional(),
   title: z.string().optional(),
@@ -690,6 +892,7 @@ export const zSudoStreamInternalMetadataVideoFields = z.object({
   tvdb_id: z.string().optional(),
   tvmaze_id: z.string().optional(),
   video_codec: z.string().optional(),
+  video_stream_count: z.int().optional(),
   width: z.int().optional(),
   writers: z.array(z.string()).optional(),
   year: z.int().optional()
@@ -701,13 +904,24 @@ export const zSudoStreamInternalMetadataSourceFields = z.object({
 });
 
 export const zSudoStreamInternalMetadataMetadataResponse = z.object({
+  default_target: zSudoStreamInternalMetadataPatchTarget.optional(),
   display_name: z.string().optional(),
   effective: zSudoStreamInternalMetadataVideoFields.optional(),
+  field_sources: z.record(z.string(), z.string()).optional(),
+  fields: zSudoStreamInternalMetadataCanonical.optional(),
+  file_size: z.int().optional(),
+  file_values: z.record(z.string(), z.unknown()).optional(),
+  file_writable: z.record(z.string(), z.boolean()).optional(),
+  file_writes_allowed: z.boolean().optional(),
   filename_hint: zSudoStreamInternalMetadataFilenameHint.optional(),
+  identity_conflict: z.boolean().optional(),
+  job_id: z.string().optional(),
+  library_only: z.array(z.string()).optional(),
   library_type: zSudoStreamInternalAccessLibraryType.optional(),
   overridden_by: z.string().optional(),
   path: z.string().optional(),
   probed_at: z.string().optional(),
+  raw: z.record(z.string(), z.string()).optional(),
   source: zSudoStreamInternalMetadataSourceFields.optional(),
   uses_metadata_for_display: z.boolean().optional()
 });
@@ -716,7 +930,13 @@ export const zSudoStreamInternalMetadataJsonValue = z.record(z.string(), z.unkno
 
 export const zSudoStreamInternalMetadataPatchRequest = z.object({
   fields: z.record(z.string(), zSudoStreamInternalMetadataJsonValue).optional(),
-  target: zSudoStreamInternalMetadataPatchTarget.optional()
+  target: zSudoStreamInternalMetadataPatchTarget.optional(),
+  tracks: z.array(zSudoStreamInternalMetadataTrackEdit).optional()
+});
+
+export const zInternalHttpapiMetadataBulkRequest = z.object({
+  patch: zSudoStreamInternalMetadataPatchRequest.optional(),
+  paths: z.array(z.string()).optional()
 });
 
 export const zSudoStreamInternalNetworkProbeResult = z.object({
@@ -762,12 +982,15 @@ export const zSudoStreamInternalPlaybackPlayMethod = z.enum([
 ]);
 
 export const zSudoStreamInternalProviderSettings = z.object({
+  allowFileWrites: z.boolean().optional(),
   allowOverrideUserMetadata: z.boolean().optional(),
+  dialogWriteTarget: z.string().optional(),
   libraryId: z.string().optional(),
   metadataApplyMode: z.string().optional(),
   metadataProvider: z.string().optional(),
   metadataWriteTarget: z.string().optional(),
   posterProvider: z.string().optional(),
+  remuxAsyncMb: z.int().optional(),
   subtitleLanguages: z.array(z.string()).optional(),
   subtitleProvider: z.string().optional(),
   updatedAt: z.string().optional()
@@ -1555,7 +1778,13 @@ export const zDeleteApiAuthSessionsByIdResponse = z.void();
 
 export const zGetApiBrowseQuery = z.object({
   limit: z.int().optional(),
-  offset: z.int().optional()
+  offset: z.int().optional(),
+  sort: z.string().optional(),
+  order: z.string().optional(),
+  dirs: z.string().optional(),
+  q: z.string().optional(),
+  kind: z.array(z.string()).optional(),
+  include: z.string().optional()
 });
 
 /**
@@ -1569,7 +1798,13 @@ export const zGetApiBrowseByPathPath = z.object({
 
 export const zGetApiBrowseByPathQuery = z.object({
   limit: z.int().optional(),
-  offset: z.int().optional()
+  offset: z.int().optional(),
+  sort: z.string().optional(),
+  order: z.string().optional(),
+  dirs: z.string().optional(),
+  q: z.string().optional(),
+  kind: z.array(z.string()).optional(),
+  include: z.string().optional()
 });
 
 /**
@@ -1719,6 +1954,16 @@ export const zGetApiMeWatchedQuery = z.object({
  */
 export const zGetApiMeWatchedResponse = zInternalHttpapiHomeItemsResponse;
 
+/**
+ * Paths
+ */
+export const zPostApiMediaDeleteBody = zInternalHttpapiMediaBulkDeleteRequest;
+
+/**
+ * OK
+ */
+export const zPostApiMediaDeleteResponse = zInternalHttpapiMediaBulkDeleteResponse;
+
 export const zDeleteApiMediaByPathPath = z.object({
   path: z.string()
 });
@@ -1731,6 +1976,21 @@ export const zDeleteApiMediaByPathQuery = z.object({
  * No Content
  */
 export const zDeleteApiMediaByPathResponse = z.void();
+
+/**
+ * Paths and patch
+ */
+export const zPostApiMetadataBulkBody = zInternalHttpapiMetadataBulkRequest;
+
+/**
+ * OK
+ */
+export const zPostApiMetadataBulkResponse = zSudoStreamInternalMetadataBulkResult;
+
+/**
+ * OK
+ */
+export const zGetApiMetadataSchemaResponse = z.array(zSudoStreamInternalMetadataSchemaField);
 
 export const zGetApiMetadataByPathPath = z.object({
   path: z.string()
@@ -1754,6 +2014,20 @@ export const zPatchApiMetadataByPathPath = z.object({
  * OK
  */
 export const zPatchApiMetadataByPathResponse = zSudoStreamInternalMetadataMetadataResponse;
+
+/**
+ * Fields and track edits (target is ignored)
+ */
+export const zPostApiMetadataByPathWriteJobBody = zSudoStreamInternalMetadataPatchRequest;
+
+export const zPostApiMetadataByPathWriteJobPath = z.object({
+  path: z.string()
+});
+
+/**
+ * Accepted
+ */
+export const zPostApiMetadataByPathWriteJobResponse = zSudoStreamInternalMetadataMetadataResponse;
 
 export const zPostApiOauthTokenBody = z.record(z.string(), z.unknown());
 
@@ -1824,13 +2098,53 @@ export const zGetApiProviderSubtitleByPathResponse = z.string();
 export const zGetApiSearchQuery = z.object({
   q: z.string(),
   limit: z.int().optional(),
-  offset: z.int().optional()
+  offset: z.int().optional(),
+  kind: z.string().optional(),
+  sort: z.string().optional(),
+  library: z.array(z.string()).optional(),
+  libraryType: z.string().optional(),
+  fileType: z.array(z.string()).optional(),
+  yearFrom: z.int().optional(),
+  yearTo: z.int().optional(),
+  show: z.string().optional(),
+  genre: z.array(z.string()).optional(),
+  resolution: z.array(z.string()).optional(),
+  codec: z.array(z.string()).optional(),
+  audioLang: z.array(z.string()).optional(),
+  subLang: z.array(z.string()).optional(),
+  hdr: z.array(z.string()).optional(),
+  duration: z.string().optional(),
+  added: z.string().optional(),
+  person: z.array(z.string()).optional(),
+  role: z.string().optional(),
+  collection: z.array(z.string()).optional(),
+  network: z.array(z.string()).optional(),
+  studio: z.array(z.string()).optional(),
+  country: z.array(z.string()).optional(),
+  rating: z.array(z.string()).optional(),
+  recordedFrom: z.string().optional(),
+  recordedTo: z.string().optional(),
+  device: z.array(z.string()).optional(),
+  meta: z.array(z.string()).optional(),
+  sizeMin: z.int().optional(),
+  sizeMax: z.int().optional(),
+  watch: z.string().optional(),
+  favorite: z.boolean().optional()
 });
 
 /**
  * OK
  */
 export const zGetApiSearchResponse = zInternalHttpapiSearchResponse;
+
+export const zGetApiSearchSuggestQuery = z.object({
+  q: z.string()
+});
+
+/**
+ * OK
+ */
+export const zGetApiSearchSuggestResponse = zInternalHttpapiSearchResponse;
 
 export const zGetApiStreamByPathPath = z.object({
   path: z.string()

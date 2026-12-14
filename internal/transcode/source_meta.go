@@ -201,6 +201,12 @@ func ProbeAndPublish(ctx context.Context, outDir, mediaPath string) (SourceMeta,
 		return SourceMeta{}, err
 	}
 
+	return PublishSource(ctx, outDir, mediaPath, source)
+}
+
+// PublishSource writes the HLS timeline from a probe that was already stored.
+// It does not run ffprobe. Keyframe refinement still scans packets later.
+func PublishSource(ctx context.Context, outDir, mediaPath string, source SourceInfo) (SourceMeta, error) {
 	meta := sourceMetaFromProbe(source, PacketIndex{})
 	if len(meta.Segments) == 0 {
 		return SourceMeta{}, fmt.Errorf(
@@ -210,7 +216,7 @@ func ProbeAndPublish(ctx context.Context, outDir, mediaPath string) (SourceMeta,
 		)
 	}
 
-	err = WriteSourceMeta(outDir, meta)
+	err := WriteSourceMeta(outDir, meta)
 	if err != nil {
 		return SourceMeta{}, err
 	}

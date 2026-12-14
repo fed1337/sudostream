@@ -103,8 +103,9 @@ func TestFileTagUpdates_MapsEditableFields(t *testing.T) {
 				fieldEpisodeTitle:  episodeTitle,
 				fieldShow:          show,
 				"season_number":    "2",
-				"episode_id":       "5",
+				"episode_sort":     "5",
 				"year":             "2020",
+				"date":             releaseDate,
 				fieldReleaseDate:   releaseDate,
 				fieldDescription:   description,
 				"genre":            "Sci-Fi, Drama",
@@ -130,6 +131,22 @@ func TestFileTagUpdates_MapsEditableFields(t *testing.T) {
 			}
 		},
 	)
+}
+
+func TestFileTagUpdates_YearWritesDateTag(t *testing.T) {
+	t.Parallel()
+
+	allure.Test(t, "year patch also writes the mp4 date tag", func(a *allure.Context) {
+		t := a.T()
+		year := 2011
+		tags := fileTagUpdates(
+			map[string]*jsonValue{fieldYear: {raw: "2011"}},
+			VideoFields{Year: &year},
+		)
+		if tags["year"] != "2011" || tags["date"] != "2011" {
+			t.Fatalf("year tags: %#v", tags)
+		}
+	})
 }
 
 func TestFileTagUpdates_ClearsNilIntFields(t *testing.T) {
@@ -286,4 +303,76 @@ func TestWriteFileTags_Integration(t *testing.T) {
 			t.Fatal("expected rewritten source file")
 		}
 	})
+}
+
+func TestWriteFileTags_MP4KeepsDateAndEpisodeDropsActors(t *testing.T) {
+	t.Parallel()
+
+	allure.Test(
+		t,
+		"mp4 remux keeps date and episode number and drops actors",
+		func(a *allure.Context) {
+			t := a.T()
+			_, ffmpegErr := exec.LookPath("ffmpeg")
+			_, probeErr := exec.LookPath("ffprobe")
+			if ffmpegErr != nil || probeErr != nil {
+				t.Skip("ffmpeg and ffprobe are required")
+			}
+
+			dir := t.TempDir()
+			source := filepath.Join(dir, "clip.mp4")
+			//nolint:gosec // test fixture under t.TempDir()
+			cmd := exec.CommandContext(
+				context.Background(),
+				"ffmpeg",
+				"-v", "error",
+				"-f", "lavfi",
+				"-i", "color=c=black:s=64x64:d=0.2",
+				"-c:v", "libx264",
+				"-pix_fmt", "yuv420p",
+				"-y", source,
+			)
+			err := cmd.Run()
+			if err != nil {
+				t.Fatalf("create test video: %v", err)
+			}
+
+			year := 2011
+			episode := 5
+			title := "MP4 Title"
+			fields := VideoFields{
+				Title:   &title,
+				Year:    &year,
+				Episode: &episode,
+				Actors:  []string{"Actor One"},
+			}
+			tags := fileTagUpdates(map[string]*jsonValue{
+				fieldTitle:   {raw: title},
+				fieldYear:    {raw: "2011"},
+				fieldEpisode: {raw: "5"},
+				fieldActors:  {raw: []any{"Actor One"}},
+			}, fields)
+			err = WriteFileTags(context.Background(), source, tags)
+			if err != nil {
+				t.Fatalf("WriteFileTags: %v", err)
+			}
+
+			probed, err := ProbePath(source)
+			if err != nil {
+				t.Fatalf("probe: %v", err)
+			}
+			if probed.Title == nil || *probed.Title != title {
+				t.Fatalf("title: %#v", probed.Title)
+			}
+			if probed.Year == nil || *probed.Year != year {
+				t.Fatalf("year: %#v", probed.Year)
+			}
+			if probed.Episode == nil || *probed.Episode != episode {
+				t.Fatalf("episode: %#v", probed.Episode)
+			}
+			if len(probed.Actors) != 0 {
+				t.Fatalf("mp4 should drop actors, got %#v", probed.Actors)
+			}
+		},
+	)
 }

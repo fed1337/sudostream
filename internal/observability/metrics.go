@@ -51,6 +51,48 @@ var (
 		},
 	)
 
+	searchRequestsTotal = promauto.NewCounter(
+		prometheus.CounterOpts{
+			Name: "sudostream_search_requests_total",
+			Help: "Search requests that ran a query.",
+		},
+	)
+	searchDurationSeconds = promauto.NewHistogram(
+		prometheus.HistogramOpts{
+			Name:    "sudostream_search_duration_seconds",
+			Help:    "Search request duration in seconds.",
+			Buckets: prometheus.DefBuckets,
+		},
+	)
+
+	browseRequestsTotal = promauto.NewCounter(
+		prometheus.CounterOpts{
+			Name: "sudostream_browse_requests_total",
+			Help: "Folder browse requests that returned a listing.",
+		},
+	)
+	browseDurationSeconds = promauto.NewHistogram(
+		prometheus.HistogramOpts{
+			Name:    "sudostream_browse_duration_seconds",
+			Help:    "Folder browse handler duration in seconds.",
+			Buckets: prometheus.DefBuckets,
+		},
+	)
+	browseListingEntries = promauto.NewHistogram(
+		prometheus.HistogramOpts{
+			Name:    "sudostream_browse_listing_entries",
+			Help:    "Filtered entry count per folder browse (before paging).",
+			Buckets: []float64{1, 10, 50, 100, 250, 500, 1000, 2500, 5000, 10000},
+		},
+	)
+	mediaBulkDeletePathsTotal = promauto.NewCounterVec(
+		prometheus.CounterOpts{
+			Name: "sudostream_media_bulk_delete_paths_total",
+			Help: "Paths processed by POST /api/media/delete.",
+		},
+		[]string{metricLabelResult},
+	)
+
 	videoPlayerOpensTotal = promauto.NewCounterVec(
 		prometheus.CounterOpts{
 			Name: "video_player_opens_total",
@@ -113,6 +155,34 @@ var (
 			Help:    "ffprobe latency during metadata indexing.",
 			Buckets: prometheus.DefBuckets,
 		},
+	)
+	metadataRemapFilesTotal = promauto.NewCounter(
+		prometheus.CounterOpts{
+			Name: "metadata_remap_files_total",
+			Help: "Container metadata rows rebuilt from stored raw tags.",
+		},
+	)
+	metadataRemapDuration = promauto.NewHistogram(
+		prometheus.HistogramOpts{
+			Name:    "metadata_remap_duration_seconds",
+			Help:    "Time to remap one library from stored raw tags.",
+			Buckets: prometheus.DefBuckets,
+		},
+	)
+	metadataFileWritesTotal = promauto.NewCounterVec(
+		prometheus.CounterOpts{
+			Name: "metadata_file_writes_total",
+			Help: "Metadata writes into media files by writer (ffmpeg, mkvpropedit), mode (inline, job), and result.",
+		},
+		[]string{"writer", "mode", metricLabelResult},
+	)
+	metadataFileWriteDuration = promauto.NewHistogramVec(
+		prometheus.HistogramOpts{
+			Name:    "metadata_file_write_duration_seconds",
+			Help:    "Time to write metadata into one media file, re-probe included.",
+			Buckets: []float64{0.1, 0.5, 1, 5, 15, 60, 300, 1200},
+		},
+		[]string{"writer", "mode"},
 	)
 	metadataIndexFilesTotal = promauto.NewCounterVec(
 		prometheus.CounterOpts{
@@ -440,10 +510,49 @@ func AddPlaybackStreamBytes(method, client string, n int64) {
 	playbackStreamBytesTotal.WithLabelValues(labelOrUnknown(method), labelOrUnknown(client)).Add(float64(n))
 }
 
+// RecordSearch records one search that ran a query.
+func RecordSearch(duration time.Duration) {
+	searchRequestsTotal.Inc()
+	searchDurationSeconds.Observe(duration.Seconds())
+}
+
+// RecordBrowse records one successful folder listing after sort/filter.
+func RecordBrowse(duration time.Duration, entries int) {
+	browseRequestsTotal.Inc()
+	browseDurationSeconds.Observe(duration.Seconds())
+	if entries > 0 {
+		browseListingEntries.Observe(float64(entries))
+	}
+}
+
+// RecordMediaBulkDeletePaths records bulk delete outcomes by path count.
+func RecordMediaBulkDeletePaths(ok, failed int) {
+	if ok > 0 {
+		mediaBulkDeletePathsTotal.WithLabelValues("ok").Add(float64(ok))
+	}
+	if failed > 0 {
+		mediaBulkDeletePathsTotal.WithLabelValues("failed").Add(float64(failed))
+	}
+}
+
 // RecordMetadataProbe records probe count and duration.
 func RecordMetadataProbe(status string, duration time.Duration) {
 	metadataProbeTotal.WithLabelValues(labelOrUnknown(status)).Inc()
 	metadataProbeDuration.Observe(duration.Seconds())
+}
+
+// RecordMetadataFileWrite records one metadata write into a media file.
+func RecordMetadataFileWrite(writer, mode, result string, duration time.Duration) {
+	metadataFileWritesTotal.WithLabelValues(writer, mode, labelOrUnknown(result)).Inc()
+	metadataFileWriteDuration.WithLabelValues(writer, mode).Observe(duration.Seconds())
+}
+
+// RecordMetadataRemap records one metadata.remap library run.
+func RecordMetadataRemap(files int, duration time.Duration) {
+	if files > 0 {
+		metadataRemapFilesTotal.Add(float64(files))
+	}
+	metadataRemapDuration.Observe(duration.Seconds())
 }
 
 // RecordMetadataIndexFile increments indexed file counter for a library slug.

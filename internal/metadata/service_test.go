@@ -62,9 +62,17 @@ func (m *memoryRepository) UpdateOverride(
 	row := m.rows[key]
 	row.LibraryID = libraryID
 	row.RelPath = relPath
-	row.Override = override
 	row.OverrideAt = &updatedAt
-	row.OverriddenBy = &overriddenBy
+	if strings.HasPrefix(overriddenBy, overriddenByProviderPrefix) {
+		row.Provider = override.VideoFields
+		row.ProviderKey = overriddenBy
+		if row.OverriddenBy == nil || !strings.HasPrefix(*row.OverriddenBy, overriddenByUserPrefix) {
+			row.OverriddenBy = &overriddenBy
+		}
+	} else {
+		row.Override = override
+		row.OverriddenBy = &overriddenBy
+	}
 	m.rows[key] = row
 
 	return nil
@@ -87,6 +95,8 @@ func (m *memoryRepository) UpsertOriginal(
 	row.LibraryID = libraryID
 	row.RelPath = relPath
 	row.Original = original
+	row.ContainerRaw = original.ProbeRaw
+	row.Scheme = original.ProbeScheme
 	row.FileMtime = &fileMtime
 	row.FileSize = &fileSize
 	row.ProbedAt = &probedAt
@@ -148,30 +158,24 @@ func (m *memoryRepository) isTrashed(libraryID, relPath string) bool {
 
 func (m *memoryRepository) Search(
 	_ context.Context,
-	libraryIDs []string,
-	tokens []string,
-	_ string,
-	limit, offset int,
-) ([]SearchRow, int, error) {
-	allowed := make(map[string]struct{}, len(libraryIDs))
-	for _, libraryID := range libraryIDs {
+	query SearchQuery,
+) ([]SearchMatch, error) {
+	allowed := make(map[string]struct{}, len(query.LibraryIDs))
+	for _, libraryID := range query.LibraryIDs {
 		allowed[libraryID] = struct{}{}
 	}
 
-	matches := make([]SearchRow, 0)
+	matches := make([]SearchMatch, 0)
 	for _, row := range m.rows {
 		if _, ok := allowed[row.LibraryID]; !ok {
 			continue
 		}
-		if row.RelPath == ".trash" || strings.HasPrefix(row.RelPath, ".trash/") {
-			continue
-		}
-		if m.isTrashed(row.LibraryID, row.RelPath) {
+		if access.IsHiddenRelPath(row.RelPath) || m.isTrashed(row.LibraryID, row.RelPath) {
 			continue
 		}
 
 		document := BuildSearchDocument(row.RelPath, row.Original, row.Override.VideoFields)
-		if !documentHasAllTokens(document, tokens) {
+		if !documentHasAllTokens(document, query.Tokens) {
 			continue
 		}
 
@@ -181,24 +185,33 @@ func (m *memoryRepository) Search(
 			row.Original,
 			row.Override,
 		)
-		matches = append(matches, SearchRow{
-			LibraryID: row.LibraryID,
-			RelPath:   row.RelPath,
-			Title:     denorm.DisplayName,
-			ShowKey:   denorm.ShowKey,
-		})
+		index := BuildSearchIndex(
+			access.LibraryTypeSeries,
+			row.RelPath,
+			row.Original,
+			row.Override.VideoFields,
+		)
+		match := SearchMatch{
+			LibraryID:    row.LibraryID,
+			RelPath:      row.RelPath,
+			DisplayName:  denorm.DisplayName,
+			ShowTitle:    denorm.SortTitle,
+			ShowKey:      denorm.ShowKey,
+			SearchKind:   index.Kind,
+			SearchTitle:  index.Title,
+			Score:        1,
+			Year:         denorm.Year,
+			Season:       denorm.Season,
+			Episode:      denorm.Episode,
+			EpisodeTitle: denorm.EpisodeTitle,
+		}
+		if episodeField(query.Tokens, denorm.EpisodeTitle) == SearchFieldEpisodeTitle {
+			match.EpisodeScore = 0.4
+		}
+		matches = append(matches, match)
 	}
 
-	total := len(matches)
-	if offset > total {
-		return nil, total, nil
-	}
-	end := min(offset+limit, total)
-	if limit <= 0 {
-		end = total
-	}
-
-	return matches[offset:end], total, nil
+	return matches, nil
 }
 
 func (m *memoryRepository) ListActiveIndexedPaths(
@@ -464,24 +477,25 @@ func TestService_Search_SceneReleaseFilename(t *testing.T) {
 			}}
 			svc := NewService(nil, seriesCatalog(), repo, nil)
 
-			hits, total, err := svc.Search(
+			page, err := svc.Search(
 				context.Background(),
-				[]string{testLibraryID},
-				"friends",
-				28,
-				0,
+				seriesCatalog().libraries,
+				SearchOptions{Query: "friends", Limit: 28},
 			)
 			if err != nil {
 				t.Fatalf("search: %v", err)
 			}
-			if total != 1 || len(hits) != 1 {
-				t.Fatalf("hits=%d total=%d", len(hits), total)
+			if page.Total != 1 || len(page.Hits) != 1 {
+				t.Fatalf("hits=%d total=%d", len(page.Hits), page.Total)
 			}
-			if hits[0].Path != relPath {
-				t.Fatalf("path=%q", hits[0].Path)
+			if page.Hits[0].Path != relPath {
+				t.Fatalf("path=%q", page.Hits[0].Path)
 			}
-			if hits[0].ShowKey == "" {
+			if page.Hits[0].ShowKey == "" {
 				t.Fatal("expected series showKey")
+			}
+			if page.Hits[0].Kind != SearchHitSeries {
+				t.Fatalf("kind=%q", page.Hits[0].Kind)
 			}
 		},
 	)
@@ -563,6 +577,58 @@ func TestService_GetAndPatchOverride(t *testing.T) {
 			}
 		},
 	)
+}
+
+func TestService_PatchMany(t *testing.T) {
+	t.Parallel()
+
+	allure.Test(t, "bulk patch applies an override and rejects an empty list", func(a *allure.Context) {
+		t := a.T()
+		title := "Embedded"
+		repo := &memoryRepository{rows: map[string]Row{
+			"lib-1|series/Demo/S01E01.mkv": {
+				LibraryID: testLibraryID,
+				RelPath:   "series/Demo/S01E01.mkv",
+				Original:  VideoFields{Title: &title},
+			},
+		}}
+		service := &Service{
+			access: &memoryAccess{
+				libraries: []access.Library{{
+					ID: testLibraryID, RelPath: testLibrarySlug, Type: access.LibraryTypeSeries,
+				}},
+			},
+			store: repo,
+		}
+
+		_, err := service.PatchMany(context.Background(), nil, PatchRequest{Target: PatchTargetOverride}, "user-1")
+		if !errors.Is(err, ErrInvalidPatchValue) {
+			t.Fatalf("empty list: %v", err)
+		}
+
+		var missing *Service
+		_, err = missing.PatchMany(context.Background(), []string{"series/a.mkv"}, PatchRequest{Target: PatchTargetOverride}, "user-1")
+		if !errors.Is(err, ErrServiceUnavailable) {
+			t.Fatalf("nil service: %v", err)
+		}
+
+		result, err := service.PatchMany(context.Background(), []string{
+			"series/Demo/S01E01.mkv",
+			"notes.txt",
+		}, PatchRequest{
+			Target: PatchTargetOverride,
+			Fields: map[string]*jsonValue{fieldTitle: {raw: "Bulk"}},
+		}, "user-1")
+		if err != nil {
+			t.Fatalf("patch many: %v", err)
+		}
+		if len(result.OK) != 1 || result.OK[0] != "series/Demo/S01E01.mkv" {
+			t.Fatalf("ok=%v", result.OK)
+		}
+		if len(result.Failed) != 1 || result.Failed[0].Error != "invalid path" {
+			t.Fatalf("failed=%v", result.Failed)
+		}
+	})
 }
 
 func TestService_PatchFileTargetRejected(t *testing.T) {
@@ -689,6 +755,33 @@ func TestService_GetMissingRowReturnsHeuristicResponse(t *testing.T) {
 	)
 }
 
+func TestService_PatchLibraryTarget(t *testing.T) {
+	t.Parallel()
+
+	allure.Test(t, "library patch target writes the user title", func(a *allure.Context) {
+		t := a.T()
+		service := newSeriesService()
+		const title = "Batman"
+
+		patched, err := service.Patch(context.Background(), "series/Demo/S01E01.mkv", PatchRequest{
+			Target: PatchTargetLibrary,
+			Fields: map[string]*jsonValue{fieldTitle: {raw: title}},
+		}, "user-1")
+		if err != nil {
+			t.Fatalf("patch metadata: %v", err)
+		}
+		if patched.Effective.Title == nil || *patched.Effective.Title != title {
+			t.Fatalf("expected library title, got %#v", patched.Effective.Title)
+		}
+		if patched.FieldSources["title"] != SourceUser {
+			t.Fatalf("expected user source, got %#v", patched.FieldSources)
+		}
+		if len(patched.FileWritable) == 0 {
+			t.Fatal("expected a writable key set")
+		}
+	})
+}
+
 func TestService_PatchRejectsInvalidTargets(t *testing.T) {
 	t.Parallel()
 
@@ -813,7 +906,7 @@ func newSeriesServiceWithMedia(t *testing.T) (*Service, string) {
 		t.Fatalf("mkdir: %v", err)
 	}
 
-	mediaPath := filepath.Join(mediaDir, "S01E01.mkv")
+	mediaPath := filepath.Join(mediaDir, "S01E01.mp4")
 	err = os.WriteFile(mediaPath, testWebMHeader, 0o600)
 	if err != nil {
 		t.Fatalf("write fixture: %v", err)
@@ -828,7 +921,7 @@ func newSeriesServiceWithMedia(t *testing.T) (*Service, string) {
 		media:  media,
 		access: seriesCatalog(),
 		store:  &memoryRepository{rows: map[string]Row{}},
-	}, testLibrarySlug + "/Demo/S01E01.mkv"
+	}, testLibrarySlug + "/Demo/S01E01.mp4"
 }
 
 const testFilePatchTitle = "File Title"
@@ -877,6 +970,77 @@ func TestService_PatchFileTarget_HappyPath(t *testing.T) {
 					"expected override title cleared after file write, got %#v",
 					patched.Source.Override.Title,
 				)
+			}
+			if len(patched.LibraryOnly) != 0 {
+				t.Fatalf("expected no library-only keys, got %#v", patched.LibraryOnly)
+			}
+		},
+	)
+}
+
+func TestService_PatchFileTarget_KeepsDroppedContainerTags(t *testing.T) {
+	t.Parallel()
+
+	allure.Test(
+		t,
+		"file write keeps override when the container drops tags",
+		func(a *allure.Context) {
+			t := a.T()
+			service, relPath := newSeriesServiceWithMedia(t)
+			studio := "Keep Studio"
+			_, err := service.Patch(context.Background(), relPath, PatchRequest{
+				Target: PatchTargetOverride,
+				Fields: map[string]*jsonValue{fieldStudio: {raw: studio}},
+			}, "user-1")
+			if err != nil {
+				t.Fatalf("seed override: %v", err)
+			}
+
+			title := testFilePatchTitle
+			actor := "Matt LeBlanc"
+			var written map[string]string
+			service.writeTags = func(_ context.Context, _ string, tags map[string]string) error {
+				written = tags
+
+				return nil
+			}
+			service.probe = func(context.Context, string) (VideoFields, error) {
+				return VideoFields{Title: &title}, nil
+			}
+
+			patched, err := service.Patch(context.Background(), relPath, PatchRequest{
+				Target: PatchTargetFile,
+				Fields: map[string]*jsonValue{
+					fieldTitle:  {raw: title},
+					fieldActors: {raw: []any{actor}},
+				},
+			}, "user-1")
+			if err != nil {
+				t.Fatalf("patch file: %v", err)
+			}
+			if written["title"] != title || written["actor"] != actor {
+				t.Fatalf("tags sent to the file: %#v", written)
+			}
+			if patched.Source.Original.Title == nil || *patched.Source.Original.Title != title {
+				t.Fatalf("original title: %#v", patched.Source.Original.Title)
+			}
+			if patched.Source.Override.Title != nil {
+				t.Fatalf("round-tripped title should leave the override, got %#v", patched.Source.Override.Title)
+			}
+			if len(patched.Source.Override.Actors) != 1 || patched.Source.Override.Actors[0] != actor {
+				t.Fatalf("dropped actors should stay in the override, got %#v", patched.Source.Override.Actors)
+			}
+			if patched.Source.Override.Studio == nil || *patched.Source.Override.Studio != studio {
+				t.Fatalf("unpatched override studio: %#v", patched.Source.Override.Studio)
+			}
+			if len(patched.LibraryOnly) != 1 || patched.LibraryOnly[0] != fieldActors {
+				t.Fatalf("library_only: %#v", patched.LibraryOnly)
+			}
+			if patched.Effective.Title == nil || *patched.Effective.Title != title {
+				t.Fatalf("effective title: %#v", patched.Effective.Title)
+			}
+			if len(patched.Effective.Actors) != 1 || patched.Effective.Actors[0] != actor {
+				t.Fatalf("effective actors: %#v", patched.Effective.Actors)
 			}
 		},
 	)

@@ -29,6 +29,7 @@ import (
 	"sudoStream/internal/email"
 	"sudoStream/internal/observability"
 	"time"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"golang.org/x/crypto/bcrypt"
@@ -263,8 +264,7 @@ func (s *Service) Login(
 		return LoginOutcome{}, inviteErr
 	}
 
-	err = bcrypt.CompareHashAndPassword([]byte(hash), []byte(password))
-	if err != nil {
+	if !hashMatchesPassword(hash, password) {
 		observability.RecordAuthLoginAttempt("invalid_credentials")
 
 		return LoginOutcome{}, ErrInvalidCredentials
@@ -498,8 +498,30 @@ func (s *Service) SeedAdmin(ctx context.Context, email, password string) error {
 	return nil
 }
 
+// MinPasswordLength is the minimum password size in characters.
+// Spaces count and are not removed.
+const MinPasswordLength = 8
+
+func passwordTooShort(password string) bool {
+	return utf8.RuneCountInString(password) < MinPasswordLength
+}
+
+func validatePassword(password string) error {
+	if passwordTooShort(password) {
+		return ErrPasswordTooShort
+	}
+
+	return nil
+}
+
 // HashPassword hashes a plaintext password with bcrypt.
+// Passwords shorter than MinPasswordLength are rejected. Spaces are preserved.
 func HashPassword(password string) (string, error) {
+	err := validatePassword(password)
+	if err != nil {
+		return "", err
+	}
+
 	hash, err := bcrypt.GenerateFromPassword([]byte(password), effectiveBcryptCost())
 	if err != nil {
 		return "", fmt.Errorf("bcrypt hash: %w", err)

@@ -16,9 +16,10 @@ var (
 	errPurgerUnavailable    = errors.New("cache purger unavailable")
 	errProvidersUnavailable = errors.New("provider settings service unavailable")
 	errSkipIntroUnavailable = errors.New("skip intro detector unavailable")
+	errRemapUnavailable     = errors.New("metadata remap unavailable")
 )
 
-func (s *Service) runAction(
+func (s *Service) runAction( //nolint:cyclop // one branch per maintenance action
 	ctx context.Context,
 	action, libraryID string,
 ) (map[string]any, error) {
@@ -27,6 +28,8 @@ func (s *Service) runAction(
 		return s.runLibrariesScan(ctx)
 	case ActionMetadataScan:
 		return s.runMetadataScan(ctx, libraryID)
+	case ActionMetadataRemap:
+		return s.runMetadataRemap(ctx, libraryID)
 	case ActionThumbnailsWarm:
 		return s.runThumbnailsWarm(ctx, libraryID)
 	case ActionPlaybackCachePurge:
@@ -78,6 +81,24 @@ func (s *Service) runMetadataScan(ctx context.Context, libraryID string) (map[st
 	}
 
 	return map[string]any{"filesIndexed": files}, nil
+}
+
+func (s *Service) runMetadataRemap(ctx context.Context, libraryID string) (map[string]any, error) {
+	if s.deps.Remap == nil || s.deps.Access == nil {
+		return nil, errRemapUnavailable
+	}
+
+	library, err := s.deps.Access.GetLibrary(ctx, libraryID)
+	if err != nil {
+		return nil, fmt.Errorf("get library: %w", err)
+	}
+
+	files, err := s.deps.Remap.RemapLibrary(ctx, library)
+	if err != nil {
+		return map[string]any{"filesRemapped": files}, fmt.Errorf("remap library: %w", err)
+	}
+
+	return map[string]any{"filesRemapped": files}, nil
 }
 
 func (s *Service) runThumbnailsWarm(ctx context.Context, libraryID string) (map[string]any, error) {

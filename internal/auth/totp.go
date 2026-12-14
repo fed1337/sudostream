@@ -119,8 +119,7 @@ func (s *Service) DisableTwoFactor(
 		return ErrInvalidCredentials
 	}
 
-	err = bcrypt.CompareHashAndPassword([]byte(hash), []byte(password))
-	if err != nil {
+	if !hashMatchesPassword(hash, password) {
 		return ErrInvalidCredentials
 	}
 
@@ -269,8 +268,7 @@ func (s *Service) LoginWithTOTP(
 		return LoginOutcome{}, ErrUserDisabled
 	}
 
-	err = bcrypt.CompareHashAndPassword([]byte(hash), []byte(password))
-	if err != nil {
+	if !hashMatchesPassword(hash, password) {
 		observability.RecordAuthLoginAttempt("invalid_credentials")
 
 		return LoginOutcome{}, ErrInvalidCredentials

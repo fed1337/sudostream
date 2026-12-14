@@ -595,3 +595,127 @@ export function ProviderTaskCard({
     </Card>
   );
 }
+
+export type LibraryFileWritesValues = {
+  dialogWriteTarget: string;
+  allowFileWrites: boolean;
+  remuxAsyncMb: number;
+};
+
+type LibraryFileWritesCardProps = {
+  dialogWriteTarget: string;
+  allowFileWrites: boolean;
+  remuxAsyncMb: number;
+  saving: boolean;
+  saveError?: string | null;
+  onSave: (values: LibraryFileWritesValues) => void;
+};
+
+export function LibraryFileWritesCard({
+  dialogWriteTarget,
+  allowFileWrites,
+  remuxAsyncMb,
+  saving,
+  saveError,
+  onSave,
+}: LibraryFileWritesCardProps) {
+  const { t } = useTranslation();
+  const allowWritesId = "library-allow-file-writes";
+
+  const schema = useMemo(
+    () =>
+      z.object({
+        dialogWriteTarget: z.string().refine((value) => value === "db" || value === "file"),
+        allowFileWrites: z.boolean(),
+        remuxAsyncMb: z.number().int().min(0),
+      }),
+    [],
+  );
+
+  const form = useForm<LibraryFileWritesValues>({
+    resolver: zodResolver(schema),
+    defaultValues: { dialogWriteTarget, allowFileWrites, remuxAsyncMb },
+  });
+
+  useEffect(() => {
+    form.reset({ dialogWriteTarget, allowFileWrites, remuxAsyncMb });
+  }, [dialogWriteTarget, allowFileWrites, remuxAsyncMb, form]);
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className={LIBRARY_CARD_TITLE_CLASS}>{t("admin.fileWritesTitle")}</CardTitle>
+        <CardDescription>{t("admin.fileWritesDescription")}</CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-4">
+        <form
+          className="flex flex-col gap-4"
+          onSubmit={form.handleSubmit((values) => {
+            onSave(values);
+          })}
+        >
+          <FieldGroup>
+            <Field>
+              <FieldLabel>{t("admin.dialogWriteTarget")}</FieldLabel>
+              <Controller
+                control={form.control}
+                name="dialogWriteTarget"
+                render={({ field }) => (
+                  <Select value={field.value} onValueChange={field.onChange}>
+                    <SelectTrigger className="w-48">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="db">{t("admin.providersWriteTargetDb")}</SelectItem>
+                      <SelectItem value="file">{t("admin.providersWriteTargetFile")}</SelectItem>
+                    </SelectContent>
+                  </Select>
+                )}
+              />
+              <FieldDescription>{t("admin.dialogWriteTargetHelp")}</FieldDescription>
+            </Field>
+            <Field>
+              <div className="flex items-center gap-2">
+                <Controller
+                  control={form.control}
+                  name="allowFileWrites"
+                  render={({ field }) => (
+                    <Switch
+                      id={allowWritesId}
+                      checked={field.value}
+                      onCheckedChange={field.onChange}
+                    />
+                  )}
+                />
+                <FieldLabel htmlFor={allowWritesId}>{t("admin.allowFileWrites")}</FieldLabel>
+              </div>
+              <FieldDescription>{t("admin.allowFileWritesHelp")}</FieldDescription>
+            </Field>
+            <Field data-invalid={Boolean(form.formState.errors.remuxAsyncMb)}>
+              <FieldLabel htmlFor="remux-async-mb">{t("admin.remuxAsyncMb")}</FieldLabel>
+              <Input
+                id="remux-async-mb"
+                type="number"
+                min={0}
+                aria-invalid={Boolean(form.formState.errors.remuxAsyncMb)}
+                {...form.register("remuxAsyncMb", { valueAsNumber: true })}
+              />
+              <FieldDescription>{t("admin.remuxAsyncMbHelp")}</FieldDescription>
+              <FieldError errors={[form.formState.errors.remuxAsyncMb]} />
+            </Field>
+          </FieldGroup>
+          {saveError ? (
+            <Alert variant="destructive">
+              <AlertTitle>{t("common.error")}</AlertTitle>
+              <AlertDescription>{saveError}</AlertDescription>
+            </Alert>
+          ) : null}
+          <Button className="w-fit" type="submit" disabled={saving}>
+            {saving ? <Spinner data-icon="inline-start" /> : null}
+            {t("admin.saveFileWrites")}
+          </Button>
+        </form>
+      </CardContent>
+    </Card>
+  );
+}

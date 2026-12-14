@@ -394,6 +394,51 @@ export const internal_httpapi_MeResponseSchema = {
   type: 'object'
 } as const;
 
+export const internal_httpapi_MediaBulkDeleteFailureSchema = {
+  properties: {
+    error: {
+      type: 'string'
+    },
+    path: {
+      type: 'string'
+    }
+  },
+  type: 'object'
+} as const;
+
+export const internal_httpapi_MediaBulkDeleteRequestSchema = {
+  properties: {
+    paths: {
+      items: {
+        type: 'string'
+      },
+      type: 'array',
+      uniqueItems: false
+    }
+  },
+  type: 'object'
+} as const;
+
+export const internal_httpapi_MediaBulkDeleteResponseSchema = {
+  properties: {
+    failed: {
+      items: {
+        $ref: '#/components/schemas/internal_httpapi.MediaBulkDeleteFailure'
+      },
+      type: 'array',
+      uniqueItems: false
+    },
+    ok: {
+      items: {
+        type: 'string'
+      },
+      type: 'array',
+      uniqueItems: false
+    }
+  },
+  type: 'object'
+} as const;
+
 export const internal_httpapi_OAuthErrorResponseSchema = {
   properties: {
     error: {
@@ -483,8 +528,15 @@ export const internal_httpapi_PatchPlaybackPreferencesRequestSchema = {
 
 export const internal_httpapi_PatchProviderSettingsRequestSchema = {
   properties: {
+    allowFileWrites: {
+      type: 'boolean'
+    },
     allowOverrideUserMetadata: {
       type: 'boolean'
+    },
+    dialogWriteTarget: {
+      description: 'Omitted metadata write fields keep their stored values.',
+      type: 'string'
     },
     metadataApplyMode: {
       type: 'string'
@@ -497,6 +549,9 @@ export const internal_httpapi_PatchProviderSettingsRequestSchema = {
     },
     posterProvider: {
       type: 'string'
+    },
+    remuxAsyncMb: {
+      type: 'integer'
     },
     subtitleLanguages: {
       items: {
@@ -764,6 +819,9 @@ export const internal_httpapi_ResetPasswordRequestSchema = {
 
 export const internal_httpapi_SearchResponseSchema = {
   properties: {
+    facets: {
+      $ref: '#/components/schemas/sudoStream_internal_metadata.SearchFacets'
+    },
     items: {
       items: {
         $ref: '#/components/schemas/sudoStream_internal_metadata.SearchHit'
@@ -776,6 +834,9 @@ export const internal_httpapi_SearchResponseSchema = {
     },
     offset: {
       type: 'integer'
+    },
+    suggestion: {
+      type: 'string'
     },
     total: {
       type: 'integer'
@@ -1158,6 +1219,22 @@ export const internal_httpapi_WatchTogetherRoomSchema = {
     },
     streamUrl: {
       type: 'string'
+    }
+  },
+  type: 'object'
+} as const;
+
+export const internal_httpapi_metadataBulkRequestSchema = {
+  properties: {
+    patch: {
+      $ref: '#/components/schemas/sudoStream_internal_metadata.PatchRequest'
+    },
+    paths: {
+      items: {
+        type: 'string'
+      },
+      type: 'array',
+      uniqueItems: false
     }
   },
   type: 'object'
@@ -1838,6 +1915,9 @@ export const sudoStream_internal_mediafs_BrowseResponseSchema = {
     folder: {
       $ref: '#/components/schemas/sudoStream_internal_mediafs.Item'
     },
+    folderStats: {
+      $ref: '#/components/schemas/sudoStream_internal_mediafs.FolderStats'
+    },
     limit: {
       type: 'integer'
     },
@@ -1854,10 +1934,28 @@ export const sudoStream_internal_mediafs_BrowseResponseSchema = {
   type: 'object'
 } as const;
 
+export const sudoStream_internal_mediafs_FolderStatsSchema = {
+  properties: {
+    bytes: {
+      type: 'integer'
+    },
+    files: {
+      type: 'integer'
+    },
+    folders: {
+      type: 'integer'
+    }
+  },
+  type: 'object'
+} as const;
+
 export const sudoStream_internal_mediafs_ItemSchema = {
   properties: {
     actions: {
       $ref: '#/components/schemas/sudoStream_internal_mediafs.Action'
+    },
+    baseName: {
+      type: 'string'
     },
     children: {
       items: {
@@ -1875,7 +1973,16 @@ export const sudoStream_internal_mediafs_ItemSchema = {
     isDir: {
       type: 'boolean'
     },
+    isSymlink: {
+      type: 'boolean'
+    },
+    kind: {
+      type: 'string'
+    },
     mimeType: {
+      type: 'string'
+    },
+    modifiedAt: {
       type: 'string'
     },
     name: {
@@ -1912,6 +2019,272 @@ export const sudoStream_internal_mediafs_TrashTreeEntrySchema = {
   type: 'object'
 } as const;
 
+export const sudoStream_internal_metadata_BulkFailureSchema = {
+  properties: {
+    error: {
+      type: 'string'
+    },
+    path: {
+      type: 'string'
+    }
+  },
+  type: 'object'
+} as const;
+
+export const sudoStream_internal_metadata_BulkResultSchema = {
+  properties: {
+    failed: {
+      items: {
+        $ref: '#/components/schemas/sudoStream_internal_metadata.BulkFailure'
+      },
+      type: 'array',
+      uniqueItems: false
+    },
+    ok: {
+      items: {
+        type: 'string'
+      },
+      type: 'array',
+      uniqueItems: false
+    }
+  },
+  type: 'object'
+} as const;
+
+export const sudoStream_internal_metadata_CanonicalSchema = {
+  properties: {
+    absolute_episode: {
+      type: 'integer'
+    },
+    air_date: {
+      type: 'string'
+    },
+    audio_channels: {
+      type: 'integer'
+    },
+    audio_codec: {
+      type: 'string'
+    },
+    audio_languages: {
+      items: {
+        type: 'string'
+      },
+      type: 'array',
+      uniqueItems: false
+    },
+    bitrate: {
+      type: 'integer'
+    },
+    cast: {
+      items: {
+        $ref: '#/components/schemas/sudoStream_internal_metadata.Person'
+      },
+      type: 'array',
+      uniqueItems: false
+    },
+    chapters: {
+      items: {
+        $ref: '#/components/schemas/sudoStream_internal_metadata.MediaChapter'
+      },
+      type: 'array',
+      uniqueItems: false
+    },
+    collection: {
+      type: 'string'
+    },
+    color_primaries: {
+      type: 'string'
+    },
+    color_space: {
+      type: 'string'
+    },
+    color_transfer: {
+      type: 'string'
+    },
+    comment: {
+      type: 'string'
+    },
+    composer: {
+      type: 'string'
+    },
+    container_start: {
+      type: 'number'
+    },
+    content_rating: {
+      type: 'string'
+    },
+    copyright: {
+      type: 'string'
+    },
+    countries: {
+      items: {
+        type: 'string'
+      },
+      type: 'array',
+      uniqueItems: false
+    },
+    crew: {
+      items: {
+        $ref: '#/components/schemas/sudoStream_internal_metadata.Person'
+      },
+      type: 'array',
+      uniqueItems: false
+    },
+    description: {
+      type: 'string'
+    },
+    duration_seconds: {
+      type: 'number'
+    },
+    ed2k_hash: {
+      type: 'string'
+    },
+    edition: {
+      type: 'string'
+    },
+    episode: {
+      type: 'integer'
+    },
+    episode_code: {
+      type: 'string'
+    },
+    episode_end: {
+      type: 'integer'
+    },
+    episode_title: {
+      type: 'string'
+    },
+    extra_kind: {
+      type: 'string'
+    },
+    frame_rate: {
+      type: 'string'
+    },
+    genres: {
+      items: {
+        type: 'string'
+      },
+      type: 'array',
+      uniqueItems: false
+    },
+    hash_file_size: {
+      type: 'integer'
+    },
+    height: {
+      type: 'integer'
+    },
+    ids: {
+      $ref: '#/components/schemas/sudoStream_internal_metadata.ExternalIDs'
+    },
+    keywords: {
+      items: {
+        type: 'string'
+      },
+      type: 'array',
+      uniqueItems: false
+    },
+    media_kind: {
+      type: 'string'
+    },
+    movie_hash: {
+      type: 'string'
+    },
+    network: {
+      type: 'string'
+    },
+    original_language: {
+      type: 'string'
+    },
+    original_title: {
+      type: 'string'
+    },
+    part: {
+      type: 'integer'
+    },
+    part_total: {
+      type: 'integer'
+    },
+    pix_fmt: {
+      type: 'string'
+    },
+    recorded_at: {
+      type: 'string'
+    },
+    release_date: {
+      type: 'string'
+    },
+    schema_version: {
+      type: 'integer'
+    },
+    season: {
+      type: 'integer'
+    },
+    show: {
+      type: 'string'
+    },
+    sort_show: {
+      type: 'string'
+    },
+    sort_title: {
+      type: 'string'
+    },
+    streams: {
+      items: {
+        $ref: '#/components/schemas/sudoStream_internal_metadata.MediaStream'
+      },
+      type: 'array',
+      uniqueItems: false
+    },
+    studios: {
+      items: {
+        type: 'string'
+      },
+      type: 'array',
+      uniqueItems: false
+    },
+    synopsis: {
+      type: 'string'
+    },
+    tagline: {
+      type: 'string'
+    },
+    title: {
+      type: 'string'
+    },
+    video_codec: {
+      type: 'string'
+    },
+    video_stream_count: {
+      type: 'integer'
+    },
+    width: {
+      type: 'integer'
+    },
+    year: {
+      type: 'integer'
+    }
+  },
+  type: 'object'
+} as const;
+
+export const sudoStream_internal_metadata_ExternalIDsSchema = {
+  properties: {
+    imdb: {
+      type: 'string'
+    },
+    tmdb: {
+      type: 'string'
+    },
+    tvdb: {
+      type: 'string'
+    },
+    tvmaze: {
+      type: 'string'
+    }
+  },
+  type: 'object'
+} as const;
+
 export const sudoStream_internal_metadata_FilenameHintSchema = {
   properties: {
     episode: {
@@ -1924,16 +2297,149 @@ export const sudoStream_internal_metadata_FilenameHintSchema = {
   type: 'object'
 } as const;
 
+export const sudoStream_internal_metadata_MediaChapterSchema = {
+  properties: {
+    end: {
+      type: 'number'
+    },
+    start: {
+      type: 'number'
+    },
+    title: {
+      type: 'string'
+    }
+  },
+  type: 'object'
+} as const;
+
+export const sudoStream_internal_metadata_MediaStreamSchema = {
+  properties: {
+    bit_depth: {
+      type: 'integer'
+    },
+    channels: {
+      type: 'integer'
+    },
+    codec: {
+      type: 'string'
+    },
+    color_primaries: {
+      type: 'string'
+    },
+    color_space: {
+      type: 'string'
+    },
+    color_transfer: {
+      type: 'string'
+    },
+    commentary: {
+      type: 'boolean'
+    },
+    default: {
+      type: 'boolean'
+    },
+    forced: {
+      type: 'boolean'
+    },
+    fps: {
+      type: 'string'
+    },
+    hdr: {
+      type: 'string'
+    },
+    hearing_impaired: {
+      type: 'boolean'
+    },
+    height: {
+      type: 'integer'
+    },
+    index: {
+      type: 'integer'
+    },
+    language: {
+      type: 'string'
+    },
+    layout: {
+      type: 'string'
+    },
+    pix_fmt: {
+      type: 'string'
+    },
+    profile: {
+      type: 'string'
+    },
+    title: {
+      type: 'string'
+    },
+    type: {
+      type: 'string'
+    },
+    width: {
+      type: 'integer'
+    }
+  },
+  type: 'object'
+} as const;
+
 export const sudoStream_internal_metadata_MetadataResponseSchema = {
   properties: {
+    default_target: {
+      $ref: '#/components/schemas/sudoStream_internal_metadata.PatchTarget',
+      description: 'DefaultTarget is the dialog\'s preselected destination (library or file).'
+    },
     display_name: {
       type: 'string'
     },
     effective: {
       $ref: '#/components/schemas/sudoStream_internal_metadata.VideoFields'
     },
+    field_sources: {
+      additionalProperties: {
+        type: 'string'
+      },
+      type: 'object'
+    },
+    fields: {
+      $ref: '#/components/schemas/sudoStream_internal_metadata.Canonical',
+      description: 'Fields is the canonical effective document. FieldSources names the winning layer per key.'
+    },
+    file_size: {
+      description: 'FileSize is the probed byte size.',
+      type: 'integer'
+    },
+    file_values: {
+      additionalProperties: {},
+      description: 'FileValues holds container values that differ from the effective value.',
+      type: 'object'
+    },
+    file_writable: {
+      additionalProperties: {
+        type: 'boolean'
+      },
+      description: 'FileWritable is the set of keys this container can store.',
+      type: 'object'
+    },
+    file_writes_allowed: {
+      description: 'FileWritesAllowed is false when the library disables file rewrites.',
+      type: 'boolean'
+    },
     filename_hint: {
       $ref: '#/components/schemas/sudoStream_internal_metadata.FilenameHint'
+    },
+    identity_conflict: {
+      type: 'boolean'
+    },
+    job_id: {
+      description: 'JobID is the maintenance run writing the file in the background.',
+      type: 'string'
+    },
+    library_only: {
+      description: 'LibraryOnly lists patched keys the container did not store on a file write.\nThey remain in the DB override. Empty on GET and on library-only saves.',
+      items: {
+        type: 'string'
+      },
+      type: 'array',
+      uniqueItems: false
     },
     library_type: {
       $ref: '#/components/schemas/sudoStream_internal_access.LibraryType'
@@ -1946,6 +2452,13 @@ export const sudoStream_internal_metadata_MetadataResponseSchema = {
     },
     probed_at: {
       type: 'string'
+    },
+    raw: {
+      additionalProperties: {
+        type: 'string'
+      },
+      description: 'Raw is the container tag capture.',
+      type: 'object'
     },
     source: {
       $ref: '#/components/schemas/sudoStream_internal_metadata.SourceFields'
@@ -1967,6 +2480,13 @@ export const sudoStream_internal_metadata_PatchRequestSchema = {
     },
     target: {
       $ref: '#/components/schemas/sudoStream_internal_metadata.PatchTarget'
+    },
+    tracks: {
+      items: {
+        $ref: '#/components/schemas/sudoStream_internal_metadata.TrackEdit'
+      },
+      type: 'array',
+      uniqueItems: false
     }
   },
   type: 'object'
@@ -1975,31 +2495,179 @@ export const sudoStream_internal_metadata_PatchRequestSchema = {
 export const sudoStream_internal_metadata_PatchTargetSchema = {
   enum: [
     'override',
+    'library',
     'file'
   ],
   type: 'string',
   'x-enum-varnames': [
     'PatchTargetOverride',
+    'PatchTargetLibrary',
     'PatchTargetFile'
   ]
 } as const;
 
+export const sudoStream_internal_metadata_PersonSchema = {
+  properties: {
+    character: {
+      type: 'string'
+    },
+    job: {
+      type: 'string'
+    },
+    name: {
+      type: 'string'
+    },
+    order: {
+      type: 'integer'
+    }
+  },
+  type: 'object'
+} as const;
+
+export const sudoStream_internal_metadata_SchemaFieldSchema = {
+  properties: {
+    editable: {
+      type: 'boolean'
+    },
+    group: {
+      type: 'string'
+    },
+    key: {
+      type: 'string'
+    },
+    type: {
+      type: 'string'
+    },
+    writable: {
+      items: {
+        type: 'string'
+      },
+      type: 'array',
+      uniqueItems: false
+    }
+  },
+  type: 'object'
+} as const;
+
+export const sudoStream_internal_metadata_SearchFacetCountSchema = {
+  properties: {
+    count: {
+      type: 'integer'
+    },
+    value: {
+      type: 'string'
+    }
+  },
+  type: 'object'
+} as const;
+
+export const sudoStream_internal_metadata_SearchFacetsSchema = {
+  properties: {
+    fileType: {
+      items: {
+        $ref: '#/components/schemas/sudoStream_internal_metadata.SearchFacetCount'
+      },
+      type: 'array',
+      uniqueItems: false
+    },
+    hdr: {
+      items: {
+        $ref: '#/components/schemas/sudoStream_internal_metadata.SearchFacetCount'
+      },
+      type: 'array',
+      uniqueItems: false
+    },
+    kind: {
+      items: {
+        $ref: '#/components/schemas/sudoStream_internal_metadata.SearchFacetCount'
+      },
+      type: 'array',
+      uniqueItems: false
+    },
+    library: {
+      items: {
+        $ref: '#/components/schemas/sudoStream_internal_metadata.SearchFacetCount'
+      },
+      type: 'array',
+      uniqueItems: false
+    },
+    libraryType: {
+      items: {
+        $ref: '#/components/schemas/sudoStream_internal_metadata.SearchFacetCount'
+      },
+      type: 'array',
+      uniqueItems: false
+    },
+    subLang: {
+      items: {
+        $ref: '#/components/schemas/sudoStream_internal_metadata.SearchFacetCount'
+      },
+      type: 'array',
+      uniqueItems: false
+    }
+  },
+  type: 'object'
+} as const;
+
 export const sudoStream_internal_metadata_SearchHitSchema = {
   properties: {
+    durationSeconds: {
+      type: 'number'
+    },
+    episode: {
+      type: 'integer'
+    },
+    fileType: {
+      type: 'string'
+    },
+    kind: {
+      type: 'string'
+    },
     librarySlug: {
       type: 'string'
     },
     libraryType: {
       $ref: '#/components/schemas/sudoStream_internal_access.LibraryType'
     },
+    matchCount: {
+      type: 'integer'
+    },
+    matchField: {
+      type: 'string'
+    },
+    matchedTerms: {
+      items: {
+        type: 'string'
+      },
+      type: 'array',
+      uniqueItems: false
+    },
     path: {
       type: 'string'
+    },
+    posterUrl: {
+      type: 'string'
+    },
+    progressSeconds: {
+      type: 'number'
+    },
+    season: {
+      type: 'integer'
     },
     showKey: {
       type: 'string'
     },
+    snippet: {
+      type: 'string'
+    },
     title: {
       type: 'string'
+    },
+    watched: {
+      type: 'boolean'
+    },
+    year: {
+      type: 'integer'
     }
   },
   type: 'object'
@@ -2012,6 +2680,27 @@ export const sudoStream_internal_metadata_SourceFieldsSchema = {
     },
     override: {
       $ref: '#/components/schemas/sudoStream_internal_metadata.VideoFields'
+    }
+  },
+  type: 'object'
+} as const;
+
+export const sudoStream_internal_metadata_TrackEditSchema = {
+  properties: {
+    default: {
+      type: 'boolean'
+    },
+    forced: {
+      type: 'boolean'
+    },
+    index: {
+      type: 'integer'
+    },
+    language: {
+      type: 'string'
+    },
+    title: {
+      type: 'string'
     }
   },
   type: 'object'
@@ -2042,14 +2731,50 @@ export const sudoStream_internal_metadata_VideoFieldsSchema = {
     bitrate: {
       type: 'integer'
     },
+    cast: {
+      items: {
+        $ref: '#/components/schemas/sudoStream_internal_metadata.Person'
+      },
+      type: 'array',
+      uniqueItems: false
+    },
+    chapters: {
+      items: {
+        $ref: '#/components/schemas/sudoStream_internal_metadata.MediaChapter'
+      },
+      type: 'array',
+      uniqueItems: false
+    },
+    collection: {
+      type: 'string'
+    },
+    color_primaries: {
+      type: 'string'
+    },
+    color_space: {
+      type: 'string'
+    },
+    color_transfer: {
+      type: 'string'
+    },
     composer: {
       type: 'string'
+    },
+    container_start: {
+      type: 'number'
     },
     content_rating: {
       type: 'string'
     },
     country: {
       type: 'string'
+    },
+    crew: {
+      items: {
+        $ref: '#/components/schemas/sudoStream_internal_metadata.Person'
+      },
+      type: 'array',
+      uniqueItems: false
     },
     description: {
       type: 'string'
@@ -2103,6 +2828,9 @@ export const sudoStream_internal_metadata_VideoFieldsSchema = {
     original_title: {
       type: 'string'
     },
+    pix_fmt: {
+      type: 'string'
+    },
     producers: {
       items: {
         type: 'string'
@@ -2121,6 +2849,13 @@ export const sudoStream_internal_metadata_VideoFieldsSchema = {
     },
     sort_title: {
       type: 'string'
+    },
+    streams: {
+      items: {
+        $ref: '#/components/schemas/sudoStream_internal_metadata.MediaStream'
+      },
+      type: 'array',
+      uniqueItems: false
     },
     studio: {
       type: 'string'
@@ -2146,6 +2881,9 @@ export const sudoStream_internal_metadata_VideoFieldsSchema = {
     },
     video_codec: {
       type: 'string'
+    },
+    video_stream_count: {
+      type: 'integer'
     },
     width: {
       type: 'integer'
@@ -2268,8 +3006,16 @@ export const sudoStream_internal_playback_PlayMethodSchema = {
 
 export const sudoStream_internal_provider_SettingsSchema = {
   properties: {
+    allowFileWrites: {
+      description: 'AllowFileWrites lets users and providers rewrite media files in this library.',
+      type: 'boolean'
+    },
     allowOverrideUserMetadata: {
       type: 'boolean'
+    },
+    dialogWriteTarget: {
+      description: 'DialogWriteTarget is the metadata dialog\'s default destination (db or file).',
+      type: 'string'
     },
     libraryId: {
       type: 'string'
@@ -2285,6 +3031,10 @@ export const sudoStream_internal_provider_SettingsSchema = {
     },
     posterProvider: {
       type: 'string'
+    },
+    remuxAsyncMb: {
+      description: 'RemuxAsyncMB moves remuxes of larger files to a background job; 0 keeps them inline.',
+      type: 'integer'
     },
     subtitleLanguages: {
       items: {

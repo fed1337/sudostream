@@ -167,3 +167,27 @@ func TestEnrichItemsPermissions_RecursesWithoutAccess(t *testing.T) {
 		},
 	)
 }
+
+func TestMediaDeleteRoute_DoesNotConflictWithWildcard(t *testing.T) {
+	t.Parallel()
+
+	allure.Test(t, "bulk delete route sits beside the media wildcard", func(a *allure.Context) {
+		t := a.T()
+		gin.SetMode(gin.TestMode)
+		router := gin.New()
+		router.POST("/api/media/delete", func(c *gin.Context) { c.Status(http.StatusOK) })
+		router.DELETE("/api/media/*path", func(c *gin.Context) { c.Status(http.StatusNoContent) })
+
+		bulk := httptest.NewRecorder()
+		router.ServeHTTP(bulk, httptest.NewRequest(http.MethodPost, "/api/media/delete", nil))
+		if bulk.Code != http.StatusOK {
+			t.Fatalf("bulk status=%d", bulk.Code)
+		}
+
+		one := httptest.NewRecorder()
+		router.ServeHTTP(one, httptest.NewRequest(http.MethodDelete, "/api/media/shows/a.mkv", nil))
+		if one.Code != http.StatusNoContent {
+			t.Fatalf("delete status=%d", one.Code)
+		}
+	})
+}

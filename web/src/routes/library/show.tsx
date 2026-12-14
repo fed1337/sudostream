@@ -10,8 +10,11 @@ import {
   EyeOffIcon,
   HardDriveIcon,
   HeartIcon,
+  InfoIcon,
   PlayIcon,
 } from "lucide-react";
+
+import { useOpenMetadata } from "@/components/file-info-dialog";
 
 import { getApiCatalogByLibrarySlugShowsByShowKey } from "@/client/sdk.gen";
 import type { SudoStreamInternalCatalogEpisode } from "@/client/types.gen";
@@ -134,6 +137,7 @@ function SeasonEpisodesList({
   open: boolean;
 }) {
   const { t } = useTranslation();
+  const openMetadata = useOpenMetadata();
   const queryClient = useQueryClient();
 
   const episodesQuery = useQuery({
@@ -248,6 +252,17 @@ function SeasonEpisodesList({
                       }
                     >
                       <HeartIcon className={favorited ? "fill-current text-red-500" : undefined} />
+                    </Button>
+                  </IconTooltip>
+                  <IconTooltip label={t("browse.metadata")}>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      aria-label={t("browse.metadata")}
+                      onClick={() => openMetadata(episode.path!)}
+                    >
+                      <InfoIcon />
                     </Button>
                   </IconTooltip>
                   <IconTooltip label={t("browse.play")}>

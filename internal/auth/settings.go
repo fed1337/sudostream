@@ -29,6 +29,9 @@ var (
 	ErrResendConfirmUnavailable = errors.New("confirmation resend unavailable")
 	// ErrPasswordUnchanged is returned when the new password matches the current one.
 	ErrPasswordUnchanged = errors.New("password unchanged")
+	// ErrPasswordTooShort is returned when a password is under MinPasswordLength.
+	// Spaces count and are not removed.
+	ErrPasswordTooShort = errors.New("password must be at least 8 characters")
 	// ErrUserNotDisabled is returned when deleting a user that is still enabled.
 	ErrUserNotDisabled = errors.New("user is not disabled")
 )

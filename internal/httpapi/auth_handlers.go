@@ -363,6 +363,8 @@ func (h *authHandler) changePassword(c *gin.Context) {
 			c.JSON(http.StatusUnauthorized, ErrorResponse{Error: errInvalidTwoFactorCode})
 		case errors.Is(err, auth.ErrPasswordUnchanged):
 			c.JSON(http.StatusBadRequest, ErrorResponse{Error: errPasswordUnchanged})
+		case errors.Is(err, auth.ErrPasswordTooShort):
+			c.JSON(http.StatusBadRequest, ErrorResponse{Error: errPasswordTooShort})
 		default:
 			c.JSON(http.StatusInternalServerError, ErrorResponse{Error: errChangePasswordFailed})
 		}
@@ -782,6 +784,8 @@ func writeTokenError(c *gin.Context, err error) {
 		c.JSON(http.StatusBadRequest, ErrorResponse{Error: "token already used"})
 	case errors.Is(err, auth.ErrUserExists):
 		c.JSON(http.StatusConflict, ErrorResponse{Error: userExistsMessage})
+	case errors.Is(err, auth.ErrPasswordTooShort):
+		c.JSON(http.StatusBadRequest, ErrorResponse{Error: errPasswordTooShort})
 	default:
 		c.JSON(http.StatusInternalServerError, ErrorResponse{Error: "request failed"})
 	}

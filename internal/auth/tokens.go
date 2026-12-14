@@ -74,6 +74,11 @@ func (s *Service) ResetPassword(ctx context.Context, rawToken, password string) 
 		return err
 	}
 
+	err = validatePassword(password)
+	if err != nil {
+		return err
+	}
+
 	_, currentHash, err := s.store.GetUserWithPasswordByID(ctx, token.UserID)
 	if err != nil {
 		return fmt.Errorf("load user: %w", err)
@@ -202,8 +207,7 @@ func (s *Service) RequestChangeEmail( //nolint:cyclop // password + optional 2FA
 		return ErrInvalidCredentials
 	}
 
-	err = bcrypt.CompareHashAndPassword([]byte(hash), []byte(password))
-	if err != nil {
+	if !hashMatchesPassword(hash, password) {
 		return ErrInvalidCredentials
 	}
 
@@ -532,6 +536,11 @@ func (s *Service) ChangePassword( //nolint:cyclop // password + optional 2FA + s
 	userID, currentPassword, newPassword, totpCode string,
 	meta SessionMeta,
 ) (PublicUser, string, string, error) {
+	err := validatePassword(newPassword)
+	if err != nil {
+		return PublicUser{}, "", "", err
+	}
+
 	user, hash, err := s.store.GetUserWithPasswordByID(ctx, userID)
 	if err != nil {
 		return PublicUser{}, "", "", ErrInvalidCredentials
@@ -647,6 +656,12 @@ func (s *Service) validateToken(ctx context.Context, rawToken, purpose string) (
 }
 
 // hashMatchesPassword reports whether password matches the stored bcrypt hash.
+// A password under MinPasswordLength never matches, including a stored hash of that
+// short value. Spaces are compared as entered.
 func hashMatchesPassword(hash, password string) bool {
+	if passwordTooShort(password) {
+		return false
+	}
+
 	return bcrypt.CompareHashAndPassword([]byte(hash), []byte(password)) == nil
 }

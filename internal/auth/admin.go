@@ -70,8 +70,13 @@ func (s *Service) GetUserByID(ctx context.Context, userID string) (*User, error)
 // The account is active immediately with mustChangePassword=true; email is marked verified.
 func (s *Service) CreateUser(ctx context.Context, input CreateUserInput) (AdminUser, error) {
 	email := strings.TrimSpace(strings.ToLower(input.Email))
-	if email == "" || input.Password == "" {
+	if email == "" {
 		return AdminUser{}, ErrMissingCredentials
+	}
+
+	err := validatePassword(input.Password)
+	if err != nil {
+		return AdminUser{}, err
 	}
 
 	role, err := NormalizeRole(input.Role)

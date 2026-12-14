@@ -3,7 +3,7 @@ module sudoStream
 go 1.26.10
 
 require (
-	github.com/abema/go-mp4 v1.7.1
+	github.com/abema/go-mp4 v1.8.0
 	github.com/allure-framework/allure-go/commons v1.3.1
 	github.com/appleboy/gin-jwt/v3 v3.7.0
 	github.com/coreos/go-oidc/v3 v3.22.0
@@ -55,7 +55,7 @@ require (
 	github.com/goccy/go-json v0.12.0 // indirect
 	github.com/goccy/go-yaml v1.19.2 // indirect
 	github.com/gorilla/css v1.0.1 // indirect
-	github.com/huandu/xstrings v1.6.8 // indirect
+	github.com/huandu/xstrings v1.6.10 // indirect
 	github.com/imdario/mergo v0.3.16 // indirect
 	github.com/inbucket/html2text v1.0.0 // indirect
 	github.com/jackc/pgpassfile v1.0.0 // indirect

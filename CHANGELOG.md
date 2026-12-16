@@ -1,3 +1,37 @@
+## v0.10.0 (2026-12-16)
+
+### Feat
+
+- search indexes and queries share one accent fold, with a startup backfill
+- add shortcuts and help dialog
+- add grouping and filters to search
+- many improvements to explorer view
+- redesign metadata dialog, add bulk edits
+- canonical dedup golden tests, Grafana dashboard example update
+- 1 file temporal guest sharing link with synced watch-together room over SSE with per-client audio, quality and subtitles
+
+### Fix
+
+- file save clear override for tags the container cannot store
+- ffmpeg remux destroyed Matroska tag levels, repeated ACTORs, and CHARACTER tags
+- keep rows even in explorer view
+- various ui fixes
+- ffmpeg MP4 tag remux dropped iTunMOVI/iTunEXTC cast and rating atoms
+- metadata PATCH after a failed post-write probe surfaced as 500 instead of file-write failure
+- playback used thin SQL-index caps and skipped HDR/color direct-play signals
+- ffprobe-only MKV ingest lost target levels and multi-value people/genre tags
+- in-place container edits did not advance mtime, so thumbnails/HLS/stored probe could stay stale
+- reject passwords shorter than 8 characters on backend
+
+### Refactor
+
+- unify metadata GET/PATCH path resolution and stored-probe lookup
+- transcode jobs accept optional pre-probed source and skip redundant ffprobe
+- centralize ffmpeg remux (tags + stream handler_name) with atomic replace and mtime commit
+- route POST metadata bulk and write-job through one wildcard handler (Gin constraint)
+- expand canonical merge and search SQL presentation around stream facet columns
+- metadata storage
+
 ## v0.9.0 (2026-12-09)
 
 ### Feat

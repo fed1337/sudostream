@@ -46,7 +46,14 @@ import {
 } from "@/components/ui/dialog";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { extractApiErrorMessage, translateApiError } from "@/lib/api-error";
@@ -517,19 +524,20 @@ export default function AdminLibraryDetailPage() {
                   control={libraryForm.control}
                   name="type"
                   render={({ field }) => (
-                    <NativeSelect
-                      className="w-52"
-                      value={field.value}
-                      onChange={(event) => {
-                        field.onChange(event.target.value);
-                      }}
-                    >
-                      {LIBRARY_TYPES.map((libraryType) => (
-                        <NativeSelectOption key={libraryType} value={libraryType}>
-                          {t(libraryTypeLabelKey(libraryType))}
-                        </NativeSelectOption>
-                      ))}
-                    </NativeSelect>
+                    <Select value={field.value} onValueChange={field.onChange}>
+                      <SelectTrigger className="w-52">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectGroup>
+                          {LIBRARY_TYPES.map((libraryType) => (
+                            <SelectItem key={libraryType} value={libraryType}>
+                              {t(libraryTypeLabelKey(libraryType))}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
                   )}
                 />
               </Field>
@@ -556,10 +564,14 @@ export default function AdminLibraryDetailPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle className={LIBRARY_CARD_TITLE_CLASS}>
-            {t("admin.libraryFoldersTitle")}
-          </CardTitle>
-          <CardDescription>{t("admin.folderTreeHelp")}</CardDescription>
+          <div className="flex items-center gap-2">
+            <CardTitle className={LIBRARY_CARD_TITLE_CLASS}>
+              {t("admin.libraryFoldersTitle")}
+            </CardTitle>
+            <FieldHelp label={t("admin.folderTreeHelpLabel")}>
+              {t("admin.folderTreeHelp")}
+            </FieldHelp>
+          </div>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           {roots.length === 0 ? (

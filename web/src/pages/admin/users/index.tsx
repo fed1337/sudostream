@@ -42,7 +42,14 @@ import {
 } from "@/components/ui/table";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { extractApiErrorMessage, translateApiError } from "@/lib/api-error";
 function formatDate(value?: string): string {
   if (!value) {
@@ -287,18 +294,23 @@ export default function AdminUsersPage() {
               </Field>
               <Field>
                 <FieldLabel htmlFor="invite-role">{t("admin.role")}</FieldLabel>
-                <NativeSelect
-                  id="invite-role"
-                  className="w-full"
+                <Select
                   value={inviteRole}
-                  onChange={(event) => {
-                    inviteForm.setValue("role", event.target.value);
+                  onValueChange={(role) => {
+                    inviteForm.setValue("role", role);
                   }}
                 >
-                  <NativeSelectOption value="user">{t("admin.roleUser")}</NativeSelectOption>
-                  <NativeSelectOption value="admin">{t("admin.roleAdmin")}</NativeSelectOption>
-                  <NativeSelectOption value="tv">{t("admin.roleTV")}</NativeSelectOption>
-                </NativeSelect>
+                  <SelectTrigger id="invite-role" className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      <SelectItem value="user">{t("admin.roleUser")}</SelectItem>
+                      <SelectItem value="admin">{t("admin.roleAdmin")}</SelectItem>
+                      <SelectItem value="tv">{t("admin.roleTV")}</SelectItem>
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
               </Field>
             </FieldGroup>
             <DialogFooter>
@@ -346,18 +358,23 @@ export default function AdminUsersPage() {
               </Field>
               <Field>
                 <FieldLabel htmlFor="create-role">{t("admin.role")}</FieldLabel>
-                <NativeSelect
-                  id="create-role"
-                  className="w-full"
+                <Select
                   value={createRole}
-                  onChange={(event) => {
-                    createForm.setValue("role", event.target.value);
+                  onValueChange={(role) => {
+                    createForm.setValue("role", role);
                   }}
                 >
-                  <NativeSelectOption value="user">{t("admin.roleUser")}</NativeSelectOption>
-                  <NativeSelectOption value="admin">{t("admin.roleAdmin")}</NativeSelectOption>
-                  <NativeSelectOption value="tv">{t("admin.roleTV")}</NativeSelectOption>
-                </NativeSelect>
+                  <SelectTrigger id="create-role" className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      <SelectItem value="user">{t("admin.roleUser")}</SelectItem>
+                      <SelectItem value="admin">{t("admin.roleAdmin")}</SelectItem>
+                      <SelectItem value="tv">{t("admin.roleTV")}</SelectItem>
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
               </Field>
             </FieldGroup>
             <DialogFooter>

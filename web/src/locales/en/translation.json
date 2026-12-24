@@ -408,6 +408,7 @@
     "noFolders": "No folders attached yet",
     "folderPickerTitle": "Choose folders",
     "folderPickerDescription": "Expand folders to pick nested paths. Hidden directories (.*) are not shown.",
+    "folderTreeHelpLabel": "Folder help",
     "folderTreeHelp": "A folder can only belong to one library. Nested folders are fine i.e. folder1, folder2/subfolder1.",
     "folderTreeEmpty": "No folders under the media root.",
     "expandFolder": "Show folders in {{name}}",

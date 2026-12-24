@@ -32,19 +32,18 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty";
-import {
-  Field,
-  FieldDescription,
-  FieldError,
-  FieldGroup,
-  FieldLabel,
-  FieldLegend,
-  FieldSet,
-} from "@/components/ui/field";
+import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import {
   Table,
   TableBody,
@@ -212,31 +211,35 @@ export default function AdminLibrariesPage() {
                 control={createForm.control}
                 name="type"
                 render={({ field }) => (
-                  <NativeSelect
-                    id="create-library-type"
-                    className="w-52"
-                    aria-invalid={Boolean(createForm.formState.errors.type)}
-                    value={field.value}
-                    onChange={(event) => {
-                      field.onChange(event.target.value);
-                    }}
-                  >
-                    <NativeSelectOption value="">
-                      {t("admin.libraryTypePlaceholder")}
-                    </NativeSelectOption>
-                    {LIBRARY_TYPES.map((libraryType) => (
-                      <NativeSelectOption key={libraryType} value={libraryType}>
-                        {t(libraryTypeLabelKey(libraryType))}
-                      </NativeSelectOption>
-                    ))}
-                  </NativeSelect>
+                  <Select value={field.value || undefined} onValueChange={field.onChange}>
+                    <SelectTrigger
+                      id="create-library-type"
+                      className="w-52"
+                      aria-invalid={Boolean(createForm.formState.errors.type)}
+                    >
+                      <SelectValue placeholder={t("admin.libraryTypePlaceholder")} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        {LIBRARY_TYPES.map((libraryType) => (
+                          <SelectItem key={libraryType} value={libraryType}>
+                            {t(libraryTypeLabelKey(libraryType))}
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
                 )}
               />
               <FieldError errors={[createForm.formState.errors.type]} />
             </Field>
-            <FieldSet>
-              <FieldLegend variant="label">{t("admin.folders")}</FieldLegend>
-              <FieldDescription>{t("admin.folderTreeHelp")}</FieldDescription>
+            <Field>
+              <div className="flex items-center gap-2">
+                <FieldLabel>{t("admin.folders")}</FieldLabel>
+                <FieldHelp label={t("admin.folderTreeHelpLabel")}>
+                  {t("admin.folderTreeHelp")}
+                </FieldHelp>
+              </div>
               {createOpen ? (
                 <FolderTreePicker selected={selectedRoots} onSelectedChange={setSelectedRoots} />
               ) : null}
@@ -249,7 +252,7 @@ export default function AdminLibrariesPage() {
                   ))}
                 </div>
               ) : null}
-            </FieldSet>
+            </Field>
           </FieldGroup>
           {createMutation.isError ? (
             <Alert variant="destructive">

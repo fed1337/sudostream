@@ -5,7 +5,14 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Input } from "@/components/ui/input";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 const resolutions = ["sd", "720p", "1080p", "4k"] as const;
 const durations = ["lt30", "30-60", "60-120", "gt120"] as const;
@@ -256,26 +263,34 @@ function SelectField({
   return (
     <label className="flex flex-col gap-1 text-sm md:text-base">
       {label}
-      <NativeSelect
-        value={value}
-        aria-label={label}
-        onChange={(event) =>
+      <Select
+        value={value || "__any__"}
+        onValueChange={(nextValue) =>
           replaceParams((next) => {
-            if (!event.target.value) {
+            if (nextValue === "__any__") {
               next.delete(param);
             } else {
-              next.set(param, event.target.value);
+              next.set(param, nextValue);
             }
           })
         }
       >
-        <NativeSelectOption value="">{t("search.any")}</NativeSelectOption>
-        {options.map((option) => (
-          <NativeSelectOption key={option.value} value={option.value}>
-            {option.label}
-          </NativeSelectOption>
-        ))}
-      </NativeSelect>
+        <SelectTrigger aria-label={label}>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectGroup>
+            <SelectItem value="__any__">{t("search.any")}</SelectItem>
+            {options
+              .filter((option) => Boolean(option.value))
+              .map((option) => (
+                <SelectItem key={option.value} value={option.value}>
+                  {option.label}
+                </SelectItem>
+              ))}
+          </SelectGroup>
+        </SelectContent>
+      </Select>
     </label>
   );
 }

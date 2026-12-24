@@ -408,6 +408,7 @@
     "noFolders": "Папки ещё не привязаны",
     "folderPickerTitle": "Выберите папки",
     "folderPickerDescription": "Раскройте папки, чтобы выбрать вложенные пути. Скрытые каталоги (.*) не показываются.",
+    "folderTreeHelpLabel": "Справка по папкам",
     "folderTreeHelp": "Папка принадлежит только одной библиотеке. Например, можно выбрать folder1, folder2/subfolder1.",
     "folderTreeEmpty": "В корне медиа нет папок.",
     "expandFolder": "Показать папки в {{name}}",

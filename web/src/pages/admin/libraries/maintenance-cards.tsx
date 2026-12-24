@@ -20,14 +20,7 @@ import {
 } from "@/components/ui/dialog";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { SUBTITLE_LANGUAGE_OPTIONS } from "@/lib/subtitle-languages";
@@ -362,29 +355,24 @@ export function ProviderTaskCard({
                 control={form.control}
                 name="provider"
                 render={({ field }) => (
-                  <Select
+                  <NativeSelect
+                    className="w-56"
                     value={field.value}
-                    onValueChange={(value) => {
+                    onChange={(event) => {
+                      const value = event.target.value;
                       field.onChange(value);
                       if (value === "none" && showSubtitleLanguages) {
                         form.setValue("subtitleLanguages", []);
                       }
                     }}
                   >
-                    <SelectTrigger className="w-56">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectGroup>
-                        <SelectItem value="none">{noneLabel}</SelectItem>
-                        {providerOptions.map((key) => (
-                          <SelectItem key={key} value={key}>
-                            {key}
-                          </SelectItem>
-                        ))}
-                      </SelectGroup>
-                    </SelectContent>
-                  </Select>
+                    <NativeSelectOption value="none">{noneLabel}</NativeSelectOption>
+                    {providerOptions.map((key) => (
+                      <NativeSelectOption key={key} value={key}>
+                        {key}
+                      </NativeSelectOption>
+                    ))}
+                  </NativeSelect>
                 )}
               />
             </Field>
@@ -408,17 +396,20 @@ export function ProviderTaskCard({
                     control={form.control}
                     name="metadataWriteTarget"
                     render={({ field }) => (
-                      <Select value={field.value} onValueChange={field.onChange}>
-                        <SelectTrigger className="w-48">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="db">{t("admin.providersWriteTargetDb")}</SelectItem>
-                          <SelectItem value="file">
-                            {t("admin.providersWriteTargetFile")}
-                          </SelectItem>
-                        </SelectContent>
-                      </Select>
+                      <NativeSelect
+                        className="w-52"
+                        value={field.value}
+                        onChange={(event) => {
+                          field.onChange(event.target.value);
+                        }}
+                      >
+                        <NativeSelectOption value="db">
+                          {t("admin.providersWriteTargetDb")}
+                        </NativeSelectOption>
+                        <NativeSelectOption value="file">
+                          {t("admin.providersWriteTargetFile")}
+                        </NativeSelectOption>
+                      </NativeSelect>
                     )}
                   />
                 </Field>
@@ -428,19 +419,20 @@ export function ProviderTaskCard({
                     control={form.control}
                     name="metadataApplyMode"
                     render={({ field }) => (
-                      <Select value={field.value} onValueChange={field.onChange}>
-                        <SelectTrigger className="w-56">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="fill_missing">
-                            {t("admin.providersApplyModeFillMissing")}
-                          </SelectItem>
-                          <SelectItem value="full_rewrite">
-                            {t("admin.providersApplyModeFullRewrite")}
-                          </SelectItem>
-                        </SelectContent>
-                      </Select>
+                      <NativeSelect
+                        className="w-56"
+                        value={field.value}
+                        onChange={(event) => {
+                          field.onChange(event.target.value);
+                        }}
+                      >
+                        <NativeSelectOption value="fill_missing">
+                          {t("admin.providersApplyModeFillMissing")}
+                        </NativeSelectOption>
+                        <NativeSelectOption value="full_rewrite">
+                          {t("admin.providersApplyModeFullRewrite")}
+                        </NativeSelectOption>
+                      </NativeSelect>
                     )}
                   />
                 </Field>
@@ -661,15 +653,20 @@ export function LibraryFileWritesCard({
                 control={form.control}
                 name="dialogWriteTarget"
                 render={({ field }) => (
-                  <Select value={field.value} onValueChange={field.onChange}>
-                    <SelectTrigger className="w-48">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="db">{t("admin.providersWriteTargetDb")}</SelectItem>
-                      <SelectItem value="file">{t("admin.providersWriteTargetFile")}</SelectItem>
-                    </SelectContent>
-                  </Select>
+                  <NativeSelect
+                    className="w-52"
+                    value={field.value}
+                    onChange={(event) => {
+                      field.onChange(event.target.value);
+                    }}
+                  >
+                    <NativeSelectOption value="db">
+                      {t("admin.providersWriteTargetDb")}
+                    </NativeSelectOption>
+                    <NativeSelectOption value="file">
+                      {t("admin.providersWriteTargetFile")}
+                    </NativeSelectOption>
+                  </NativeSelect>
                 )}
               />
               <FieldDescription>{t("admin.dialogWriteTargetHelp")}</FieldDescription>

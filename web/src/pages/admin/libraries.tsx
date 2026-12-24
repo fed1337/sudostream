@@ -214,7 +214,7 @@ export default function AdminLibrariesPage() {
                 render={({ field }) => (
                   <NativeSelect
                     id="create-library-type"
-                    className="w-48"
+                    className="w-52"
                     aria-invalid={Boolean(createForm.formState.errors.type)}
                     value={field.value}
                     onChange={(event) => {

@@ -32,7 +32,6 @@ import { libraryRoots } from "@/api/media";
 import { ConfirmActionButton } from "@/components/confirm-action-button";
 import { FieldHelp } from "@/components/field-help";
 import { FolderTreePicker } from "@/components/folder-tree-picker";
-import { LibraryTypeBadge } from "@/components/library-type-badge";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -47,18 +46,11 @@ import {
 } from "@/components/ui/dialog";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { extractApiErrorMessage, translateApiError } from "@/lib/api-error";
-import { isLibraryType, LIBRARY_TYPES } from "@/lib/library-types";
+import { isLibraryType, LIBRARY_TYPES, libraryTypeLabelKey } from "@/lib/library-types";
 import {
   LIBRARY_CARD_TITLE_CLASS,
   LibraryFileWritesCard,
@@ -525,24 +517,19 @@ export default function AdminLibraryDetailPage() {
                   control={libraryForm.control}
                   name="type"
                   render={({ field }) => (
-                    <Select value={field.value} onValueChange={field.onChange}>
-                      <SelectTrigger className="w-48">
-                        <SelectValue>
-                          <LibraryTypeBadge
-                            type={isLibraryType(field.value) ? field.value : undefined}
-                          />
-                        </SelectValue>
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectGroup>
-                          {LIBRARY_TYPES.map((libraryType) => (
-                            <SelectItem key={libraryType} value={libraryType}>
-                              <LibraryTypeBadge type={libraryType} />
-                            </SelectItem>
-                          ))}
-                        </SelectGroup>
-                      </SelectContent>
-                    </Select>
+                    <NativeSelect
+                      className="w-52"
+                      value={field.value}
+                      onChange={(event) => {
+                        field.onChange(event.target.value);
+                      }}
+                    >
+                      {LIBRARY_TYPES.map((libraryType) => (
+                        <NativeSelectOption key={libraryType} value={libraryType}>
+                          {t(libraryTypeLabelKey(libraryType))}
+                        </NativeSelectOption>
+                      ))}
+                    </NativeSelect>
                   )}
                 />
               </Field>

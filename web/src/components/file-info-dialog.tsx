@@ -9,6 +9,16 @@ import { z } from "zod";
 import type { MetadataResponse, TrackEdit, VideoFields } from "@/api/metadata";
 import type { SudoStreamInternalMetadataMediaStream } from "@/client/types.gen";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ButtonGroup } from "@/components/ui/button-group";
@@ -314,6 +324,7 @@ export function MetadataDialog({ open, path, name, onOpenChange }: MetadataDialo
   const [showEmpty, setShowEmpty] = useState(false);
   const [target, setTarget] = useState<"library" | "file">("library");
   const [trackDrafts, setTrackDrafts] = useState<TrackDraft[]>([]);
+  const [discardOpen, setDiscardOpen] = useState(false);
 
   const metadata = query.data;
   const fileWritesAllowed = metadata?.file_writes_allowed !== false;
@@ -350,14 +361,19 @@ export function MetadataDialog({ open, path, name, onOpenChange }: MetadataDialo
 
   const requestClose = (next: boolean) => {
     if (!next && editing && form.formState.isDirty) {
-      if (!window.confirm(t("metadata.unsavedConfirm"))) {
-        return;
-      }
+      setDiscardOpen(true);
+      return;
     }
     if (!next) {
       setEditing(false);
     }
     onOpenChange(next);
+  };
+
+  const discardAndClose = () => {
+    setDiscardOpen(false);
+    setEditing(false);
+    onOpenChange(false);
   };
 
   const save = form.handleSubmit((values) => {
@@ -399,156 +415,172 @@ export function MetadataDialog({ open, path, name, onOpenChange }: MetadataDialo
   });
 
   return (
-    <Dialog open={open} onOpenChange={requestClose}>
-      <DialogContent className="flex max-h-[min(40rem,calc(100%-2rem))] max-w-2xl flex-col gap-4 overflow-hidden md:text-base">
-        <DialogHeader>
-          <DialogTitle>{t("browse.metadata")}</DialogTitle>
-          <DialogDescription className="break-all">
-            {metadata?.display_name || name || path}
-          </DialogDescription>
-        </DialogHeader>
-        <div
-          className="min-h-0 flex-1 overflow-y-auto"
-          onKeyDown={(event) => {
-            if ((event.metaKey || event.ctrlKey) && event.key === "s") {
-              event.preventDefault();
-              if (editing) {
-                void save();
+    <>
+      <Dialog open={open} onOpenChange={requestClose}>
+        <DialogContent className="flex max-h-[min(40rem,calc(100%-2rem))] max-w-2xl flex-col gap-4 overflow-hidden md:text-base">
+          <DialogHeader>
+            <DialogTitle>{t("browse.metadata")}</DialogTitle>
+            <DialogDescription className="break-all">
+              {metadata?.display_name || name || path}
+            </DialogDescription>
+          </DialogHeader>
+          <div
+            className="min-h-0 flex-1 overflow-y-auto"
+            onKeyDown={(event) => {
+              if ((event.metaKey || event.ctrlKey) && event.key === "s") {
+                event.preventDefault();
+                if (editing) {
+                  void save();
+                }
               }
-            }
-          }}
-        >
-          {query.isLoading ? <Skeleton className="h-40 w-full" /> : null}
-          {query.isError ? (
-            <Alert variant="destructive">
-              <AlertTitle>{t("metadata.loadError")}</AlertTitle>
-              <AlertDescription>{translateApiError(query.error, t)}</AlertDescription>
-            </Alert>
-          ) : null}
-          {metadata ? (
-            <form className="flex flex-col gap-5" onSubmit={save}>
-              {patch.isError ? (
-                <Alert variant="destructive">
-                  <AlertDescription>{translateApiError(patch.error, t)}</AlertDescription>
-                </Alert>
-              ) : null}
-              {patch.isSuccess && (patch.data.library_only?.length ?? 0) > 0 ? (
-                <Alert>
-                  <AlertDescription>
-                    {t("metadata.savedLibraryOnly", {
-                      count: patch.data.library_only?.length ?? 0,
-                    })}
-                  </AlertDescription>
-                </Alert>
-              ) : null}
-              {(["details", "people", "media"] as const).map((group) => (
-                <section key={group} className="flex flex-col gap-2">
-                  <h3 className="text-sm font-medium md:text-base">
-                    {t(`metadata.group.${group}`)}
-                  </h3>
-                  {DIALOG_FIELDS.filter((field) => field.group === group).map((field) => (
-                    <DialogRow
-                      key={field.key}
-                      field={field}
-                      metadata={metadata}
-                      editing={editing}
-                      showEmpty={showEmpty}
-                      target={target}
-                      register={form.register}
-                      onReset={() => {
-                        patch.mutate({ target: "library", fields: { [field.key]: null } });
-                      }}
-                    />
-                  ))}
-                  {group === "media" && metadata.file_size ? (
-                    <div className="grid grid-cols-[8rem_minmax(0,1fr)] items-start gap-2">
-                      <span className="text-muted-foreground">{t("metadata.fieldFileSize")}</span>
-                      <span>{formatFileSize(metadata.file_size)}</span>
-                    </div>
-                  ) : null}
-                </section>
-              ))}
-              {metadata.raw && Object.keys(metadata.raw).length > 0 ? (
-                <Collapsible>
-                  <CollapsibleTrigger className="text-sm text-muted-foreground hover:underline md:text-base">
-                    {t("metadata.allFileTags")}
-                  </CollapsibleTrigger>
-                  <CollapsibleContent className="mt-2 flex flex-col gap-1">
-                    {Object.entries(metadata.raw).map(([key, value]) => (
-                      <p key={key} className="break-all text-sm text-muted-foreground">
-                        <span className="font-medium text-foreground">{key}</span> {value}
-                      </p>
+            }}
+          >
+            {query.isLoading ? <Skeleton className="h-40 w-full" /> : null}
+            {query.isError ? (
+              <Alert variant="destructive">
+                <AlertTitle>{t("metadata.loadError")}</AlertTitle>
+                <AlertDescription>{translateApiError(query.error, t)}</AlertDescription>
+              </Alert>
+            ) : null}
+            {metadata ? (
+              <form className="flex flex-col gap-5" onSubmit={save}>
+                {patch.isError ? (
+                  <Alert variant="destructive">
+                    <AlertDescription>{translateApiError(patch.error, t)}</AlertDescription>
+                  </Alert>
+                ) : null}
+                {patch.isSuccess && (patch.data.library_only?.length ?? 0) > 0 ? (
+                  <Alert>
+                    <AlertDescription>
+                      {t("metadata.savedLibraryOnly", {
+                        count: patch.data.library_only?.length ?? 0,
+                      })}
+                    </AlertDescription>
+                  </Alert>
+                ) : null}
+                {(["details", "people", "media"] as const).map((group) => (
+                  <section key={group} className="flex flex-col gap-2">
+                    <h3 className="text-sm font-medium md:text-base">
+                      {t(`metadata.group.${group}`)}
+                    </h3>
+                    {DIALOG_FIELDS.filter((field) => field.group === group).map((field) => (
+                      <DialogRow
+                        key={field.key}
+                        field={field}
+                        metadata={metadata}
+                        editing={editing}
+                        showEmpty={showEmpty}
+                        target={target}
+                        register={form.register}
+                        onReset={() => {
+                          patch.mutate({ target: "library", fields: { [field.key]: null } });
+                        }}
+                      />
                     ))}
-                  </CollapsibleContent>
-                </Collapsible>
-              ) : null}
-              <TrackSection
-                editing={editing && target === "file"}
-                streams={metadata.effective?.streams}
-                drafts={trackDrafts}
-                onChange={setTrackDrafts}
-              />
-              {!editing ? (
-                <label className="flex items-center gap-2 text-sm text-muted-foreground md:text-base">
-                  <Checkbox
-                    checked={showEmpty}
-                    onCheckedChange={(checked) => setShowEmpty(checked === true)}
-                  />
-                  {t("metadata.showEmpty")}
-                </label>
-              ) : null}
-            </form>
-          ) : null}
-        </div>
-        <DialogFooter className="flex-row items-center justify-between sm:justify-between">
-          {editing && fileWritesAllowed ? (
-            <div className="flex items-center gap-2">
-              <span className="text-sm text-muted-foreground">{t("metadata.saveTarget")}</span>
-              <ButtonGroup>
-                <Button
-                  type="button"
-                  variant={target === "library" ? "default" : "outline"}
-                  onClick={() => setTarget("library")}
-                >
-                  {t("metadata.destinationLibrary")}
-                </Button>
-                <Button
-                  type="button"
-                  variant={target === "file" ? "default" : "outline"}
-                  onClick={() => setTarget("file")}
-                >
-                  {t("metadata.destinationFile")}
-                </Button>
-              </ButtonGroup>
-            </div>
-          ) : (
-            <span />
-          )}
-          <div className="flex gap-2">
-            {editing ? (
-              <Button type="button" disabled={patch.isPending} onClick={() => void save()}>
-                {patch.isPending ? <Spinner data-icon="inline-start" /> : null}
-                {t("metadata.save")}
-              </Button>
-            ) : (
-              <Button
-                type="button"
-                onClick={() => {
-                  setTrackDrafts(trackDraftsFrom(metadata?.effective?.streams));
-                  setEditing(true);
-                }}
-                disabled={!metadata}
-              >
-                {t("metadata.edit")}
-              </Button>
-            )}
-            <Button type="button" variant="outline" onClick={() => requestClose(false)}>
-              {t("metadata.close")}
-            </Button>
+                    {group === "media" && metadata.file_size ? (
+                      <div className="grid grid-cols-[8rem_minmax(0,1fr)] items-start gap-2">
+                        <span className="text-muted-foreground">{t("metadata.fieldFileSize")}</span>
+                        <span>{formatFileSize(metadata.file_size)}</span>
+                      </div>
+                    ) : null}
+                  </section>
+                ))}
+                {metadata.raw && Object.keys(metadata.raw).length > 0 ? (
+                  <Collapsible>
+                    <CollapsibleTrigger className="text-sm text-muted-foreground hover:underline md:text-base">
+                      {t("metadata.allFileTags")}
+                    </CollapsibleTrigger>
+                    <CollapsibleContent className="mt-2 flex flex-col gap-1">
+                      {Object.entries(metadata.raw).map(([key, value]) => (
+                        <p key={key} className="break-all text-sm text-muted-foreground">
+                          <span className="font-medium text-foreground">{key}</span> {value}
+                        </p>
+                      ))}
+                    </CollapsibleContent>
+                  </Collapsible>
+                ) : null}
+                <TrackSection
+                  editing={editing && target === "file"}
+                  streams={metadata.effective?.streams}
+                  drafts={trackDrafts}
+                  onChange={setTrackDrafts}
+                />
+                {!editing ? (
+                  <label className="flex items-center gap-2 text-sm text-muted-foreground md:text-base">
+                    <Checkbox
+                      checked={showEmpty}
+                      onCheckedChange={(checked) => setShowEmpty(checked === true)}
+                    />
+                    {t("metadata.showEmpty")}
+                  </label>
+                ) : null}
+              </form>
+            ) : null}
           </div>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+          <DialogFooter className="flex-row items-center justify-between sm:justify-between">
+            {editing && fileWritesAllowed ? (
+              <div className="flex items-center gap-2">
+                <span className="text-sm text-muted-foreground">{t("metadata.saveTarget")}</span>
+                <ButtonGroup>
+                  <Button
+                    type="button"
+                    variant={target === "library" ? "default" : "outline"}
+                    onClick={() => setTarget("library")}
+                  >
+                    {t("metadata.destinationLibrary")}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant={target === "file" ? "default" : "outline"}
+                    onClick={() => setTarget("file")}
+                  >
+                    {t("metadata.destinationFile")}
+                  </Button>
+                </ButtonGroup>
+              </div>
+            ) : (
+              <span />
+            )}
+            <div className="flex gap-2">
+              {editing ? (
+                <Button type="button" disabled={patch.isPending} onClick={() => void save()}>
+                  {patch.isPending ? <Spinner data-icon="inline-start" /> : null}
+                  {t("metadata.save")}
+                </Button>
+              ) : (
+                <Button
+                  type="button"
+                  onClick={() => {
+                    setTrackDrafts(trackDraftsFrom(metadata?.effective?.streams));
+                    setEditing(true);
+                  }}
+                  disabled={!metadata}
+                >
+                  {t("metadata.edit")}
+                </Button>
+              )}
+              <Button type="button" variant="outline" onClick={() => requestClose(false)}>
+                {t("metadata.close")}
+              </Button>
+            </div>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      <AlertDialog open={discardOpen} onOpenChange={setDiscardOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("metadata.unsavedTitle")}</AlertDialogTitle>
+            <AlertDialogDescription>{t("metadata.unsavedConfirm")}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
+            <AlertDialogAction variant="destructive" onClick={discardAndClose}>
+              {t("metadata.discard")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
   );
 }
 

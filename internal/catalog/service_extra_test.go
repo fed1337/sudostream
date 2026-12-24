@@ -150,11 +150,11 @@ func TestService_ErrorAndMetadataPaths(t *testing.T) {
 	allure.Test(t, "unsupported library type and missing slug", func(a *allure.Context) {
 		t := a.T()
 		svc := NewService(PathCatalogIndex{}, stubAccess{libraries: []access.Library{{
-			ID: "1", Slug: "photos", RelPath: "photos", Type: access.LibraryTypePhotos,
+			ID: "1", Slug: "music", RelPath: "music", Type: access.LibraryTypeMusic,
 		}}}, stubMetadata{})
 
 		user := auth.PublicUser{Role: auth.RoleAdmin}
-		_, err := svc.GetLibraryCatalog(context.Background(), user, "photos", mediafs.PageOpts{})
+		_, err := svc.GetLibraryCatalog(context.Background(), user, "music", mediafs.PageOpts{})
 		if !errors.Is(err, ErrUnsupportedType) {
 			t.Fatalf("want ErrUnsupportedType, got %v", err)
 		}

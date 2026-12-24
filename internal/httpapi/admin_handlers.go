@@ -52,7 +52,7 @@ type PatchLibraryRequest struct {
 // CreateLibraryRequest creates an empty library registry row.
 type CreateLibraryRequest struct {
 	Name string `json:"name"`
-	Type string `json:"type"`
+	Type string `json:"type" binding:"required"`
 	Slug string `json:"slug"`
 }
 

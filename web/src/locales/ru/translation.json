@@ -163,9 +163,7 @@
     "types": {
       "film": "Фильмы",
       "series": "Сериалы",
-      "music": "Музыка",
-      "photos": "Фото",
-      "other": "Файлы"
+      "music": "Музыка"
     },
     "explorerTitle": "Проводник",
     "emptyFolder": "Папка пуста",
@@ -394,10 +392,13 @@
     "librariesDescription": "Создайте библиотеку и выберите любые папки на томе — верхнего уровня или вложенные, например tosort/friends.",
     "createLibrary": "Создать библиотеку",
     "createLibraryDescription": "Имя, тип и папки в дереве. Вложенные пути можно выбирать.",
+    "libraryTypePlaceholder": "Выберите тип",
+    "libraryTypeHelp": "Справка по типу библиотеки",
+    "libraryTypeTooltip": "Фильмы: кино и похожие одиночные файлы, включая домашнее видео.\nСериалы: всё, у чего есть серии — ТВ-шоу, аниме, документалки.\nМузыка: музыкальные библиотеки.",
     "createLibraryFailed": "Не удалось создать библиотеку",
     "folders": "Папки",
     "libraryFoldersTitle": "Папки",
-    "libraryFoldersDescription": "Каждая папка — не больше чем в одной библиотеке. Вложенные папки (tosort/friends) можно сочетать с папкой верхнего уровня (series).",
+    "libraryFoldersDescription": "Каждая папка — не больше чем в одной библиотеке. Вложенные папки (folder2/subfolder1) можно сочетать с папкой верхнего уровня (folder1).",
     "addFolder": "Добавить папки",
     "removeFolder": "Убрать",
     "addFolderFailed": "Не удалось добавить папку",

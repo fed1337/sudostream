@@ -13,6 +13,7 @@ import (
 	"strings"
 	"sudoStream/internal/access"
 	"sudoStream/internal/auth"
+	"sudoStream/internal/catalog"
 	"sudoStream/internal/mediafs"
 	"sudoStream/internal/playback"
 	"sudoStream/internal/transcode"
@@ -243,7 +244,7 @@ func TestBrowser_LibraryBranchesAndFiles(t *testing.T) {
 		libID := "lib-1"
 		store := &dlnaAccessStore{
 			libraries: []access.Library{
-				{ID: libID, Name: testFilmsName, Type: access.LibraryTypeOther, Roots: []string{"movies"}},
+				{ID: libID, Name: testFilmsName, Type: access.LibraryTypeFilm, Roots: []string{"movies"}},
 			},
 			grants: map[string]map[string]access.LibraryPermissions{
 				testTVID: {libID: {Read: true}},
@@ -506,6 +507,35 @@ func TestSOAP_MoreActionsAndFaults(t *testing.T) {
 		_, err := DecodeObjectID("!!!")
 		if err == nil {
 			t.Fatal("expected decode error")
+		}
+	})
+}
+
+func TestBrowser_MusicCatalogEmpty(t *testing.T) {
+	t.Parallel()
+
+	allure.Test(t, "music library catalog branch is empty", func(a *allure.Context) {
+		t := a.T()
+		libID := "music-1"
+		store := &dlnaAccessStore{
+			libraries: []access.Library{
+				{ID: libID, Name: "Music", Type: access.LibraryTypeMusic, Roots: []string{"music"}},
+			},
+			grants: map[string]map[string]access.LibraryPermissions{
+				testTVID: {libID: {Read: true}},
+			},
+		}
+		browser := &Browser{
+			Access:  access.NewService(store),
+			Catalog: catalog.NewService(nil, nil, nil),
+			SignKey: []byte("k"),
+			BaseURL: testDLNABase,
+		}
+		user := auth.PublicUser{ID: testTVID, Role: auth.RoleTV}
+		oid := EncodeObjectID(partLib, libID, partCatalog)
+		_, total, err := browser.BrowseDirectChildren(context.Background(), user, oid, 0, 10)
+		if err != nil || total != 0 {
+			t.Fatalf("total=%d err=%v", total, err)
 		}
 	})
 }

@@ -74,7 +74,7 @@ func filmIdentity(libraryType access.LibraryType, filmTitle, showName string) st
 		return filmTitle
 	case access.LibraryTypeSeries:
 		return showName
-	case access.LibraryTypeMusic, access.LibraryTypePhotos, access.LibraryTypeOther:
+	case access.LibraryTypeMusic:
 		return ""
 	default:
 		return ""

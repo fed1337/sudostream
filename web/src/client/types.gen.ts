@@ -44,7 +44,7 @@ export type InternalHttpapiCreateInviteRequest = {
 export type InternalHttpapiCreateLibraryRequest = {
   name?: string;
   slug?: string;
-  type?: string;
+  type: string;
 };
 
 export type InternalHttpapiCreateUserRequest = {
@@ -479,7 +479,7 @@ export type SudoStreamInternalAccessLibraryPermissions = {
   update?: boolean;
 };
 
-export type SudoStreamInternalAccessLibraryType = 'film' | 'series' | 'music' | 'photos' | 'other';
+export type SudoStreamInternalAccessLibraryType = 'film' | 'series' | 'music';
 
 export type SudoStreamInternalAccessUserGrantView = {
   library?: SudoStreamInternalAccessLibrary;

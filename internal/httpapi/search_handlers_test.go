@@ -189,7 +189,7 @@ func TestAdmin_ExclusiveLibraryRoots(t *testing.T) {
 
 			_ = createLibraryWithRootHTTP(ctx, t, router, "Series", "series", "series")
 
-			createBody := []byte(`{"name":"Other","type":"other"}`)
+			createBody := []byte(`{"name":"Other","type":"film"}`)
 			createRecorder := httptest.NewRecorder()
 			createRequest := httptest.NewRequestWithContext(
 				ctx,
@@ -335,7 +335,7 @@ func TestAdmin_LibraryFolderTreeRemoveAndDelete(
 				)
 			}
 
-			other := createLibraryWithRootHTTP(ctx, t, router, "Dumps", "dumps", "other")
+			other := createLibraryWithRootHTTP(ctx, t, router, "Dumps", "dumps", "film")
 			deleteOther := httptest.NewRecorder()
 			deleteOtherReq := httptest.NewRequestWithContext(
 				ctx,

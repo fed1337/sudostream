@@ -162,10 +162,8 @@
   "library": {
     "types": {
       "film": "Movies",
-      "series": "TV / Series",
-      "music": "Music",
-      "photos": "Photos",
-      "other": "Files"
+      "series": "Series",
+      "music": "Music"
     },
     "explorerTitle": "File explorer",
     "emptyFolder": "This folder is empty",
@@ -394,10 +392,13 @@
     "librariesDescription": "Create a library, then pick any folders on the volume — top-level or nested, like tosort/friends.",
     "createLibrary": "Create library",
     "createLibraryDescription": "Name the library, choose a type, and select folders in the tree. Nested paths are allowed.",
+    "libraryTypePlaceholder": "Select type",
+    "libraryTypeHelp": "Library type help",
+    "libraryTypeTooltip": "Movies: films and similar one-file titles, including family video dumps.\nSeries: anything with episodes, such as TV shows, anime, and documentary series.\nMusic: music libraries.",
     "createLibraryFailed": "Could not create library",
     "folders": "Folders",
     "libraryFoldersTitle": "Folders",
-    "libraryFoldersDescription": "Each folder belongs to at most one library. Nested folders (tosort/friends) are fine next to a top-level folder (series).",
+    "libraryFoldersDescription": "Each folder belongs to at most one library. Nested folders (folder2/subfolder) are fine next to a top-level folder (folder1).",
     "addFolder": "Add folders",
     "removeFolder": "Remove",
     "addFolderFailed": "Could not add folder",

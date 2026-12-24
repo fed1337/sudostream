@@ -246,7 +246,7 @@ export default function SearchPage() {
             <NativeSelectOption value="">{t("search.any")}</NativeSelectOption>
             {(facets?.libraryType ?? []).map((entry) => (
               <NativeSelectOption key={entry.value} value={entry.value}>
-                {t(`library.types.${entry.value ?? "other"}`, { defaultValue: entry.value })} (
+                {t(`library.types.${entry.value ?? "film"}`, { defaultValue: entry.value })} (
                 {entry.count})
               </NativeSelectOption>
             ))}

@@ -52,7 +52,7 @@ func TestStore_LibrariesAndGrants(t *testing.T) {
 			Slug:    testMoviesSlug,
 			RelPath: testMoviesSlug,
 			Name:    "Movies",
-			Type:    access.LibraryTypeOther,
+			Type:    access.LibraryTypeFilm,
 		})
 		if err != nil {
 			t.Fatalf("upsert library: %v", err)
@@ -70,7 +70,7 @@ func TestStore_LibrariesAndGrants(t *testing.T) {
 		if updated.Name != "Movies" {
 			t.Fatalf("unexpected library name: %q", updated.Name)
 		}
-		if updated.Type != access.LibraryTypeOther {
+		if updated.Type != access.LibraryTypeFilm {
 			t.Fatalf("expected existing type to be preserved, got %q", updated.Type)
 		}
 
@@ -269,17 +269,17 @@ func TestStore_RemoveRootAndDeleteLibrary( //nolint:cyclop,paralleltest // integ
 				t.Fatalf("delete gone library: %v", err)
 			}
 
-			other, err := store.CreateLibrary(ctx, access.Library{
-				Slug: "other",
-				Name: "Other",
-				Type: access.LibraryTypeOther,
+			extra, err := store.CreateLibrary(ctx, access.Library{
+				Slug: "extra",
+				Name: "Extra",
+				Type: access.LibraryTypeFilm,
 			})
 			if err != nil {
-				t.Fatalf("create other: %v", err)
+				t.Fatalf("create extra: %v", err)
 			}
-			err = store.DeleteLibrary(ctx, other.ID)
+			err = store.DeleteLibrary(ctx, extra.ID)
 			if err != nil {
-				t.Fatalf("delete other: %v", err)
+				t.Fatalf("delete extra: %v", err)
 			}
 		},
 	)

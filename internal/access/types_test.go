@@ -20,8 +20,8 @@ func TestParseLibraryType(t *testing.T) {
 		{name: "film", raw: "film"},
 		{name: "series", raw: testLibrarySeries},
 		{name: "music", raw: "music"},
-		{name: "photos", raw: "photos"},
-		{name: "other", raw: "other"},
+		{name: "photos", raw: "photos", wantErr: true},
+		{name: "other", raw: "other", wantErr: true},
 		{name: "unknown", raw: "podcasts", wantErr: true},
 	} {
 		allure.Test(t, "parse library type — "+tc.name, func(a *allure.Context) {

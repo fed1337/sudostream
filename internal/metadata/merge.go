@@ -14,7 +14,7 @@ func UsesMetadataForDisplay(libraryType access.LibraryType) bool {
 	switch libraryType {
 	case access.LibraryTypeFilm, access.LibraryTypeSeries:
 		return true
-	case access.LibraryTypeMusic, access.LibraryTypePhotos, access.LibraryTypeOther:
+	case access.LibraryTypeMusic:
 		return false
 	}
 
@@ -94,7 +94,7 @@ func DisplayName( //nolint:cyclop // display precedence is explicit per library 
 		}
 
 		return basename
-	case access.LibraryTypeMusic, access.LibraryTypePhotos, access.LibraryTypeOther:
+	case access.LibraryTypeMusic:
 		return basename
 	}
 

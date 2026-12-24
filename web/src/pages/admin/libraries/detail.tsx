@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Controller, useForm } from "react-hook-form";
+import { Controller, useForm, type Resolver } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useParams } from "react-router";
 import { ArrowLeftIcon, FolderPlusIcon, Trash2Icon } from "lucide-react";
@@ -28,9 +28,9 @@ import {
   postApiAdminMaintenanceByActionRun,
   postApiAdminMaintenanceRunsByIdCancel,
 } from "@/client/sdk.gen";
-import type { LibraryType } from "@/api/media";
 import { libraryRoots } from "@/api/media";
 import { ConfirmActionButton } from "@/components/confirm-action-button";
+import { FieldHelp } from "@/components/field-help";
 import { FolderTreePicker } from "@/components/folder-tree-picker";
 import { LibraryTypeBadge } from "@/components/library-type-badge";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -58,7 +58,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { extractApiErrorMessage, translateApiError } from "@/lib/api-error";
-import { LIBRARY_TYPES } from "@/lib/library-types";
+import { isLibraryType, LIBRARY_TYPES } from "@/lib/library-types";
 import {
   LIBRARY_CARD_TITLE_CLASS,
   LibraryFileWritesCard,
@@ -92,8 +92,6 @@ type ProvidersSaveBody = {
   allowFileWrites: boolean;
   remuxAsyncMb: number;
 };
-const PROVIDER_LIBRARY_TYPES: LibraryType[] = ["film", "series"];
-
 export { MaintenanceActionCard } from "@/pages/admin/libraries/maintenance-cards";
 
 export default function AdminLibraryDetailPage() {
@@ -127,9 +125,7 @@ export default function AdminLibraryDetailPage() {
   });
 
   const library = (librariesQuery.data?.libraries ?? []).find((item) => item.id === id);
-  const supportsProviders = PROVIDER_LIBRARY_TYPES.includes(
-    (library?.type ?? "other") as LibraryType,
-  );
+  const supportsProviders = library?.type === "film" || library?.type === "series";
 
   const providersQuery = useQuery({
     ...getApiAdminLibrariesByIdProvidersOptions({ path: { id } }),
@@ -173,24 +169,29 @@ export default function AdminLibraryDetailPage() {
           .string()
           .trim()
           .min(1, { error: t("validation.required") }),
-        type: z.enum(["film", "series", "music", "photos", "other"]),
+        type: z.enum(["film", "series", "music"]),
       }),
     [t],
   );
   type LibrarySettingsValues = z.infer<typeof librarySchema>;
+  type LibraryFormValues = { name: string; type: LibrarySettingsValues["type"] | "" };
 
-  const libraryForm = useForm<LibrarySettingsValues>({
-    resolver: zodResolver(librarySchema),
-    defaultValues: { name: "", type: "other" },
+  const libraryForm = useForm<LibraryFormValues, unknown, LibrarySettingsValues>({
+    resolver: zodResolver(librarySchema) as Resolver<
+      LibraryFormValues,
+      unknown,
+      LibrarySettingsValues
+    >,
+    defaultValues: { name: "", type: "" },
   });
 
   // Hydrate once per library id. Object-identity sync skips when the list query is
   // already cached on first paint (common when navigating from /admin/libraries).
-  if (library?.id === id && hydratedLibraryId !== id) {
+  if (library?.id === id && hydratedLibraryId !== id && isLibraryType(library.type)) {
     setHydratedLibraryId(id);
     libraryForm.reset({
       name: library.name?.trim() || library.slug || "",
-      type: (library.type ?? "other") as LibraryType,
+      type: library.type,
     });
   }
 
@@ -266,10 +267,10 @@ export default function AdminLibraryDetailPage() {
       return response.data.library;
     },
     onSuccess: (updated) => {
-      if (updated) {
+      if (updated && isLibraryType(updated.type)) {
         libraryForm.reset({
           name: updated.name?.trim() || updated.slug || "",
-          type: (updated.type ?? "other") as LibraryType,
+          type: updated.type,
         });
       }
       void librariesQuery.refetch();
@@ -514,7 +515,12 @@ export default function AdminLibraryDetailPage() {
                 <FieldError errors={[libraryForm.formState.errors.name]} />
               </Field>
               <Field>
-                <FieldLabel>{t("admin.type")}</FieldLabel>
+                <div className="flex items-center gap-2">
+                  <FieldLabel>{t("admin.type")}</FieldLabel>
+                  <FieldHelp label={t("admin.libraryTypeHelp")}>
+                    {t("admin.libraryTypeTooltip")}
+                  </FieldHelp>
+                </div>
                 <Controller
                   control={libraryForm.control}
                   name="type"
@@ -522,7 +528,9 @@ export default function AdminLibraryDetailPage() {
                     <Select value={field.value} onValueChange={field.onChange}>
                       <SelectTrigger className="w-48">
                         <SelectValue>
-                          <LibraryTypeBadge type={field.value} />
+                          <LibraryTypeBadge
+                            type={isLibraryType(field.value) ? field.value : undefined}
+                          />
                         </SelectValue>
                       </SelectTrigger>
                       <SelectContent>

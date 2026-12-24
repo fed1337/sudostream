@@ -100,6 +100,9 @@
                         "type": "string"
                     }
                 },
+                "required": [
+                    "type"
+                ],
                 "type": "object"
             },
             "internal_httpapi.CreateUserRequest": {
@@ -1223,17 +1226,13 @@
                 "enum": [
                     "film",
                     "series",
-                    "music",
-                    "photos",
-                    "other"
+                    "music"
                 ],
                 "type": "string",
                 "x-enum-varnames": [
                     "LibraryTypeFilm",
                     "LibraryTypeSeries",
-                    "LibraryTypeMusic",
-                    "LibraryTypePhotos",
-                    "LibraryTypeOther"
+                    "LibraryTypeMusic"
                 ]
             },
             "sudoStream_internal_access.UserGrantView": {
@@ -3111,7 +3110,7 @@
     "info": {
         "description": "HTTP API for browsing and streaming media files.",
         "title": "sudoStream API",
-        "version": "0.9.0"
+        "version": "0.10.0"
     },
     "externalDocs": {
         "description": "",

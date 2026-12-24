@@ -776,7 +776,7 @@ func TestStore_Search_RankGroups(t *testing.T) {
 			t.Fatalf("film library: %v", err)
 		}
 		home, err := accessStore.UpsertLibrary(ctx, access.Library{
-			Slug: "home", RelPath: "home", Name: "Home", Type: access.LibraryTypeOther,
+			Slug: "home", RelPath: "home", Name: "Home", Type: access.LibraryTypeMusic,
 		})
 		if err != nil {
 			t.Fatalf("home library: %v", err)

@@ -81,7 +81,7 @@ func CatalogDenormFrom( //nolint:cyclop // film vs series identity branches
 			EpisodeTitle: episodeTitle,
 			DisplayName:  display,
 		}
-	case access.LibraryTypeMusic, access.LibraryTypePhotos, access.LibraryTypeOther:
+	case access.LibraryTypeMusic:
 		return CatalogDenorm{
 			SortTitle:   basename,
 			DisplayName: display,

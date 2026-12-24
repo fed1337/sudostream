@@ -120,7 +120,7 @@ export function ShortcutsDialog() {
         <TooltipContent sideOffset={6}>{t("shortcuts.open")}</TooltipContent>
       </Tooltip>
       <DialogContent showCloseButton={false} className="w-max text-base sm:max-w-[calc(100%-2rem)]">
-        <DialogHeader className="flex-row items-start justify-between gap-6">
+        <DialogHeader className="flex-row items-start justify-between gap-6 pr-0">
           <div className="flex flex-col gap-2">
             <DialogTitle className="text-lg">{t("shortcuts.title")}</DialogTitle>
             <DialogDescription className="text-base">

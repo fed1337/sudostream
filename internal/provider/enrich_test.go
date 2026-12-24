@@ -718,8 +718,8 @@ func TestEnricher_NoopsAndSetupFailures(t *testing.T) { //nolint:cyclop // setup
 				}
 			}
 
-			photos := newFixture(t, access.LibraryTypePhotos, empty, nil)
-			_, err := photos.enricher.Enrich(ctx, testLibraryID, TaskMetadata)
+			music := newFixture(t, access.LibraryTypeMusic, empty, nil)
+			_, err := music.enricher.Enrich(ctx, testLibraryID, TaskMetadata)
 			if !errors.Is(err, ErrUnsupportedLibraryType) {
 				t.Fatalf("want ErrUnsupportedLibraryType, got %v", err)
 			}

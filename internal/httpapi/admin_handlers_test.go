@@ -128,6 +128,10 @@ func TestAdmin_ErrorBranches(t *testing.T) {
 				malformedJSONBody, http.StatusBadRequest,
 			},
 			{
+				"create library missing type", http.MethodPost, "/api/admin/libraries",
+				`{"name":"Movies"}`, http.StatusBadRequest,
+			},
+			{
 				"patch library bad type", http.MethodPatch, "/api/admin/libraries/" + missingUUID,
 				`{"type":"bogus"}`, http.StatusBadRequest,
 			},

@@ -65,8 +65,8 @@ func (m *memoryStore) CreateLibrary(
 	_ context.Context,
 	library access.Library,
 ) (access.Library, error) {
-	if library.Type == "" {
-		library.Type = access.LibraryTypeOther
+	if _, err := access.ParseLibraryType(string(library.Type)); err != nil {
+		return access.Library{}, err
 	}
 	if len(library.Roots) == 0 && library.RelPath != "" {
 		library.Roots = []string{library.RelPath}

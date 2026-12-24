@@ -106,6 +106,9 @@ export const internal_httpapi_CreateLibraryRequestSchema = {
       type: 'string'
     }
   },
+  required: [
+    'type'
+  ],
   type: 'object'
 } as const;
 
@@ -1302,17 +1305,13 @@ export const sudoStream_internal_access_LibraryTypeSchema = {
   enum: [
     'film',
     'series',
-    'music',
-    'photos',
-    'other'
+    'music'
   ],
   type: 'string',
   'x-enum-varnames': [
     'LibraryTypeFilm',
     'LibraryTypeSeries',
-    'LibraryTypeMusic',
-    'LibraryTypePhotos',
-    'LibraryTypeOther'
+    'LibraryTypeMusic'
   ]
 } as const;
 

@@ -374,7 +374,7 @@ export function ProviderTaskCard({
                       }
                     }}
                   >
-                    <SelectTrigger className="w-56">
+                    <SelectTrigger className="w-full md:w-56">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -412,7 +412,7 @@ export function ProviderTaskCard({
                     name="metadataWriteTarget"
                     render={({ field }) => (
                       <Select value={field.value} onValueChange={field.onChange}>
-                        <SelectTrigger className="w-52">
+                        <SelectTrigger className="w-full md:w-52">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
@@ -434,7 +434,7 @@ export function ProviderTaskCard({
                     name="metadataApplyMode"
                     render={({ field }) => (
                       <Select value={field.value} onValueChange={field.onChange}>
-                        <SelectTrigger className="w-56">
+                        <SelectTrigger className="w-full md:w-56">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
@@ -677,7 +677,7 @@ export function LibraryFileWritesCard({
                 name="dialogWriteTarget"
                 render={({ field }) => (
                   <Select value={field.value} onValueChange={field.onChange}>
-                    <SelectTrigger className="w-52">
+                    <SelectTrigger className="w-full md:w-52">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>

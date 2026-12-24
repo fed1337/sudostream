@@ -213,7 +213,7 @@ export function PlaybackSettingsSection() {
                   setDraftSubtitleMode(normalizeSubtitleMode(value));
                 }}
               >
-                <SelectTrigger id="subtitle-mode" className="w-full max-w-md">
+                <SelectTrigger id="subtitle-mode" className="w-full md:max-w-md">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

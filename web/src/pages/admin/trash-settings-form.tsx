@@ -88,7 +88,7 @@ export function TrashSettingsForm({
             id="retention-days"
             type="number"
             min={1}
-            className="max-w-md"
+            className="w-full md:max-w-md"
             aria-invalid={Boolean(errors.retentionDays)}
             {...form.register("retentionDays", { valueAsNumber: true })}
           />

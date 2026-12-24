@@ -216,7 +216,7 @@ export default function AdminLibrariesPage() {
                   <Select value={field.value || undefined} onValueChange={field.onChange}>
                     <SelectTrigger
                       id="create-library-type"
-                      className="w-52"
+                      className="w-full md:w-52"
                       aria-invalid={Boolean(createForm.formState.errors.type)}
                     >
                       <SelectValue placeholder={t("admin.libraryTypePlaceholder")} />

@@ -229,7 +229,7 @@ export default function SearchPage() {
               })
             }
           >
-            <SelectTrigger>
+            <SelectTrigger className="w-full md:w-fit">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -257,7 +257,7 @@ export default function SearchPage() {
               })
             }
           >
-            <SelectTrigger>
+            <SelectTrigger className="w-full md:w-fit">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

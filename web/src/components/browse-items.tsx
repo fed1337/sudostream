@@ -384,15 +384,18 @@ export function BrowseBreadcrumbs({ crumbs, librarySlug, roots }: BrowseBreadcru
         {trail.map((crumb, index) => {
           const subPath = toBrowseSubPath(roots, crumb.path);
           const isLast = index === trail.length - 1;
+          const href = subPath
+            ? `/libraries/${librarySlug}/browse/${subPath}`
+            : `/libraries/${librarySlug}/browse`;
           return (
             <Fragment key={crumb.path}>
               <BreadcrumbSeparator />
               <BreadcrumbItem>
-                {isLast || !subPath ? (
+                {isLast ? (
                   <BreadcrumbPage>{crumb.name}</BreadcrumbPage>
                 ) : (
                   <BreadcrumbLink asChild>
-                    <Link to={`/libraries/${librarySlug}/browse/${subPath}`}>{crumb.name}</Link>
+                    <Link to={href}>{crumb.name}</Link>
                   </BreadcrumbLink>
                 )}
               </BreadcrumbItem>

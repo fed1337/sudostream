@@ -531,7 +531,7 @@ export default function AdminSettingsPage() {
                 <Input
                   id="proxyUrl"
                   placeholder="socks5h://127.0.0.1:7890"
-                  className="max-w-xl"
+                  className="w-full md:max-w-xl"
                   autoComplete="off"
                   aria-invalid={Boolean(networkErrors.proxyUrl)}
                   {...networkForm.register("proxyUrl")}
@@ -544,7 +544,7 @@ export default function AdminSettingsPage() {
                 <FieldLabel htmlFor="proxyUser">{t("admin.proxyUser")}</FieldLabel>
                 <Input
                   id="proxyUser"
-                  className="max-w-md"
+                  className="w-full md:max-w-md"
                   autoComplete="off"
                   {...networkForm.register("proxyUser")}
                 />
@@ -555,7 +555,7 @@ export default function AdminSettingsPage() {
                 <Input
                   id="proxyPassword"
                   type="password"
-                  className="max-w-md"
+                  className="w-full md:max-w-md"
                   autoComplete="new-password"
                   placeholder={
                     hasProxyPassword
@@ -572,7 +572,7 @@ export default function AdminSettingsPage() {
                 <Input
                   id="noProxy"
                   placeholder="localhost,127.0.0.1,.lan"
-                  className="max-w-xl"
+                  className="w-full md:max-w-xl"
                   autoComplete="off"
                   {...networkForm.register("noProxy")}
                 />
@@ -674,7 +674,7 @@ export default function AdminSettingsPage() {
                         }
                       }}
                     >
-                      <SelectTrigger id="hwAccel" className="w-full max-w-md">
+                      <SelectTrigger id="hwAccel" className="w-full md:max-w-md">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -709,7 +709,7 @@ export default function AdminSettingsPage() {
                         field.onChange(value as DownmixValue);
                       }}
                     >
-                      <SelectTrigger id="downmixAlgorithm" className="w-full max-w-md">
+                      <SelectTrigger id="downmixAlgorithm" className="w-full md:max-w-md">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -737,7 +737,7 @@ export default function AdminSettingsPage() {
                   min={0.5}
                   max={3}
                   step={0.1}
-                  className="max-w-md"
+                  className="w-full md:max-w-md"
                   aria-invalid={Boolean(transcodeErrors.downmixBoost)}
                   {...transcodeForm.register("downmixBoost")}
                 />
@@ -788,7 +788,7 @@ export default function AdminSettingsPage() {
                         field.onChange(value as ToneAlgoValue);
                       }}
                     >
-                      <SelectTrigger id="toneMappingAlgorithm" className="w-full max-w-md">
+                      <SelectTrigger id="toneMappingAlgorithm" className="w-full md:max-w-md">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -884,7 +884,7 @@ export default function AdminSettingsPage() {
                     >
                       <SelectTrigger
                         id="dlnaUser"
-                        className="w-full max-w-md"
+                        className="w-full md:max-w-md"
                         aria-invalid={Boolean(dlnaErrors.userId)}
                       >
                         <SelectValue placeholder={t("admin.dlnaUser")} />

@@ -275,7 +275,7 @@ function SelectField({
           })
         }
       >
-        <SelectTrigger aria-label={label}>
+        <SelectTrigger aria-label={label} className="w-full md:w-fit">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -361,7 +361,7 @@ function BlurField({
         type={type}
         defaultValue={current}
         aria-label={label}
-        className="w-36 md:w-40"
+        className="w-full md:w-40"
         onBlur={(event) =>
           replaceParams((next) => {
             const value = event.target.value.trim();

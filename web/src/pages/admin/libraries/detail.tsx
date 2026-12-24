@@ -528,7 +528,7 @@ export default function AdminLibraryDetailPage() {
                   render={({ field }) => (
                     <Select value={field.value} onValueChange={field.onChange}>
                       <SelectTrigger
-                        className="w-52"
+                        className="w-full md:w-52"
                         aria-invalid={Boolean(libraryForm.formState.errors.type)}
                       >
                         <SelectValue />

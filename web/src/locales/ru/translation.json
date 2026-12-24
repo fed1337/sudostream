@@ -1060,6 +1060,7 @@
     "oidcNotEnabled": "OIDC не включён",
     "oidcStartFailed": "не удалось начать вход OIDC",
     "oidcTemporarilyUnavailable": "OIDC временно недоступен",
+    "pathIsNotADirectory": "путь не является папкой",
     "pathIsNotASupportedVideoFile": "путь не является поддерживаемым видеофайлом",
     "playbackMetadataUnavailable": "метаданные воспроизведения недоступны",
     "providerPosterNotAvailable": "постер провайдера недоступен",

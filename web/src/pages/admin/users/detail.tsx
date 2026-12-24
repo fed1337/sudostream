@@ -347,7 +347,7 @@ export default function AdminUserDetailPage() {
             patchMutation.mutate({ role });
           }}
         >
-          <SelectTrigger className="w-52">
+          <SelectTrigger className="w-full md:w-52">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>

@@ -11,6 +11,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { Kbd, KbdGroup } from "@/components/ui/kbd";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 type Chord = string[];
@@ -35,16 +36,11 @@ function modifierKey(): string {
 
 function KeyChord({ keys }: { keys: Chord }) {
   return (
-    <span className="inline-flex items-center gap-1">
+    <KbdGroup>
       {keys.map((key, index) => (
-        <span key={`${key}-${index}`} className="inline-flex items-center gap-1">
-          {index > 0 ? <span className="text-muted-foreground">+</span> : null}
-          <kbd className="inline-flex h-8 min-w-8 items-center justify-center rounded-md border bg-muted px-2 font-sans text-base font-medium text-foreground">
-            {key}
-          </kbd>
-        </span>
+        <Kbd key={`${key}-${index}`}>{key}</Kbd>
       ))}
-    </span>
+    </KbdGroup>
   );
 }
 

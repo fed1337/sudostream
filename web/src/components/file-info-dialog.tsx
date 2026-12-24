@@ -501,16 +501,17 @@ export function MetadataDialog({ open, path, name, onOpenChange }: MetadataDialo
           ) : null}
         </div>
         <DialogFooter className="flex-row items-center justify-between sm:justify-between">
-          {editing ? (
-            <ButtonGroup>
-              <Button
-                type="button"
-                variant={target === "library" ? "default" : "outline"}
-                onClick={() => setTarget("library")}
-              >
-                {t("metadata.destinationLibrary")}
-              </Button>
-              {fileWritesAllowed ? (
+          {editing && fileWritesAllowed ? (
+            <div className="flex items-center gap-2">
+              <span className="text-sm text-muted-foreground">{t("metadata.saveTarget")}</span>
+              <ButtonGroup>
+                <Button
+                  type="button"
+                  variant={target === "library" ? "default" : "outline"}
+                  onClick={() => setTarget("library")}
+                >
+                  {t("metadata.destinationLibrary")}
+                </Button>
                 <Button
                   type="button"
                   variant={target === "file" ? "default" : "outline"}
@@ -518,8 +519,8 @@ export function MetadataDialog({ open, path, name, onOpenChange }: MetadataDialo
                 >
                   {t("metadata.destinationFile")}
                 </Button>
-              ) : null}
-            </ButtonGroup>
+              </ButtonGroup>
+            </div>
           ) : (
             <span />
           )}

@@ -381,6 +381,7 @@
     "conflict": "Конфликт",
     "destinationLibrary": "Библиотека",
     "destinationFile": "Файл",
+    "saveTarget": "Сохранить в",
     "group": {
       "details": "Сведения",
       "people": "Съёмочная группа",

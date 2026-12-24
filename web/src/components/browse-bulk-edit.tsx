@@ -111,22 +111,25 @@ export function BrowseBulkEdit({
           </FieldGroup>
           {error ? <p className="text-sm text-destructive">{error}</p> : null}
           <DialogFooter className="flex-row items-center justify-between sm:justify-between">
-            <ButtonGroup>
-              <Button
-                type="button"
-                variant={target === "library" ? "default" : "outline"}
-                onClick={() => setTarget("library")}
-              >
-                {t("metadata.destinationLibrary")}
-              </Button>
-              <Button
-                type="button"
-                variant={target === "file" ? "default" : "outline"}
-                onClick={() => setTarget("file")}
-              >
-                {t("metadata.destinationFile")}
-              </Button>
-            </ButtonGroup>
+            <div className="flex items-center gap-2">
+              <span className="text-sm text-muted-foreground">{t("metadata.saveTarget")}</span>
+              <ButtonGroup>
+                <Button
+                  type="button"
+                  variant={target === "library" ? "default" : "outline"}
+                  onClick={() => setTarget("library")}
+                >
+                  {t("metadata.destinationLibrary")}
+                </Button>
+                <Button
+                  type="button"
+                  variant={target === "file" ? "default" : "outline"}
+                  onClick={() => setTarget("file")}
+                >
+                  {t("metadata.destinationFile")}
+                </Button>
+              </ButtonGroup>
+            </div>
             <Button type="submit" disabled={form.formState.isSubmitting}>
               {form.formState.isSubmitting ? <Spinner data-icon="inline-start" /> : null}
               {t("metadata.save")}

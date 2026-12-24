@@ -381,6 +381,7 @@
     "conflict": "Conflict",
     "destinationLibrary": "Library",
     "destinationFile": "File",
+    "saveTarget": "Save to",
     "group": {
       "details": "Details",
       "people": "Cast and crew",

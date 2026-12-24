@@ -332,7 +332,7 @@ export default function AdminUserDetailPage() {
       <section className="flex flex-col gap-4">
         <h2 className="text-lg font-medium">{t("admin.role")}</h2>
         <NativeSelect
-          className="w-36"
+          className="w-52"
           value={user.role ?? "user"}
           disabled={patchMutation.isPending}
           onChange={(event) => {

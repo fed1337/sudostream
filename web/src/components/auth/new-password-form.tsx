@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { PasswordInput } from "@/components/password-input";
 import { Spinner } from "@/components/ui/spinner";
+import { useRetranslateFormErrors } from "@/hooks/use-retranslate-form-errors";
 
 export type NewPasswordFormValues = {
   password: string;
@@ -50,6 +51,7 @@ export function NewPasswordForm({
     resolver: zodResolver(schema),
     defaultValues: { password: "", confirmPassword: "" },
   });
+  useRetranslateFormErrors(form);
 
   return (
     <form

@@ -50,6 +50,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useRetranslateFormErrors } from "@/hooks/use-retranslate-form-errors";
 import { extractApiErrorMessage, translateApiError } from "@/lib/api-error";
 function formatDate(value?: string): string {
   if (!value) {
@@ -100,7 +101,7 @@ export default function AdminUsersPage() {
     () =>
       z.object({
         email: z.email({ error: t("validation.email") }),
-        role: z.string().min(1),
+        role: z.string().min(1, { error: t("validation.required") }),
       }),
     [t],
   );
@@ -111,7 +112,7 @@ export default function AdminUsersPage() {
       z.object({
         email: z.email({ error: t("validation.email") }),
         password: z.string().min(8, { error: t("validation.passwordMin") }),
-        role: z.string().min(1),
+        role: z.string().min(1, { error: t("validation.required") }),
       }),
     [t],
   );
@@ -128,6 +129,8 @@ export default function AdminUsersPage() {
     defaultValues: { email: "", password: "", role: "user" },
   });
   const createRole = useWatch({ control: createForm.control, name: "role" });
+  useRetranslateFormErrors(inviteForm);
+  useRetranslateFormErrors(createForm);
 
   const inviteMutation = useMutation({
     mutationFn: async (values: InviteValues) => {
@@ -292,7 +295,7 @@ export default function AdminUsersPage() {
                 />
                 <FieldError errors={[inviteForm.formState.errors.email]} />
               </Field>
-              <Field>
+              <Field data-invalid={Boolean(inviteForm.formState.errors.role)}>
                 <FieldLabel htmlFor="invite-role">{t("admin.role")}</FieldLabel>
                 <Select
                   value={inviteRole}
@@ -300,7 +303,11 @@ export default function AdminUsersPage() {
                     inviteForm.setValue("role", role);
                   }}
                 >
-                  <SelectTrigger id="invite-role" className="w-full">
+                  <SelectTrigger
+                    id="invite-role"
+                    className="w-full"
+                    aria-invalid={Boolean(inviteForm.formState.errors.role)}
+                  >
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -311,6 +318,7 @@ export default function AdminUsersPage() {
                     </SelectGroup>
                   </SelectContent>
                 </Select>
+                <FieldError errors={[inviteForm.formState.errors.role]} />
               </Field>
             </FieldGroup>
             <DialogFooter>
@@ -356,7 +364,7 @@ export default function AdminUsersPage() {
                 />
                 <FieldError errors={[createForm.formState.errors.password]} />
               </Field>
-              <Field>
+              <Field data-invalid={Boolean(createForm.formState.errors.role)}>
                 <FieldLabel htmlFor="create-role">{t("admin.role")}</FieldLabel>
                 <Select
                   value={createRole}
@@ -364,7 +372,11 @@ export default function AdminUsersPage() {
                     createForm.setValue("role", role);
                   }}
                 >
-                  <SelectTrigger id="create-role" className="w-full">
+                  <SelectTrigger
+                    id="create-role"
+                    className="w-full"
+                    aria-invalid={Boolean(createForm.formState.errors.role)}
+                  >
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -375,6 +387,7 @@ export default function AdminUsersPage() {
                     </SelectGroup>
                   </SelectContent>
                 </Select>
+                <FieldError errors={[createForm.formState.errors.role]} />
               </Field>
             </FieldGroup>
             <DialogFooter>

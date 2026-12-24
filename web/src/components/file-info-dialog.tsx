@@ -36,6 +36,7 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { useMetadata, usePatchMetadata } from "@/hooks/use-metadata";
+import { useRetranslateFormErrors } from "@/hooks/use-retranslate-form-errors";
 import { translateApiError } from "@/lib/api-error";
 import { formatBitrate, formatDuration, formatFileSize } from "@/lib/media-item";
 
@@ -348,6 +349,7 @@ export function MetadataDialog({ open, path, name, onOpenChange }: MetadataDialo
     resolver: zodResolver(schema),
     defaultValues: {},
   });
+  useRetranslateFormErrors(form);
 
   useEffect(() => {
     const draft: DraftValues = {};

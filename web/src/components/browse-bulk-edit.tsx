@@ -1,7 +1,7 @@
+import { useMemo, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
-import { useState } from "react";
 import { z } from "zod";
 
 import { patchMetadataBulk } from "@/api/metadata";
@@ -18,15 +18,8 @@ import {
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
+import { useRetranslateFormErrors } from "@/hooks/use-retranslate-form-errors";
 import { translateApiError } from "@/lib/api-error";
-
-const bulkSchema = z.object({
-  show: z.string(),
-  season: z.string(),
-  genres: z.string(),
-});
-
-type BulkValues = z.infer<typeof bulkSchema>;
 
 export function BrowseBulkEdit({
   open,
@@ -42,10 +35,25 @@ export function BrowseBulkEdit({
   const { t } = useTranslation();
   const [target, setTarget] = useState<"library" | "file">("library");
   const [error, setError] = useState("");
+  const bulkSchema = useMemo(
+    () =>
+      z.object({
+        show: z.string(),
+        season: z
+          .string()
+          .refine((value) => value.trim() === "" || Number.isFinite(Number(value)), {
+            error: t("validation.number"),
+          }),
+        genres: z.string(),
+      }),
+    [t],
+  );
+  type BulkValues = z.infer<typeof bulkSchema>;
   const form = useForm<BulkValues>({
     resolver: zodResolver(bulkSchema),
     defaultValues: { show: "", season: "", genres: "" },
   });
+  useRetranslateFormErrors(form);
 
   const save = form.handleSubmit(async (values) => {
     setError("");
@@ -54,12 +62,7 @@ export function BrowseBulkEdit({
       fields.show = values.show.trim();
     }
     if (values.season.trim()) {
-      const season = Number(values.season);
-      if (!Number.isFinite(season)) {
-        form.setError("season", { message: t("validation.number") });
-        return;
-      }
-      fields.season = season;
+      fields.season = Number(values.season);
     }
     if (values.genres.trim()) {
       fields.genres = values.genres

@@ -9,6 +9,7 @@ import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/c
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
+import { useRetranslateFormErrors } from "@/hooks/use-retranslate-form-errors";
 
 export type TrashSettingsValues = {
   enabled: boolean;
@@ -46,6 +47,7 @@ export function TrashSettingsForm({
     resolver: zodResolver(schema),
     defaultValues: { enabled, retentionDays },
   });
+  useRetranslateFormErrors(form);
 
   useEffect(() => {
     form.reset({ enabled, retentionDays });

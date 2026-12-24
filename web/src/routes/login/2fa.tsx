@@ -16,6 +16,7 @@ import { Field, FieldError, FieldDescription, FieldGroup, FieldLabel } from "@/c
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { completeLoginSession } from "@/hooks/use-auth";
+import { useRetranslateFormErrors } from "@/hooks/use-retranslate-form-errors";
 import { clearLoginRedirectFlag } from "@/lib/auth-session";
 import { extractApiErrorMessage, translateApiError } from "@/lib/api-error";
 
@@ -62,6 +63,7 @@ export default function LoginTwoFactorPage() {
     resolver: zodResolver(schema),
     defaultValues: { code: "" },
   });
+  useRetranslateFormErrors(form);
 
   useEffect(() => {
     form.clearErrors();

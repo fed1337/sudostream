@@ -4,6 +4,7 @@ import { initReactI18next } from "react-i18next";
 
 import en from "@/locales/en/translation.json";
 import ru from "@/locales/ru/translation.json";
+import { applyZodLocale } from "@/lib/zod-locale";
 
 export const SUPPORTED_LOCALES = [
   { code: "en" as const, flag: "🇬🇧", label: "English" },
@@ -20,6 +21,12 @@ export function localeCode(language: string | undefined): SupportedLocale {
 
   return "en";
 }
+
+applyZodLocale(
+  typeof localStorage === "undefined"
+    ? "en"
+    : (localStorage.getItem("i18nextLng") ?? globalThis.navigator?.language),
+);
 
 void i18n
   .use(LanguageDetector)
@@ -39,6 +46,13 @@ void i18n
     interpolation: {
       escapeValue: false,
     },
+  })
+  .then(() => {
+    applyZodLocale(i18n.resolvedLanguage ?? i18n.language);
   });
+
+i18n.on("languageChanged", (language) => {
+  applyZodLocale(language);
+});
 
 export default i18n;

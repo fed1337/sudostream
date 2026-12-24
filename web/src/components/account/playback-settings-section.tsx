@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
+import { useRetranslateFormErrors } from "@/hooks/use-retranslate-form-errors";
 import { extractApiErrorMessage, translateApiError } from "@/lib/api-error";
 import { audioLanguageOptions } from "@/lib/audio-languages";
 import { localeCode } from "@/lib/i18n";
@@ -54,6 +55,7 @@ export function PlaybackSettingsSection() {
       autoNextEpisode: false,
     },
   });
+  useRetranslateFormErrors(form);
 
   const serverAudio = prefsQuery.data?.audioLanguages ?? [];
   const serverSubtitles = prefsQuery.data?.subtitleLanguages ?? [];

@@ -44,7 +44,9 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { useRetranslateFormErrors } from "@/hooks/use-retranslate-form-errors";
 import { extractApiErrorMessage, translateApiError } from "@/lib/api-error";
+
 function formatDate(value?: string): string {
   if (!value) {
     return "—";
@@ -465,6 +467,7 @@ function AdminChangeEmailForm({ currentEmail, pending, onSave }: AdminChangeEmai
     resolver: zodResolver(schema),
     defaultValues: { email: "" },
   });
+  useRetranslateFormErrors(form);
   const email = form.watch("email");
   const errors = form.formState.errors;
 

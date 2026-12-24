@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
+import { useRetranslateFormErrors } from "@/hooks/use-retranslate-form-errors";
 import { extractApiErrorMessage, translateApiError } from "@/lib/api-error";
 
 export default function ForgotPasswordPage() {
@@ -32,6 +33,7 @@ export default function ForgotPasswordPage() {
     resolver: zodResolver(schema),
     defaultValues: { email: "" },
   });
+  useRetranslateFormErrors(form);
 
   const mutation = useMutation({
     mutationFn: async (values: FormValues) => {

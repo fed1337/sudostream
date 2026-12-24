@@ -11,6 +11,7 @@ import { getApiAuthOidcStatus, postApiAuthLogin } from "@/client/sdk.gen";
 import { clearLoginRedirectFlag } from "@/lib/auth-session";
 import { cn } from "@/lib/utils";
 import { completeLoginSession } from "@/hooks/use-auth";
+import { useRetranslateFormErrors } from "@/hooks/use-retranslate-form-errors";
 import { extractApiErrorMessage, translateApiError } from "@/lib/api-error";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -87,6 +88,7 @@ export function LoginForm({ className, ...props }: React.ComponentProps<"div">) 
       password: "",
     },
   });
+  useRetranslateFormErrors(form);
 
   const loginMutation = useMutation({
     mutationFn: async (values: LoginValues) => {

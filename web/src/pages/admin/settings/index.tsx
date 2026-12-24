@@ -47,6 +47,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useRetranslateFormErrors } from "@/hooks/use-retranslate-form-errors";
 import { extractApiErrorMessage, translateApiError } from "@/lib/api-error";
 
 type Settings = SudoStreamInternalAuthSettings;
@@ -106,6 +107,7 @@ export default function AdminSettingsPage() {
       noProxy: "",
     },
   });
+  useRetranslateFormErrors(networkForm);
 
   const transcodeSchema = useMemo(
     () =>
@@ -139,6 +141,7 @@ export default function AdminSettingsPage() {
       toneMappingAlgorithm: "bt2390",
     },
   });
+  useRetranslateFormErrors(transcodeForm);
 
   const dlnaSchema = useMemo(
     () =>
@@ -164,6 +167,7 @@ export default function AdminSettingsPage() {
     resolver: zodResolver(dlnaSchema),
     defaultValues: { enabled: false, userId: "" },
   });
+  useRetranslateFormErrors(dlnaForm);
 
   const [hasProxyPassword, setHasProxyPassword] = useState(false);
   const [probeResult, setProbeResult] = useState<SudoStreamInternalNetworkProbeResult | null>(null);

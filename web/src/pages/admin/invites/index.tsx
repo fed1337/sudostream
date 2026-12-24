@@ -43,6 +43,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { useRetranslateFormErrors } from "@/hooks/use-retranslate-form-errors";
 import { extractApiErrorMessage, translateApiError } from "@/lib/api-error";
 
 function formatDate(value?: string): string {
@@ -63,7 +64,7 @@ export default function AdminInvitesPage() {
     () =>
       z.object({
         email: z.email({ error: t("validation.email") }),
-        role: z.string().min(1),
+        role: z.string().min(1, { error: t("validation.required") }),
         expiresInHours: z.string().optional(),
       }),
     [t],
@@ -75,6 +76,7 @@ export default function AdminInvitesPage() {
     resolver: zodResolver(schema),
     defaultValues: { email: "", role: "user", expiresInHours: "" },
   });
+  useRetranslateFormErrors(form);
   const inviteRole = useWatch({ control: form.control, name: "role" });
 
   const createMutation = useMutation({

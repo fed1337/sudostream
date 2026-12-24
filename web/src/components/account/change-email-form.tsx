@@ -21,6 +21,7 @@ import {
   isApiErrorMessage,
   translateApiError,
 } from "@/lib/api-error";
+import { useRetranslateFormErrors } from "@/hooks/use-retranslate-form-errors";
 
 type Step = "details" | "totp";
 
@@ -57,6 +58,8 @@ export function ChangeEmailForm() {
     resolver: zodResolver(totpSchema),
     defaultValues: { totp: "" },
   });
+  useRetranslateFormErrors(detailsForm);
+  useRetranslateFormErrors(totpForm);
 
   const mutation = useMutation({
     mutationFn: async (input: { newEmail: string; password: string; totp?: string }) => {

@@ -56,6 +56,7 @@ import {
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
+import { useRetranslateFormErrors } from "@/hooks/use-retranslate-form-errors";
 import { extractApiErrorMessage, translateApiError } from "@/lib/api-error";
 import { isLibraryType, LIBRARY_TYPES, libraryTypeLabelKey } from "@/lib/library-types";
 import {
@@ -168,7 +169,7 @@ export default function AdminLibraryDetailPage() {
           .string()
           .trim()
           .min(1, { error: t("validation.required") }),
-        type: z.enum(["film", "series", "music"]),
+        type: z.enum(["film", "series", "music"], { error: t("validation.required") }),
       }),
     [t],
   );
@@ -183,6 +184,7 @@ export default function AdminLibraryDetailPage() {
     >,
     defaultValues: { name: "", type: "" },
   });
+  useRetranslateFormErrors(libraryForm);
 
   // Hydrate once per library id. Object-identity sync skips when the list query is
   // already cached on first paint (common when navigating from /admin/libraries).
@@ -513,7 +515,7 @@ export default function AdminLibraryDetailPage() {
                 <FieldDescription>{t("admin.libraryNameHelp")}</FieldDescription>
                 <FieldError errors={[libraryForm.formState.errors.name]} />
               </Field>
-              <Field>
+              <Field data-invalid={Boolean(libraryForm.formState.errors.type)}>
                 <div className="flex items-center gap-2">
                   <FieldLabel>{t("admin.type")}</FieldLabel>
                   <FieldHelp label={t("admin.libraryTypeHelp")}>
@@ -525,7 +527,10 @@ export default function AdminLibraryDetailPage() {
                   name="type"
                   render={({ field }) => (
                     <Select value={field.value} onValueChange={field.onChange}>
-                      <SelectTrigger className="w-52">
+                      <SelectTrigger
+                        className="w-52"
+                        aria-invalid={Boolean(libraryForm.formState.errors.type)}
+                      >
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -540,6 +545,7 @@ export default function AdminLibraryDetailPage() {
                     </Select>
                   )}
                 />
+                <FieldError errors={[libraryForm.formState.errors.type]} />
               </Field>
             </FieldGroup>
             <Button className="w-fit" type="submit" disabled={saveLibraryMutation.isPending}>

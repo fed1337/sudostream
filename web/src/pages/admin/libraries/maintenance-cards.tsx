@@ -30,6 +30,7 @@ import {
 } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
+import { useRetranslateFormErrors } from "@/hooks/use-retranslate-form-errors";
 import { SUBTITLE_LANGUAGE_OPTIONS } from "@/lib/subtitle-languages";
 
 type ActionStatus = SudoStreamInternalMaintenanceActionStatus;
@@ -96,6 +97,7 @@ export function MaintenanceActionCard({
     resolver: zodResolver(schema),
     defaultValues: { cron, enabled },
   });
+  useRetranslateFormErrors(form);
 
   useEffect(() => {
     form.reset({ cron, enabled });
@@ -304,6 +306,7 @@ export function ProviderTaskCard({
       subtitleLanguages,
     },
   });
+  useRetranslateFormErrors(form);
 
   useEffect(() => {
     form.reset({
@@ -629,17 +632,25 @@ export function LibraryFileWritesCard({
   const schema = useMemo(
     () =>
       z.object({
-        dialogWriteTarget: z.string().refine((value) => value === "db" || value === "file"),
+        dialogWriteTarget: z.string().refine((value) => value === "db" || value === "file", {
+          error: t("validation.required"),
+        }),
         allowFileWrites: z.boolean(),
-        remuxAsyncMb: z.number().int().min(0),
+        remuxAsyncMb: z
+          .number({ error: t("validation.number") })
+          .int({ error: t("validation.number") })
+          .min(0, {
+            error: t("validation.number"),
+          }),
       }),
-    [],
+    [t],
   );
 
   const form = useForm<LibraryFileWritesValues>({
     resolver: zodResolver(schema),
     defaultValues: { dialogWriteTarget, allowFileWrites, remuxAsyncMb },
   });
+  useRetranslateFormErrors(form);
 
   useEffect(() => {
     form.reset({ dialogWriteTarget, allowFileWrites, remuxAsyncMb });

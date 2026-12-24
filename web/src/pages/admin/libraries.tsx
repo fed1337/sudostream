@@ -52,6 +52,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { useRetranslateFormErrors } from "@/hooks/use-retranslate-form-errors";
 import { extractApiErrorMessage, translateApiError } from "@/lib/api-error";
 import { LIBRARY_TYPES, libraryTypeLabelKey } from "@/lib/library-types";
 
@@ -79,6 +80,7 @@ export default function AdminLibrariesPage() {
     resolver: zodResolver(createSchema) as Resolver<CreateFormValues, unknown, CreateValues>,
     defaultValues: { name: "", type: "" },
   });
+  useRetranslateFormErrors(createForm);
 
   const librariesQuery = useQuery({
     ...getApiAdminLibrariesOptions(),

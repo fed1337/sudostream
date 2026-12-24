@@ -9,6 +9,8 @@ import ResetPasswordPage from "./routes/reset-password";
 import ConfirmEmailPage from "./routes/confirm-email";
 import AcceptInvitePage from "./routes/accept-invite";
 import HomePage from "./routes/home";
+import AudioHomePage from "./routes/audio-home";
+import RootPage from "./routes/root";
 import { ContinuePage, FavoritesPage, UnwatchedPage, WatchedPage } from "./routes/shelf";
 import LibrariesPage from "./routes/libraries";
 import UserLayout from "./routes/user";
@@ -52,7 +54,16 @@ export const router = createBrowserRouter([
         path: "/",
         element: <DashboardLayout />,
         children: [
-          { index: true, element: <HomePage /> },
+          { index: true, element: <RootPage /> },
+          { path: "video", element: <HomePage /> },
+          { path: "video/libraries", element: <LibrariesPage section="video" /> },
+          { path: "video/libraries/:slug", element: <LibraryCatalogPage /> },
+          { path: "video/libraries/:slug/series/:showKey", element: <LibraryShowPage /> },
+          { path: "video/libraries/:slug/browse/*", element: <LibraryBrowsePage /> },
+          { path: "audio", element: <AudioHomePage /> },
+          { path: "audio/libraries", element: <LibrariesPage section="audio" /> },
+          { path: "audio/libraries/:slug", element: <LibraryBrowsePage /> },
+          { path: "audio/libraries/:slug/browse/*", element: <LibraryBrowsePage /> },
           { path: "continue", element: <ContinuePage /> },
           { path: "favorites", element: <FavoritesPage /> },
           { path: "watched", element: <WatchedPage /> },
@@ -64,11 +75,7 @@ export const router = createBrowserRouter([
           },
           { path: "account", element: <Navigate to="/user" replace /> },
           { path: "account/*", element: <Navigate to="/user" replace /> },
-          { path: "libraries", element: <LibrariesPage /> },
           { path: "search", element: <SearchPage /> },
-          { path: "libraries/:slug", element: <LibraryCatalogPage /> },
-          { path: "libraries/:slug/series/:showKey", element: <LibraryShowPage /> },
-          { path: "libraries/:slug/browse/*", element: <LibraryBrowsePage /> },
           {
             element: <AdminRoute />,
             children: [

@@ -136,7 +136,7 @@ export function ShelfPage({ kind }: ShelfPageProps) {
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-col gap-2">
-          <CatalogUpButton to="/" label={t("catalog.back")} />
+          <CatalogUpButton to="/video" label={t("catalog.back")} />
           <h1 className="text-3xl font-semibold tracking-tight">{copy.title}</h1>
         </div>
         <BrowseLayoutToggle layout={layout} onLayoutChange={setLayout} gridEnabled />

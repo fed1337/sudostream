@@ -383,7 +383,7 @@ export default function LibraryShowPage() {
   const { t } = useTranslation();
   const { slug = "", showKey = "" } = useParams();
   const decodedKey = decodeURIComponent(showKey);
-  const returnTo = `/libraries/${slug}/series/${showKey}`;
+  const returnTo = `/video/libraries/${slug}/series/${showKey}`;
 
   const showQuery = useQuery({
     queryKey: ["catalog-show", slug, decodedKey],
@@ -424,7 +424,7 @@ export default function LibraryShowPage() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
-        <CatalogUpButton to={`/libraries/${slug}`} label={t("catalog.back")} />
+        <CatalogUpButton to={`/video/libraries/${slug}`} label={t("catalog.back")} />
       </div>
 
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start">

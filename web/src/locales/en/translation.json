@@ -26,6 +26,7 @@
     "logout": "Log out",
     "mainMenu": "Browse",
     "videoMenu": "Video",
+    "musicMenu": "Music",
     "adminMenu": "Administration",
     "adminLibraries": "Libraries",
     "adminSchedule": "Schedule tasks",
@@ -153,11 +154,21 @@
     "emptyDescription": "Ask an administrator to grant read access to a library.",
     "comingSoon": "Coming soon"
   },
+  "root": {
+    "emptyDescription": "Choose Video or Music in the sidebar."
+  },
+  "audioHome": {
+    "title": "Music",
+    "description": "Music home is empty for now.",
+    "emptyDescription": "Open Libraries to browse music folders."
+  },
   "libraries": {
     "title": "Your libraries",
     "description": "Browse media collections you have access to.",
     "emptyTitle": "No libraries yet",
-    "emptyDescription": "Ask an administrator to grant read access to a library."
+    "emptyDescription": "Ask an administrator to grant read access to a library.",
+    "musicTitle": "Music libraries",
+    "musicDescription": "Browse music collections you have access to."
   },
   "library": {
     "types": {

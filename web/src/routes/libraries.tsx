@@ -14,8 +14,13 @@ import {
 } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
 import { translateApiError } from "@/lib/api-error";
+import type { MediaSection } from "@/lib/media-section";
 
-export default function LibrariesPage() {
+type LibrariesPageProps = {
+  section: MediaSection;
+};
+
+export default function LibrariesPage({ section }: LibrariesPageProps) {
   const { t } = useTranslation();
   const librariesQuery = useQuery({
     queryKey: ["libraries"],
@@ -49,13 +54,21 @@ export default function LibrariesPage() {
     );
   }
 
-  const libraries = librariesQuery.data ?? [];
+  const libraries = (librariesQuery.data ?? []).filter((library) =>
+    section === "audio"
+      ? library.type === "music"
+      : library.type === "film" || library.type === "series",
+  );
 
   return (
     <div className="flex flex-col gap-4 md:gap-6">
       <div className="flex flex-col gap-1.5 md:gap-2">
-        <h1 className="text-3xl font-semibold tracking-tight">{t("libraries.title")}</h1>
-        <p className="text-base text-muted-foreground">{t("libraries.description")}</p>
+        <h1 className="text-3xl font-semibold tracking-tight">
+          {section === "audio" ? t("libraries.musicTitle") : t("libraries.title")}
+        </h1>
+        <p className="text-base text-muted-foreground">
+          {section === "audio" ? t("libraries.musicDescription") : t("libraries.description")}
+        </p>
       </div>
 
       {libraries.length === 0 ? (

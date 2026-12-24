@@ -329,6 +329,8 @@ type BrowseBreadcrumbsProps = {
   crumbs: Array<{ name?: string; path?: string }>;
   librarySlug: string;
   roots: string[];
+  homeHref: string;
+  browseBase: string;
 };
 
 function toBrowseSubPath(roots: string[], fullPath: string | undefined): string | undefined {
@@ -351,7 +353,13 @@ function toBrowseSubPath(roots: string[], fullPath: string | undefined): string 
   return fullPath;
 }
 
-export function BrowseBreadcrumbs({ crumbs, librarySlug, roots }: BrowseBreadcrumbsProps) {
+export function BrowseBreadcrumbs({
+  crumbs,
+  librarySlug,
+  roots,
+  homeHref,
+  browseBase,
+}: BrowseBreadcrumbsProps) {
   const { t } = useTranslation();
   const trail = crumbs.filter((crumb) => {
     if (!crumb.path) {
@@ -368,7 +376,7 @@ export function BrowseBreadcrumbs({ crumbs, librarySlug, roots }: BrowseBreadcru
       <BreadcrumbList>
         <BreadcrumbItem>
           <BreadcrumbLink asChild>
-            <Link to="/">{t("nav.home")}</Link>
+            <Link to={homeHref}>{t("nav.home")}</Link>
           </BreadcrumbLink>
         </BreadcrumbItem>
         <BreadcrumbSeparator />
@@ -377,16 +385,14 @@ export function BrowseBreadcrumbs({ crumbs, librarySlug, roots }: BrowseBreadcru
             <BreadcrumbPage>{librarySlug}</BreadcrumbPage>
           ) : (
             <BreadcrumbLink asChild>
-              <Link to={`/libraries/${librarySlug}/browse`}>{librarySlug}</Link>
+              <Link to={browseBase}>{librarySlug}</Link>
             </BreadcrumbLink>
           )}
         </BreadcrumbItem>
         {trail.map((crumb, index) => {
           const subPath = toBrowseSubPath(roots, crumb.path);
           const isLast = index === trail.length - 1;
-          const href = subPath
-            ? `/libraries/${librarySlug}/browse/${subPath}`
-            : `/libraries/${librarySlug}/browse`;
+          const href = subPath ? `${browseBase}/${subPath}` : browseBase;
           return (
             <Fragment key={crumb.path}>
               <BreadcrumbSeparator />

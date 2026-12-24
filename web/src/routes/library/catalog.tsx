@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getLibraryViewMode, setLibraryViewMode } from "@/lib/library-view";
+import { libraryBrowseHref, librarySeriesPath } from "@/lib/media-section";
 import { MEDIA_PAGE_SIZE, pageToOffset, parsePageParam } from "@/lib/pagination";
 
 /** ~6 cols on wide desktops; auto-fill avoids shell/card breakpoint coupling. */
@@ -43,7 +44,7 @@ export default function LibraryCatalogPage() {
 
   useEffect(() => {
     if (layout === "list" && slug) {
-      void navigate(`/libraries/${slug}/browse`, { replace: true });
+      void navigate(libraryBrowseHref("video", slug), { replace: true });
     }
   }, [layout, slug, navigate]);
 
@@ -95,7 +96,7 @@ export default function LibraryCatalogPage() {
       <Alert>
         <AlertTitle>{t("catalog.unsupportedTitle")}</AlertTitle>
         <AlertDescription>
-          <Link to={slug ? `/libraries/${slug}/browse` : "/"} className="underline">
+          <Link to={slug ? libraryBrowseHref("video", slug) : "/video"} className="underline">
             {t("catalog.openFiles")}
           </Link>
         </AlertDescription>
@@ -116,13 +117,13 @@ export default function LibraryCatalogPage() {
   const shows = catalogQuery.data?.shows ?? [];
   const total = catalogQuery.data?.total ?? 0;
   const empty = total === 0;
-  const returnTo = `/libraries/${slug}`;
+  const returnTo = `/video/libraries/${slug}`;
 
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-col gap-1">
-          <CatalogUpButton to="/" label={t("catalog.back")} />
+          <CatalogUpButton to="/video" label={t("catalog.back")} />
           <h1 className="text-2xl font-semibold tracking-tight">{library.name}</h1>
           <p className="text-muted-foreground">{t("catalog.subtitle")}</p>
         </div>
@@ -182,7 +183,7 @@ export default function LibraryCatalogPage() {
                 })}
                 thumbnailUrl={show.posterUrl}
                 fallbackThumbnailUrl={show.actions?.thumbnail}
-                href={`/libraries/${slug}/series/${encodeURIComponent(show.showKey || "")}`}
+                href={librarySeriesPath(slug, show.showKey || "")}
               />
             ))}
           </div>

@@ -32,7 +32,7 @@ import { authenticatedMediaUrl, playerPath } from "@/lib/media-urls";
 import { getLibraryViewMode, setLibraryViewMode } from "@/lib/library-view";
 import { FILES_PAGE_SIZE, pageToOffset, parsePageParam } from "@/lib/pagination";
 import { cn } from "@/lib/utils";
-import { translateApiError } from "@/lib/api-error";
+import { ApiErrorMessage, isApiErrorMessage, translateApiError } from "@/lib/api-error";
 
 function folderHref(slug: string, roots: string[], itemPath: string | undefined): string {
   if (!itemPath) {
@@ -195,6 +195,20 @@ export default function LibraryBrowsePage() {
       }),
     enabled: Boolean(library) && !isVirtualRoot,
   });
+  const browsingFile =
+    browseQuery.isError &&
+    isApiErrorMessage(browseQuery.error, ApiErrorMessage.pathIsNotADirectory);
+
+  useEffect(() => {
+    if (!browsingFile || !slug || !splatPath) {
+      return;
+    }
+
+    const parent = splatPath.split("/").filter(Boolean).slice(0, -1).join("/");
+    void navigate(parent ? `/libraries/${slug}/browse/${parent}` : `/libraries/${slug}/browse`, {
+      replace: true,
+    });
+  }, [browsingFile, navigate, slug, splatPath]);
 
   const replaceBrowseParams = (mutate: (params: URLSearchParams) => void) => {
     setSearchParams(
@@ -269,7 +283,7 @@ export default function LibraryBrowsePage() {
     );
   }
 
-  if (!isVirtualRoot && browseQuery.isLoading) {
+  if (!isVirtualRoot && (browseQuery.isLoading || browsingFile)) {
     return (
       <BrowsePageShell>
         <Skeleton className="h-10 w-64" />

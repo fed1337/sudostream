@@ -30,6 +30,7 @@ import {
 } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
+import { useRetranslateFormErrors } from "@/hooks/use-retranslate-form-errors";
 import { SUBTITLE_LANGUAGE_OPTIONS } from "@/lib/subtitle-languages";
 
 type ActionStatus = SudoStreamInternalMaintenanceActionStatus;
@@ -96,6 +97,7 @@ export function MaintenanceActionCard({
     resolver: zodResolver(schema),
     defaultValues: { cron, enabled },
   });
+  useRetranslateFormErrors(form);
 
   useEffect(() => {
     form.reset({ cron, enabled });
@@ -304,6 +306,7 @@ export function ProviderTaskCard({
       subtitleLanguages,
     },
   });
+  useRetranslateFormErrors(form);
 
   useEffect(() => {
     form.reset({
@@ -371,7 +374,7 @@ export function ProviderTaskCard({
                       }
                     }}
                   >
-                    <SelectTrigger className="w-56">
+                    <SelectTrigger className="w-full md:w-56">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -409,14 +412,16 @@ export function ProviderTaskCard({
                     name="metadataWriteTarget"
                     render={({ field }) => (
                       <Select value={field.value} onValueChange={field.onChange}>
-                        <SelectTrigger className="w-48">
+                        <SelectTrigger className="w-full md:w-52">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="db">{t("admin.providersWriteTargetDb")}</SelectItem>
-                          <SelectItem value="file">
-                            {t("admin.providersWriteTargetFile")}
-                          </SelectItem>
+                          <SelectGroup>
+                            <SelectItem value="db">{t("admin.providersWriteTargetDb")}</SelectItem>
+                            <SelectItem value="file">
+                              {t("admin.providersWriteTargetFile")}
+                            </SelectItem>
+                          </SelectGroup>
                         </SelectContent>
                       </Select>
                     )}
@@ -429,16 +434,18 @@ export function ProviderTaskCard({
                     name="metadataApplyMode"
                     render={({ field }) => (
                       <Select value={field.value} onValueChange={field.onChange}>
-                        <SelectTrigger className="w-56">
+                        <SelectTrigger className="w-full md:w-56">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="fill_missing">
-                            {t("admin.providersApplyModeFillMissing")}
-                          </SelectItem>
-                          <SelectItem value="full_rewrite">
-                            {t("admin.providersApplyModeFullRewrite")}
-                          </SelectItem>
+                          <SelectGroup>
+                            <SelectItem value="fill_missing">
+                              {t("admin.providersApplyModeFillMissing")}
+                            </SelectItem>
+                            <SelectItem value="full_rewrite">
+                              {t("admin.providersApplyModeFullRewrite")}
+                            </SelectItem>
+                          </SelectGroup>
                         </SelectContent>
                       </Select>
                     )}
@@ -625,17 +632,25 @@ export function LibraryFileWritesCard({
   const schema = useMemo(
     () =>
       z.object({
-        dialogWriteTarget: z.string().refine((value) => value === "db" || value === "file"),
+        dialogWriteTarget: z.string().refine((value) => value === "db" || value === "file", {
+          error: t("validation.required"),
+        }),
         allowFileWrites: z.boolean(),
-        remuxAsyncMb: z.number().int().min(0),
+        remuxAsyncMb: z
+          .number({ error: t("validation.number") })
+          .int({ error: t("validation.number") })
+          .min(0, {
+            error: t("validation.number"),
+          }),
       }),
-    [],
+    [t],
   );
 
   const form = useForm<LibraryFileWritesValues>({
     resolver: zodResolver(schema),
     defaultValues: { dialogWriteTarget, allowFileWrites, remuxAsyncMb },
   });
+  useRetranslateFormErrors(form);
 
   useEffect(() => {
     form.reset({ dialogWriteTarget, allowFileWrites, remuxAsyncMb });
@@ -662,12 +677,14 @@ export function LibraryFileWritesCard({
                 name="dialogWriteTarget"
                 render={({ field }) => (
                   <Select value={field.value} onValueChange={field.onChange}>
-                    <SelectTrigger className="w-48">
+                    <SelectTrigger className="w-full md:w-52">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="db">{t("admin.providersWriteTargetDb")}</SelectItem>
-                      <SelectItem value="file">{t("admin.providersWriteTargetFile")}</SelectItem>
+                      <SelectGroup>
+                        <SelectItem value="db">{t("admin.providersWriteTargetDb")}</SelectItem>
+                        <SelectItem value="file">{t("admin.providersWriteTargetFile")}</SelectItem>
+                      </SelectGroup>
                     </SelectContent>
                   </Select>
                 )}

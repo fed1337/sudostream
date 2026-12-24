@@ -59,14 +59,14 @@ func TestDisplayName_SeriesFormatsEpisode(t *testing.T) {
 	)
 }
 
-func TestDisplayName_OtherUsesFilename(t *testing.T) {
+func TestDisplayName_MusicUsesFilename(t *testing.T) {
 	t.Parallel()
 
-	allure.Test(t, "other library ignores metadata for labels", func(a *allure.Context) {
+	allure.Test(t, "music library ignores metadata for labels", func(a *allure.Context) {
 		t := a.T()
 		title := "Ignored"
 		name := DisplayName(
-			access.LibraryTypeOther,
+			access.LibraryTypeMusic,
 			"files/clip/S01E02.mkv",
 			VideoFields{Title: &title},
 			StoredOverride{},
@@ -172,8 +172,8 @@ func TestUsesMetadataForDisplay_LibraryTypes(t *testing.T) {
 		if !UsesMetadataForDisplay(access.LibraryTypeSeries) {
 			t.Fatal("expected series to use metadata")
 		}
-		if UsesMetadataForDisplay(access.LibraryTypeOther) {
-			t.Fatal("expected other library to skip metadata labels")
+		if UsesMetadataForDisplay(access.LibraryTypeMusic) {
+			t.Fatal("expected music library to skip metadata labels")
 		}
 	})
 }
@@ -297,25 +297,20 @@ func TestDisplayName_FilmFallsBackToOriginalTitleThenBasename(t *testing.T) {
 	)
 }
 
-func TestDisplayName_MusicAndPhotosUseBasename(t *testing.T) {
+func TestDisplayName_MusicUsesBasename(t *testing.T) {
 	t.Parallel()
 
-	allure.Test(t, "music and photos ignore metadata labels", func(a *allure.Context) {
+	allure.Test(t, "music ignores metadata labels", func(a *allure.Context) {
 		t := a.T()
 		title := "Tagged"
-		for _, libType := range []access.LibraryType{
+		name := DisplayName(
 			access.LibraryTypeMusic,
-			access.LibraryTypePhotos,
-		} {
-			name := DisplayName(
-				libType,
-				"lib/track.mkv",
-				VideoFields{Title: &title},
-				StoredOverride{},
-			)
-			if name != "track" {
-				t.Fatalf("%s: expected basename, got %q", libType, name)
-			}
+			"lib/track.mkv",
+			VideoFields{Title: &title},
+			StoredOverride{},
+		)
+		if name != "track" {
+			t.Fatalf("expected basename, got %q", name)
 		}
 	})
 }

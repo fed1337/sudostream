@@ -39,7 +39,15 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { FieldHelp } from "@/components/field-help";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { useRetranslateFormErrors } from "@/hooks/use-retranslate-form-errors";
 import { extractApiErrorMessage, translateApiError } from "@/lib/api-error";
 
 type Settings = SudoStreamInternalAuthSettings;
@@ -99,6 +107,7 @@ export default function AdminSettingsPage() {
       noProxy: "",
     },
   });
+  useRetranslateFormErrors(networkForm);
 
   const transcodeSchema = useMemo(
     () =>
@@ -132,6 +141,7 @@ export default function AdminSettingsPage() {
       toneMappingAlgorithm: "bt2390",
     },
   });
+  useRetranslateFormErrors(transcodeForm);
 
   const dlnaSchema = useMemo(
     () =>
@@ -157,6 +167,7 @@ export default function AdminSettingsPage() {
     resolver: zodResolver(dlnaSchema),
     defaultValues: { enabled: false, userId: "" },
   });
+  useRetranslateFormErrors(dlnaForm);
 
   const [hasProxyPassword, setHasProxyPassword] = useState(false);
   const [probeResult, setProbeResult] = useState<SudoStreamInternalNetworkProbeResult | null>(null);
@@ -520,7 +531,7 @@ export default function AdminSettingsPage() {
                 <Input
                   id="proxyUrl"
                   placeholder="socks5h://127.0.0.1:7890"
-                  className="max-w-xl"
+                  className="w-full md:max-w-xl"
                   autoComplete="off"
                   aria-invalid={Boolean(networkErrors.proxyUrl)}
                   {...networkForm.register("proxyUrl")}
@@ -533,7 +544,7 @@ export default function AdminSettingsPage() {
                 <FieldLabel htmlFor="proxyUser">{t("admin.proxyUser")}</FieldLabel>
                 <Input
                   id="proxyUser"
-                  className="max-w-md"
+                  className="w-full md:max-w-md"
                   autoComplete="off"
                   {...networkForm.register("proxyUser")}
                 />
@@ -544,7 +555,7 @@ export default function AdminSettingsPage() {
                 <Input
                   id="proxyPassword"
                   type="password"
-                  className="max-w-md"
+                  className="w-full md:max-w-md"
                   autoComplete="new-password"
                   placeholder={
                     hasProxyPassword
@@ -561,7 +572,7 @@ export default function AdminSettingsPage() {
                 <Input
                   id="noProxy"
                   placeholder="localhost,127.0.0.1,.lan"
-                  className="max-w-xl"
+                  className="w-full md:max-w-xl"
                   autoComplete="off"
                   {...networkForm.register("noProxy")}
                 />
@@ -655,29 +666,27 @@ export default function AdminSettingsPage() {
                   control={transcodeForm.control}
                   name="hwAccel"
                   render={({ field }) => (
-                    <NativeSelect
-                      id="hwAccel"
-                      className="w-full max-w-md"
+                    <Select
                       value={field.value}
-                      onChange={(event) => {
-                        const value = event.target.value as HwAccelValue;
-                        if (hwAccelOptions.includes(value)) {
-                          field.onChange(value);
+                      onValueChange={(value) => {
+                        if (hwAccelOptions.includes(value as HwAccelValue)) {
+                          field.onChange(value as HwAccelValue);
                         }
                       }}
                     >
-                      <NativeSelectOption value="off">{t("admin.hwAccelOff")}</NativeSelectOption>
-                      <NativeSelectOption value="qsv">{t("admin.hwAccelQsv")}</NativeSelectOption>
-                      <NativeSelectOption value="vaapi">
-                        {t("admin.hwAccelVaapi")}
-                      </NativeSelectOption>
-                      <NativeSelectOption value="nvenc">
-                        {t("admin.hwAccelNvenc")}
-                      </NativeSelectOption>
-                      <NativeSelectOption value="rockchip">
-                        {t("admin.hwAccelRockchip")}
-                      </NativeSelectOption>
-                    </NativeSelect>
+                      <SelectTrigger id="hwAccel" className="w-full md:max-w-md">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectGroup>
+                          <SelectItem value="off">{t("admin.hwAccelOff")}</SelectItem>
+                          <SelectItem value="qsv">{t("admin.hwAccelQsv")}</SelectItem>
+                          <SelectItem value="vaapi">{t("admin.hwAccelVaapi")}</SelectItem>
+                          <SelectItem value="nvenc">{t("admin.hwAccelNvenc")}</SelectItem>
+                          <SelectItem value="rockchip">{t("admin.hwAccelRockchip")}</SelectItem>
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
                   )}
                 />
                 <FieldDescription>{t("admin.hwAccelDescription")}</FieldDescription>
@@ -694,26 +703,27 @@ export default function AdminSettingsPage() {
                   control={transcodeForm.control}
                   name="downmixAlgorithm"
                   render={({ field }) => (
-                    <NativeSelect
-                      id="downmixAlgorithm"
-                      className="w-full max-w-md"
+                    <Select
                       value={field.value}
-                      onChange={(event) => {
-                        field.onChange(event.target.value as DownmixValue);
+                      onValueChange={(value) => {
+                        field.onChange(value as DownmixValue);
                       }}
                     >
-                      <NativeSelectOption value="ac4">{t("admin.downmixAc4")}</NativeSelectOption>
-                      <NativeSelectOption value="none">{t("admin.downmixNone")}</NativeSelectOption>
-                      <NativeSelectOption value="dave750">
-                        {t("admin.downmixDave750")}
-                      </NativeSelectOption>
-                      <NativeSelectOption value="nightmodeDialogue">
-                        {t("admin.downmixNightmodeDialogue")}
-                      </NativeSelectOption>
-                      <NativeSelectOption value="rfc7845">
-                        {t("admin.downmixRfc7845")}
-                      </NativeSelectOption>
-                    </NativeSelect>
+                      <SelectTrigger id="downmixAlgorithm" className="w-full md:max-w-md">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectGroup>
+                          <SelectItem value="ac4">{t("admin.downmixAc4")}</SelectItem>
+                          <SelectItem value="none">{t("admin.downmixNone")}</SelectItem>
+                          <SelectItem value="dave750">{t("admin.downmixDave750")}</SelectItem>
+                          <SelectItem value="nightmodeDialogue">
+                            {t("admin.downmixNightmodeDialogue")}
+                          </SelectItem>
+                          <SelectItem value="rfc7845">{t("admin.downmixRfc7845")}</SelectItem>
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
                   )}
                 />
                 <FieldDescription>{t("admin.downmixAlgorithmDescription")}</FieldDescription>
@@ -727,7 +737,7 @@ export default function AdminSettingsPage() {
                   min={0.5}
                   max={3}
                   step={0.1}
-                  className="max-w-md"
+                  className="w-full md:max-w-md"
                   aria-invalid={Boolean(transcodeErrors.downmixBoost)}
                   {...transcodeForm.register("downmixBoost")}
                 />
@@ -771,28 +781,25 @@ export default function AdminSettingsPage() {
                   control={transcodeForm.control}
                   name="toneMappingAlgorithm"
                   render={({ field }) => (
-                    <NativeSelect
-                      id="toneMappingAlgorithm"
-                      className="w-full max-w-md"
+                    <Select
                       value={field.value}
                       disabled={!toneMappingEnabled}
-                      onChange={(event) => {
-                        field.onChange(event.target.value as ToneAlgoValue);
+                      onValueChange={(value) => {
+                        field.onChange(value as ToneAlgoValue);
                       }}
                     >
-                      <NativeSelectOption value="bt2390">
-                        {t("admin.toneAlgoBt2390")}
-                      </NativeSelectOption>
-                      <NativeSelectOption value="hable">
-                        {t("admin.toneAlgoHable")}
-                      </NativeSelectOption>
-                      <NativeSelectOption value="reinhard">
-                        {t("admin.toneAlgoReinhard")}
-                      </NativeSelectOption>
-                      <NativeSelectOption value="mobius">
-                        {t("admin.toneAlgoMobius")}
-                      </NativeSelectOption>
-                    </NativeSelect>
+                      <SelectTrigger id="toneMappingAlgorithm" className="w-full md:max-w-md">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectGroup>
+                          <SelectItem value="bt2390">{t("admin.toneAlgoBt2390")}</SelectItem>
+                          <SelectItem value="hable">{t("admin.toneAlgoHable")}</SelectItem>
+                          <SelectItem value="reinhard">{t("admin.toneAlgoReinhard")}</SelectItem>
+                          <SelectItem value="mobius">{t("admin.toneAlgoMobius")}</SelectItem>
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
                   )}
                 />
                 <FieldDescription>{t("admin.toneMappingAlgorithmDescription")}</FieldDescription>
@@ -869,22 +876,32 @@ export default function AdminSettingsPage() {
                   control={dlnaForm.control}
                   name="userId"
                   render={({ field }) => (
-                    <NativeSelect
-                      id="dlnaUser"
-                      className="w-full max-w-md"
-                      value={field.value}
-                      aria-invalid={Boolean(dlnaErrors.userId)}
-                      onChange={(event) => {
-                        field.onChange(event.target.value);
+                    <Select
+                      value={field.value || "__unset__"}
+                      onValueChange={(value) => {
+                        field.onChange(value === "__unset__" ? "" : value);
                       }}
                     >
-                      <NativeSelectOption value="">{t("admin.dlnaUser")}</NativeSelectOption>
-                      {tvUsers.map((user) => (
-                        <NativeSelectOption key={user.id} value={user.id ?? ""}>
-                          {user.email}
-                        </NativeSelectOption>
-                      ))}
-                    </NativeSelect>
+                      <SelectTrigger
+                        id="dlnaUser"
+                        className="w-full md:max-w-md"
+                        aria-invalid={Boolean(dlnaErrors.userId)}
+                      >
+                        <SelectValue placeholder={t("admin.dlnaUser")} />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectGroup>
+                          <SelectItem value="__unset__">{t("admin.dlnaUser")}</SelectItem>
+                          {tvUsers
+                            .filter((user) => Boolean(user.id))
+                            .map((user) => (
+                              <SelectItem key={user.id} value={user.id ?? ""}>
+                                {user.email}
+                              </SelectItem>
+                            ))}
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
                   )}
                 />
                 <FieldDescription>{t("admin.dlnaUserDescription")}</FieldDescription>

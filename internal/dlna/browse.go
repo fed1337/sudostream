@@ -204,7 +204,7 @@ func (b *Browser) rootLibraries(ctx context.Context, user auth.PublicUser) ([]br
 
 	out := make([]browseEntry, 0, len(libraries))
 	for _, library := range libraries {
-		if library.Type == access.LibraryTypeMusic || library.Type == access.LibraryTypePhotos {
+		if library.Type == access.LibraryTypeMusic {
 			continue
 		}
 		out = append(out, browseEntry{
@@ -308,7 +308,7 @@ func (b *Browser) catalogChildren( //nolint:cyclop // film vs series branches
 		return out, nil
 	case access.LibraryTypeSeries:
 		return b.seriesCatalogChildren(ctx, user, library, rest, parentID)
-	case access.LibraryTypeMusic, access.LibraryTypePhotos, access.LibraryTypeOther:
+	case access.LibraryTypeMusic:
 		return nil, nil
 	default:
 		return nil, nil

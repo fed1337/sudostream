@@ -52,9 +52,7 @@ func (s *Store) refreshDerivedColumns(ctx context.Context, libraryID, relPath st
 
 	libraryType, typeErr := s.libraryType(ctx, libraryID)
 	if typeErr != nil {
-		slog.Warn("catalog denorm: library type lookup failed",
-			columnLibraryID, libraryID, "err", typeErr)
-		libraryType = access.LibraryTypeOther
+		return typeErr
 	}
 	user, provider, providerSource := metadata.SplitRowLayers(row)
 	resolved := metadata.ResolveFields(
@@ -142,11 +140,12 @@ func (s *Store) libraryType(ctx context.Context, libraryID string) (access.Libra
 	if err != nil {
 		return "", fmt.Errorf("lookup library type: %w", err)
 	}
-	if libType == "" {
-		return access.LibraryTypeOther, nil
+	parsed, parseErr := access.ParseLibraryType(libType)
+	if parseErr != nil {
+		return "", fmt.Errorf("lookup library type: %w", parseErr)
 	}
 
-	return access.LibraryType(libType), nil
+	return parsed, nil
 }
 
 // BackfillCatalogDenorm recomputes catalog_* and search_document for rows still at

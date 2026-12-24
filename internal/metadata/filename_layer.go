@@ -13,7 +13,7 @@ func FilenameCanonical(libraryType access.LibraryType, relPath string) Canonical
 		return filmFilename(relPath)
 	case access.LibraryTypeSeries:
 		return seriesFilename(relPath)
-	case access.LibraryTypeMusic, access.LibraryTypePhotos, access.LibraryTypeOther:
+	case access.LibraryTypeMusic:
 		return Canonical{}
 	default:
 		return Canonical{}

@@ -26,7 +26,14 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import {
@@ -37,7 +44,9 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { useRetranslateFormErrors } from "@/hooks/use-retranslate-form-errors";
 import { extractApiErrorMessage, translateApiError } from "@/lib/api-error";
+
 function formatDate(value?: string): string {
   if (!value) {
     return "—";
@@ -331,18 +340,24 @@ export default function AdminUserDetailPage() {
 
       <section className="flex flex-col gap-4">
         <h2 className="text-lg font-medium">{t("admin.role")}</h2>
-        <NativeSelect
-          className="w-36"
+        <Select
           value={user.role ?? "user"}
           disabled={patchMutation.isPending}
-          onChange={(event) => {
-            patchMutation.mutate({ role: event.target.value });
+          onValueChange={(role) => {
+            patchMutation.mutate({ role });
           }}
         >
-          <NativeSelectOption value="user">{t("admin.roleUser")}</NativeSelectOption>
-          <NativeSelectOption value="admin">{t("admin.roleAdmin")}</NativeSelectOption>
-          <NativeSelectOption value="tv">{t("admin.roleTV")}</NativeSelectOption>
-        </NativeSelect>
+          <SelectTrigger className="w-full md:w-52">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectGroup>
+              <SelectItem value="user">{t("admin.roleUser")}</SelectItem>
+              <SelectItem value="admin">{t("admin.roleAdmin")}</SelectItem>
+              <SelectItem value="tv">{t("admin.roleTV")}</SelectItem>
+            </SelectGroup>
+          </SelectContent>
+        </Select>
       </section>
 
       <section className="flex flex-col gap-4">
@@ -452,6 +467,7 @@ function AdminChangeEmailForm({ currentEmail, pending, onSave }: AdminChangeEmai
     resolver: zodResolver(schema),
     defaultValues: { email: "" },
   });
+  useRetranslateFormErrors(form);
   const email = form.watch("email");
   const errors = form.formState.errors;
 

@@ -73,9 +73,11 @@ func (s *Store) GetLibrary(ctx context.Context, libraryID string) (access.Librar
 
 // CreateLibrary inserts a library with no roots.
 func (s *Store) CreateLibrary(ctx context.Context, library access.Library) (access.Library, error) {
-	if library.Type == "" {
-		library.Type = access.LibraryTypeOther
+	parsedType, err := access.ParseLibraryType(string(library.Type))
+	if err != nil {
+		return access.Library{}, fmt.Errorf("parse library type: %w", err)
 	}
+	library.Type = parsedType
 
 	slug, err := s.allocateSlug(ctx, s.db, library.Slug)
 	if err != nil {

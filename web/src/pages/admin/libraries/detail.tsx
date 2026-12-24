@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Controller, useForm } from "react-hook-form";
+import { Controller, useForm, type Resolver } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useParams } from "react-router";
 import { ArrowLeftIcon, FolderPlusIcon, Trash2Icon } from "lucide-react";
@@ -28,11 +28,10 @@ import {
   postApiAdminMaintenanceByActionRun,
   postApiAdminMaintenanceRunsByIdCancel,
 } from "@/client/sdk.gen";
-import type { LibraryType } from "@/api/media";
 import { libraryRoots } from "@/api/media";
 import { ConfirmActionButton } from "@/components/confirm-action-button";
+import { FieldHelp } from "@/components/field-help";
 import { FolderTreePicker } from "@/components/folder-tree-picker";
-import { LibraryTypeBadge } from "@/components/library-type-badge";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -47,8 +46,6 @@ import {
 } from "@/components/ui/dialog";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/skeleton";
-import { Spinner } from "@/components/ui/spinner";
 import {
   Select,
   SelectContent,
@@ -57,8 +54,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Spinner } from "@/components/ui/spinner";
+import { useRetranslateFormErrors } from "@/hooks/use-retranslate-form-errors";
 import { extractApiErrorMessage, translateApiError } from "@/lib/api-error";
-import { LIBRARY_TYPES } from "@/lib/library-types";
+import { isLibraryType, LIBRARY_TYPES, libraryTypeLabelKey } from "@/lib/library-types";
 import {
   LIBRARY_CARD_TITLE_CLASS,
   LibraryFileWritesCard,
@@ -92,8 +92,6 @@ type ProvidersSaveBody = {
   allowFileWrites: boolean;
   remuxAsyncMb: number;
 };
-const PROVIDER_LIBRARY_TYPES: LibraryType[] = ["film", "series"];
-
 export { MaintenanceActionCard } from "@/pages/admin/libraries/maintenance-cards";
 
 export default function AdminLibraryDetailPage() {
@@ -127,9 +125,7 @@ export default function AdminLibraryDetailPage() {
   });
 
   const library = (librariesQuery.data?.libraries ?? []).find((item) => item.id === id);
-  const supportsProviders = PROVIDER_LIBRARY_TYPES.includes(
-    (library?.type ?? "other") as LibraryType,
-  );
+  const supportsProviders = library?.type === "film" || library?.type === "series";
 
   const providersQuery = useQuery({
     ...getApiAdminLibrariesByIdProvidersOptions({ path: { id } }),
@@ -173,24 +169,30 @@ export default function AdminLibraryDetailPage() {
           .string()
           .trim()
           .min(1, { error: t("validation.required") }),
-        type: z.enum(["film", "series", "music", "photos", "other"]),
+        type: z.enum(["film", "series", "music"], { error: t("validation.required") }),
       }),
     [t],
   );
   type LibrarySettingsValues = z.infer<typeof librarySchema>;
+  type LibraryFormValues = { name: string; type: LibrarySettingsValues["type"] | "" };
 
-  const libraryForm = useForm<LibrarySettingsValues>({
-    resolver: zodResolver(librarySchema),
-    defaultValues: { name: "", type: "other" },
+  const libraryForm = useForm<LibraryFormValues, unknown, LibrarySettingsValues>({
+    resolver: zodResolver(librarySchema) as Resolver<
+      LibraryFormValues,
+      unknown,
+      LibrarySettingsValues
+    >,
+    defaultValues: { name: "", type: "" },
   });
+  useRetranslateFormErrors(libraryForm);
 
   // Hydrate once per library id. Object-identity sync skips when the list query is
   // already cached on first paint (common when navigating from /admin/libraries).
-  if (library?.id === id && hydratedLibraryId !== id) {
+  if (library?.id === id && hydratedLibraryId !== id && isLibraryType(library.type)) {
     setHydratedLibraryId(id);
     libraryForm.reset({
       name: library.name?.trim() || library.slug || "",
-      type: (library.type ?? "other") as LibraryType,
+      type: library.type,
     });
   }
 
@@ -266,10 +268,10 @@ export default function AdminLibraryDetailPage() {
       return response.data.library;
     },
     onSuccess: (updated) => {
-      if (updated) {
+      if (updated && isLibraryType(updated.type)) {
         libraryForm.reset({
           name: updated.name?.trim() || updated.slug || "",
-          type: (updated.type ?? "other") as LibraryType,
+          type: updated.type,
         });
       }
       void librariesQuery.refetch();
@@ -513,23 +515,29 @@ export default function AdminLibraryDetailPage() {
                 <FieldDescription>{t("admin.libraryNameHelp")}</FieldDescription>
                 <FieldError errors={[libraryForm.formState.errors.name]} />
               </Field>
-              <Field>
-                <FieldLabel>{t("admin.type")}</FieldLabel>
+              <Field data-invalid={Boolean(libraryForm.formState.errors.type)}>
+                <div className="flex items-center gap-2">
+                  <FieldLabel>{t("admin.type")}</FieldLabel>
+                  <FieldHelp label={t("admin.libraryTypeHelp")}>
+                    {t("admin.libraryTypeTooltip")}
+                  </FieldHelp>
+                </div>
                 <Controller
                   control={libraryForm.control}
                   name="type"
                   render={({ field }) => (
                     <Select value={field.value} onValueChange={field.onChange}>
-                      <SelectTrigger className="w-48">
-                        <SelectValue>
-                          <LibraryTypeBadge type={field.value} />
-                        </SelectValue>
+                      <SelectTrigger
+                        className="w-full md:w-52"
+                        aria-invalid={Boolean(libraryForm.formState.errors.type)}
+                      >
+                        <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
                         <SelectGroup>
                           {LIBRARY_TYPES.map((libraryType) => (
                             <SelectItem key={libraryType} value={libraryType}>
-                              <LibraryTypeBadge type={libraryType} />
+                              {t(libraryTypeLabelKey(libraryType))}
                             </SelectItem>
                           ))}
                         </SelectGroup>
@@ -537,6 +545,7 @@ export default function AdminLibraryDetailPage() {
                     </Select>
                   )}
                 />
+                <FieldError errors={[libraryForm.formState.errors.type]} />
               </Field>
             </FieldGroup>
             <Button className="w-fit" type="submit" disabled={saveLibraryMutation.isPending}>
@@ -561,10 +570,14 @@ export default function AdminLibraryDetailPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle className={LIBRARY_CARD_TITLE_CLASS}>
-            {t("admin.libraryFoldersTitle")}
-          </CardTitle>
-          <CardDescription>{t("admin.libraryFoldersDescription")}</CardDescription>
+          <div className="flex items-center gap-2">
+            <CardTitle className={LIBRARY_CARD_TITLE_CLASS}>
+              {t("admin.libraryFoldersTitle")}
+            </CardTitle>
+            <FieldHelp label={t("admin.folderTreeHelpLabel")}>
+              {t("admin.folderTreeHelp")}
+            </FieldHelp>
+          </div>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           {roots.length === 0 ? (

@@ -24,7 +24,14 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty";
 import { Input } from "@/components/ui/input";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatDuration } from "@/lib/media-item";
 import { MEDIA_PAGE_SIZE, pageToOffset, parsePageParam } from "@/lib/pagination";
@@ -210,47 +217,63 @@ export default function SearchPage() {
       <div className="flex flex-wrap items-end gap-3">
         <label className="flex flex-col gap-1 text-sm md:text-base">
           {t("search.sort")}
-          <NativeSelect
+          <Select
             value={sort || "relevance"}
-            onChange={(event) =>
+            onValueChange={(value) =>
               replaceParams((params) => {
-                if (event.target.value === "relevance") {
+                if (value === "relevance") {
                   params.delete("sort");
                 } else {
-                  params.set("sort", event.target.value);
+                  params.set("sort", value);
                 }
               })
             }
           >
-            <NativeSelectOption value="relevance">{t("search.sortRelevance")}</NativeSelectOption>
-            <NativeSelectOption value="title">{t("search.sortTitle")}</NativeSelectOption>
-            <NativeSelectOption value="year">{t("search.sortYear")}</NativeSelectOption>
-            <NativeSelectOption value="added">{t("search.sortAdded")}</NativeSelectOption>
-            <NativeSelectOption value="duration">{t("search.sortDuration")}</NativeSelectOption>
-          </NativeSelect>
+            <SelectTrigger className="w-full md:w-fit">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectGroup>
+                <SelectItem value="relevance">{t("search.sortRelevance")}</SelectItem>
+                <SelectItem value="title">{t("search.sortTitle")}</SelectItem>
+                <SelectItem value="year">{t("search.sortYear")}</SelectItem>
+                <SelectItem value="added">{t("search.sortAdded")}</SelectItem>
+                <SelectItem value="duration">{t("search.sortDuration")}</SelectItem>
+              </SelectGroup>
+            </SelectContent>
+          </Select>
         </label>
         <label className="flex flex-col gap-1 text-sm md:text-base">
           {t("search.libraryType")}
-          <NativeSelect
-            value={libraryType}
-            onChange={(event) =>
+          <Select
+            value={libraryType || "__any__"}
+            onValueChange={(value) =>
               replaceParams((params) => {
-                if (!event.target.value) {
+                if (value === "__any__") {
                   params.delete("libraryType");
                 } else {
-                  params.set("libraryType", event.target.value);
+                  params.set("libraryType", value);
                 }
               })
             }
           >
-            <NativeSelectOption value="">{t("search.any")}</NativeSelectOption>
-            {(facets?.libraryType ?? []).map((entry) => (
-              <NativeSelectOption key={entry.value} value={entry.value}>
-                {t(`library.types.${entry.value ?? "other"}`, { defaultValue: entry.value })} (
-                {entry.count})
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
+            <SelectTrigger className="w-full md:w-fit">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectGroup>
+                <SelectItem value="__any__">{t("search.any")}</SelectItem>
+                {(facets?.libraryType ?? [])
+                  .filter((entry) => Boolean(entry.value))
+                  .map((entry) => (
+                    <SelectItem key={entry.value} value={entry.value ?? ""}>
+                      {t(`library.types.${entry.value ?? "film"}`, { defaultValue: entry.value })} (
+                      {entry.count})
+                    </SelectItem>
+                  ))}
+              </SelectGroup>
+            </SelectContent>
+          </Select>
         </label>
         <label className="flex flex-col gap-1 text-sm md:text-base">
           {t("search.yearFrom")}

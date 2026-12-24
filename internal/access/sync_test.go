@@ -49,8 +49,8 @@ func (m *syncMemoryStore) CreateLibrary(
 	library access.Library,
 ) (access.Library, error) {
 	library.ID = "id-" + library.Slug
-	if library.Type == "" {
-		library.Type = access.LibraryTypeOther
+	if _, err := access.ParseLibraryType(string(library.Type)); err != nil {
+		return access.Library{}, err
 	}
 	m.libraries[library.ID] = library
 
@@ -181,7 +181,7 @@ func TestPruneMissingRoots_RemovesMissingOnly( //nolint:cyclop // prune vs auto-
 					Slug:    testMoviesDir,
 					RelPath: testMoviesDir,
 					Name:    testMoviesDir,
-					Type:    access.LibraryTypeOther,
+					Type:    access.LibraryTypeFilm,
 					Roots:   []string{testMoviesDir},
 				},
 				access.Library{
@@ -189,7 +189,7 @@ func TestPruneMissingRoots_RemovesMissingOnly( //nolint:cyclop // prune vs auto-
 					Slug:    orphanLibrarySlug,
 					RelPath: orphanLibrarySlug,
 					Name:    orphanLibrarySlug,
-					Type:    access.LibraryTypeOther,
+					Type:    access.LibraryTypeFilm,
 					Roots:   []string{orphanLibrarySlug},
 				},
 			)

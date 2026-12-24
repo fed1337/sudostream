@@ -11,6 +11,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { Kbd, KbdGroup } from "@/components/ui/kbd";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 type Chord = string[];
@@ -35,16 +36,11 @@ function modifierKey(): string {
 
 function KeyChord({ keys }: { keys: Chord }) {
   return (
-    <span className="inline-flex items-center gap-1">
+    <KbdGroup>
       {keys.map((key, index) => (
-        <span key={`${key}-${index}`} className="inline-flex items-center gap-1">
-          {index > 0 ? <span className="text-muted-foreground">+</span> : null}
-          <kbd className="inline-flex h-8 min-w-8 items-center justify-center rounded-md border bg-muted px-2 font-sans text-base font-medium text-foreground">
-            {key}
-          </kbd>
-        </span>
+        <Kbd key={`${key}-${index}`}>{key}</Kbd>
       ))}
-    </span>
+    </KbdGroup>
   );
 }
 
@@ -120,7 +116,7 @@ export function ShortcutsDialog() {
         <TooltipContent sideOffset={6}>{t("shortcuts.open")}</TooltipContent>
       </Tooltip>
       <DialogContent showCloseButton={false} className="w-max text-base sm:max-w-[calc(100%-2rem)]">
-        <DialogHeader className="flex-row items-start justify-between gap-6">
+        <DialogHeader className="flex-row items-start justify-between gap-6 pr-0">
           <div className="flex flex-col gap-2">
             <DialogTitle className="text-lg">{t("shortcuts.title")}</DialogTitle>
             <DialogDescription className="text-base">

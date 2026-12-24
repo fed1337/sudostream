@@ -27,6 +27,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { useRetranslateFormErrors } from "@/hooks/use-retranslate-form-errors";
 import { extractApiErrorMessage, translateApiError } from "@/lib/api-error";
 
 type GrantInput = SudoStreamInternalAccessGrantInput;
@@ -69,6 +70,7 @@ export default function AdminUserLibrariesPage() {
     resolver: zodResolver(schema),
     defaultValues: { grants: [] },
   });
+  useRetranslateFormErrors(form);
   const { fields } = useFieldArray({ control: form.control, name: "grants" });
 
   useEffect(() => {

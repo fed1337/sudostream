@@ -1,5 +1,5 @@
 import { Link } from "react-router";
-import { useEffect, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import {
@@ -19,6 +19,14 @@ import { patchFavoriteState } from "@/api/favorite";
 import { patchWatchState } from "@/api/watch";
 import { DeleteMediaButton } from "@/components/delete-media-button";
 import { AuthenticatedImage } from "@/components/authenticated-image";
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from "@/components/ui/breadcrumb";
 import { Button } from "@/components/ui/button";
 import {
   Table,
@@ -356,38 +364,45 @@ export function BrowseBreadcrumbs({ crumbs, librarySlug, roots }: BrowseBreadcru
   });
 
   return (
-    <nav aria-label="Breadcrumb">
-      <ol className="flex flex-wrap items-center gap-1 text-base text-muted-foreground">
-        <li>
-          <Link to="/" className="hover:text-foreground">
-            {t("nav.home")}
-          </Link>
-        </li>
-        <li className="flex items-center gap-1.5">
-          <span>/</span>
-          <Link to={`/libraries/${librarySlug}/browse`} className="hover:text-foreground">
-            {librarySlug}
-          </Link>
-        </li>
-        {trail.map((crumb) => {
+    <Breadcrumb>
+      <BreadcrumbList>
+        <BreadcrumbItem>
+          <BreadcrumbLink asChild>
+            <Link to="/">{t("nav.home")}</Link>
+          </BreadcrumbLink>
+        </BreadcrumbItem>
+        <BreadcrumbSeparator />
+        <BreadcrumbItem>
+          {trail.length === 0 ? (
+            <BreadcrumbPage>{librarySlug}</BreadcrumbPage>
+          ) : (
+            <BreadcrumbLink asChild>
+              <Link to={`/libraries/${librarySlug}/browse`}>{librarySlug}</Link>
+            </BreadcrumbLink>
+          )}
+        </BreadcrumbItem>
+        {trail.map((crumb, index) => {
           const subPath = toBrowseSubPath(roots, crumb.path);
+          const isLast = index === trail.length - 1;
+          const href = subPath
+            ? `/libraries/${librarySlug}/browse/${subPath}`
+            : `/libraries/${librarySlug}/browse`;
           return (
-            <li key={crumb.path} className="flex items-center gap-1.5">
-              <span>/</span>
-              {subPath ? (
-                <Link
-                  to={`/libraries/${librarySlug}/browse/${subPath}`}
-                  className="hover:text-foreground"
-                >
-                  {crumb.name}
-                </Link>
-              ) : (
-                <span>{crumb.name}</span>
-              )}
-            </li>
+            <Fragment key={crumb.path}>
+              <BreadcrumbSeparator />
+              <BreadcrumbItem>
+                {isLast ? (
+                  <BreadcrumbPage>{crumb.name}</BreadcrumbPage>
+                ) : (
+                  <BreadcrumbLink asChild>
+                    <Link to={href}>{crumb.name}</Link>
+                  </BreadcrumbLink>
+                )}
+              </BreadcrumbItem>
+            </Fragment>
           );
         })}
-      </ol>
-    </nav>
+      </BreadcrumbList>
+    </Breadcrumb>
   );
 }

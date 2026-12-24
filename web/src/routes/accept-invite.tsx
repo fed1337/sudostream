@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { PasswordInput } from "@/components/password-input";
 import { Spinner } from "@/components/ui/spinner";
+import { useRetranslateFormErrors } from "@/hooks/use-retranslate-form-errors";
 import { extractApiErrorMessage, translateApiError } from "@/lib/api-error";
 
 export default function AcceptInvitePage() {
@@ -40,6 +41,7 @@ export default function AcceptInvitePage() {
     resolver: zodResolver(schema),
     defaultValues: { password: "", confirmPassword: "" },
   });
+  useRetranslateFormErrors(form);
 
   const mutation = useMutation({
     mutationFn: async (values: FormValues) => {

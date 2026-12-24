@@ -12,10 +12,6 @@ const (
 	LibraryTypeSeries LibraryType = "series"
 	// LibraryTypeMusic is a music library.
 	LibraryTypeMusic LibraryType = "music"
-	// LibraryTypePhotos is a photo library.
-	LibraryTypePhotos LibraryType = "photos"
-	// LibraryTypeOther is a generic folder explorer library.
-	LibraryTypeOther LibraryType = "other"
 )
 
 var (
@@ -36,7 +32,7 @@ var (
 // ParseLibraryType validates and returns a library type.
 func ParseLibraryType(raw string) (LibraryType, error) {
 	switch LibraryType(raw) {
-	case LibraryTypeFilm, LibraryTypeSeries, LibraryTypeMusic, LibraryTypePhotos, LibraryTypeOther:
+	case LibraryTypeFilm, LibraryTypeSeries, LibraryTypeMusic:
 		return LibraryType(raw), nil
 	default:
 		return "", ErrInvalidLibraryType

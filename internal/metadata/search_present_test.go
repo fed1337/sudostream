@@ -16,7 +16,7 @@ func TestPresentSearch_GroupsAndRanks(t *testing.T) {
 		libraries := []access.Library{
 			{ID: "series", Slug: "shows", Type: access.LibraryTypeSeries},
 			{ID: "films", Slug: "films", Type: access.LibraryTypeFilm},
-			{ID: "home", Slug: "home", Type: access.LibraryTypeOther},
+			{ID: "home", Slug: "home", Type: access.LibraryTypeMusic},
 		}
 		year1994 := 1994
 		year2011 := 2011

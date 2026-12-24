@@ -114,6 +114,7 @@ export const API_ERROR_SLUGS: Record<string, string> = {
   "oidc not enabled": "oidcNotEnabled",
   "oidc start failed": "oidcStartFailed",
   "oidc temporarily unavailable": "oidcTemporarilyUnavailable",
+  "path is not a directory": "pathIsNotADirectory",
   "path is not a supported video file": "pathIsNotASupportedVideoFile",
   "playback metadata unavailable": "playbackMetadataUnavailable",
   "provider poster not available": "providerPosterNotAvailable",
@@ -184,6 +185,7 @@ export const ApiErrorMessage = {
   invalidTwoFactorCode: "invalid two factor code",
   emailAlreadyUsed: "email is already used",
   deleteFailed: "delete failed",
+  pathIsNotADirectory: "path is not a directory",
 } as const;
 
 export function extractApiErrorMessage(error: unknown): string | undefined {

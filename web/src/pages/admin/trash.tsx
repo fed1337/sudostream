@@ -1,14 +1,7 @@
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import {
-  ChevronRightIcon,
-  Columns3Icon,
-  FileIcon,
-  FolderIcon,
-  RotateCcwIcon,
-  Trash2Icon,
-} from "lucide-react";
+import { Columns3Icon, FileIcon, FolderIcon, RotateCcwIcon, Trash2Icon } from "lucide-react";
 import { type ColumnDef } from "@tanstack/react-table";
 
 import {
@@ -31,6 +24,14 @@ import type {
 } from "@/client/types.gen";
 import { ConfirmActionButton } from "@/components/confirm-action-button";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from "@/components/ui/breadcrumb";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -773,34 +774,43 @@ export default function AdminTrashPage() {
 
       {treeFocus ? (
         <div className="flex flex-col gap-3">
-          <nav className="flex flex-wrap items-center gap-1 text-sm text-muted-foreground">
-            <Button
-              type="button"
-              variant="ghost"
-              className="h-auto px-1 py-0 text-sm"
-              disabled={busy}
-              onClick={exitTree}
-            >
-              {t("admin.trashBackToRoots")}
-            </Button>
-            {treeCrumbs.map((crumb) => (
-              <span key={crumb.path || "root"} className="flex items-center gap-1">
-                <ChevronRightIcon className="size-3.5" />
-                <Button
-                  type="button"
-                  variant="ghost"
-                  className="h-auto px-1 py-0 text-sm"
-                  disabled={busy || crumb.path === treeFocus.path}
-                  onClick={() => {
-                    clearSelection();
-                    setTreeFocus({ ...treeFocus, path: crumb.path });
-                  }}
-                >
-                  {crumb.label}
-                </Button>
-              </span>
-            ))}
-          </nav>
+          <Breadcrumb>
+            <BreadcrumbList>
+              <BreadcrumbItem>
+                <BreadcrumbLink asChild>
+                  <button type="button" disabled={busy} onClick={exitTree}>
+                    {t("admin.trashBackToRoots")}
+                  </button>
+                </BreadcrumbLink>
+              </BreadcrumbItem>
+              {treeCrumbs.map((crumb) => {
+                const isCurrent = crumb.path === treeFocus.path;
+                return (
+                  <Fragment key={crumb.path || "root"}>
+                    <BreadcrumbSeparator />
+                    <BreadcrumbItem>
+                      {isCurrent ? (
+                        <BreadcrumbPage>{crumb.label}</BreadcrumbPage>
+                      ) : (
+                        <BreadcrumbLink asChild>
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => {
+                              clearSelection();
+                              setTreeFocus({ ...treeFocus, path: crumb.path });
+                            }}
+                          >
+                            {crumb.label}
+                          </button>
+                        </BreadcrumbLink>
+                      )}
+                    </BreadcrumbItem>
+                  </Fragment>
+                );
+              })}
+            </BreadcrumbList>
+          </Breadcrumb>
 
           {treeQuery.isLoading ? (
             <Skeleton className="h-48 w-full rounded-xl" />

@@ -285,7 +285,7 @@ func TestCatalogHandlers_FilmAndErrors(t *testing.T) {
 				t.Fatalf("want 404, got %d body=%s", recorder.Code, recorder.Body.String())
 			}
 
-			photosHandler, slug, _ := newCatalogHandlerFixture(t, access.LibraryTypePhotos)
+			musicHandler, slug, _ := newCatalogHandlerFixture(t, access.LibraryTypeMusic)
 			recorder = httptest.NewRecorder()
 			ctx, _ = gin.CreateTestContext(recorder)
 			ctx.Request = httptest.NewRequestWithContext(
@@ -296,7 +296,7 @@ func TestCatalogHandlers_FilmAndErrors(t *testing.T) {
 			)
 			ctx.Params = gin.Params{{Key: catalogParamSlug, Value: slug}}
 			setTestUser(ctx, auth.PublicUser{Role: auth.RoleAdmin})
-			photosHandler.getLibraryCatalog(ctx)
+			musicHandler.getLibraryCatalog(ctx)
 			if recorder.Code != http.StatusBadRequest {
 				t.Fatalf("want 400, got %d body=%s", recorder.Code, recorder.Body.String())
 			}

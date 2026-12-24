@@ -137,7 +137,7 @@ func (s *Service) GetLibraryCatalog(
 			Limit:  opts.Limit,
 			Offset: opts.Offset,
 		}, nil
-	case access.LibraryTypeMusic, access.LibraryTypePhotos, access.LibraryTypeOther:
+	case access.LibraryTypeMusic:
 		return LibraryCatalog{}, ErrUnsupportedType
 	default:
 		return LibraryCatalog{}, ErrUnsupportedType

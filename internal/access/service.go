@@ -349,13 +349,9 @@ func (s *Service) CreateLibrary(
 		return Library{}, ErrInvalidLibraryName
 	}
 
-	libraryType := LibraryTypeOther
-	if strings.TrimSpace(libraryTypeRaw) != "" {
-		parsed, err := ParseLibraryType(libraryTypeRaw)
-		if err != nil {
-			return Library{}, err
-		}
-		libraryType = parsed
+	libraryType, err := ParseLibraryType(strings.TrimSpace(libraryTypeRaw))
+	if err != nil {
+		return Library{}, err
 	}
 
 	trimmedSlug := strings.TrimSpace(slug)

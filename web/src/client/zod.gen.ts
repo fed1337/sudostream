@@ -32,7 +32,7 @@ export const zInternalHttpapiCreateInviteRequest = z.object({
 export const zInternalHttpapiCreateLibraryRequest = z.object({
   name: z.string().optional(),
   slug: z.string().optional(),
-  type: z.string().optional()
+  type: z.string()
 });
 
 export const zInternalHttpapiCreateUserRequest = z.object({
@@ -289,9 +289,7 @@ export const zInternalHttpapiPutGrantsRequest = z.object({
 export const zSudoStreamInternalAccessLibraryType = z.enum([
   'film',
   'series',
-  'music',
-  'photos',
-  'other'
+  'music'
 ]);
 
 export const zSudoStreamInternalAccessLibrary = z.object({

@@ -1,16 +1,17 @@
 import { useMemo, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Controller, useForm } from "react-hook-form";
+import { Controller, useForm, type Resolver } from "react-hook-form";
 import { z } from "zod";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 import { LibraryIcon, PlusIcon } from "lucide-react";
 
-import type { Library, LibraryType } from "@/api/media";
+import type { Library } from "@/api/media";
 import { libraryRoots } from "@/api/media";
 import { getApiAdminLibrariesOptions } from "@/client/@tanstack/react-query.gen";
 import { postApiAdminLibraries, postApiAdminLibrariesByIdRoots } from "@/client/sdk.gen";
+import { FieldHelp } from "@/components/field-help";
 import { FolderTreePicker } from "@/components/folder-tree-picker";
 import { LibraryTypeBadge } from "@/components/library-type-badge";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -31,19 +32,18 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty";
-import {
-  Field,
-  FieldDescription,
-  FieldError,
-  FieldGroup,
-  FieldLabel,
-  FieldLegend,
-  FieldSet,
-} from "@/components/ui/field";
+import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import {
   Table,
   TableBody,
@@ -52,8 +52,9 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { useRetranslateFormErrors } from "@/hooks/use-retranslate-form-errors";
 import { extractApiErrorMessage, translateApiError } from "@/lib/api-error";
-import { LIBRARY_TYPES } from "@/lib/library-types";
+import { LIBRARY_TYPES, libraryTypeLabelKey } from "@/lib/library-types";
 
 export default function AdminLibrariesPage() {
   const { t } = useTranslation();
@@ -68,16 +69,18 @@ export default function AdminLibrariesPage() {
           .string()
           .trim()
           .min(1, { error: t("validation.required") }),
-        type: z.enum(["film", "series", "music", "photos", "other"]),
+        type: z.enum(["film", "series", "music"], { error: t("validation.required") }),
       }),
     [t],
   );
   type CreateValues = z.infer<typeof createSchema>;
+  type CreateFormValues = { name: string; type: CreateValues["type"] | "" };
 
-  const createForm = useForm<CreateValues>({
-    resolver: zodResolver(createSchema),
-    defaultValues: { name: "", type: "other" },
+  const createForm = useForm<CreateFormValues, unknown, CreateValues>({
+    resolver: zodResolver(createSchema) as Resolver<CreateFormValues, unknown, CreateValues>,
+    defaultValues: { name: "", type: "" },
   });
+  useRetranslateFormErrors(createForm);
 
   const librariesQuery = useQuery({
     ...getApiAdminLibrariesOptions(),
@@ -109,7 +112,7 @@ export default function AdminLibrariesPage() {
     },
     onSuccess: (library) => {
       setCreateOpen(false);
-      createForm.reset({ name: "", type: "other" });
+      createForm.reset({ name: "", type: "" });
       setSelectedRoots([]);
       void librariesQuery.refetch();
       if (library.id) {
@@ -179,7 +182,7 @@ export default function AdminLibrariesPage() {
           setCreateOpen(open);
           if (!open) {
             setSelectedRoots([]);
-            createForm.reset({ name: "", type: "other" });
+            createForm.reset({ name: "", type: "" });
             createMutation.reset();
           }
         }}
@@ -199,32 +202,46 @@ export default function AdminLibrariesPage() {
               />
               <FieldError errors={[createForm.formState.errors.name]} />
             </Field>
-            <Field>
-              <FieldLabel htmlFor="create-library-type">{t("admin.type")}</FieldLabel>
+            <Field data-invalid={Boolean(createForm.formState.errors.type)}>
+              <div className="flex items-center gap-2">
+                <FieldLabel htmlFor="create-library-type">{t("admin.type")}</FieldLabel>
+                <FieldHelp label={t("admin.libraryTypeHelp")}>
+                  {t("admin.libraryTypeTooltip")}
+                </FieldHelp>
+              </div>
               <Controller
                 control={createForm.control}
                 name="type"
                 render={({ field }) => (
-                  <NativeSelect
-                    id="create-library-type"
-                    className="w-48"
-                    value={field.value}
-                    onChange={(event) => {
-                      field.onChange(event.target.value as LibraryType);
-                    }}
-                  >
-                    {LIBRARY_TYPES.map((libraryType) => (
-                      <NativeSelectOption key={libraryType} value={libraryType}>
-                        {libraryType}
-                      </NativeSelectOption>
-                    ))}
-                  </NativeSelect>
+                  <Select value={field.value || undefined} onValueChange={field.onChange}>
+                    <SelectTrigger
+                      id="create-library-type"
+                      className="w-full md:w-52"
+                      aria-invalid={Boolean(createForm.formState.errors.type)}
+                    >
+                      <SelectValue placeholder={t("admin.libraryTypePlaceholder")} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        {LIBRARY_TYPES.map((libraryType) => (
+                          <SelectItem key={libraryType} value={libraryType}>
+                            {t(libraryTypeLabelKey(libraryType))}
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
                 )}
               />
+              <FieldError errors={[createForm.formState.errors.type]} />
             </Field>
-            <FieldSet>
-              <FieldLegend variant="label">{t("admin.folders")}</FieldLegend>
-              <FieldDescription>{t("admin.folderTreeHelp")}</FieldDescription>
+            <Field>
+              <div className="flex items-center gap-2">
+                <FieldLabel>{t("admin.folders")}</FieldLabel>
+                <FieldHelp label={t("admin.folderTreeHelpLabel")}>
+                  {t("admin.folderTreeHelp")}
+                </FieldHelp>
+              </div>
               {createOpen ? (
                 <FolderTreePicker selected={selectedRoots} onSelectedChange={setSelectedRoots} />
               ) : null}
@@ -237,7 +254,7 @@ export default function AdminLibrariesPage() {
                   ))}
                 </div>
               ) : null}
-            </FieldSet>
+            </Field>
           </FieldGroup>
           {createMutation.isError ? (
             <Alert variant="destructive">
@@ -272,7 +289,7 @@ function AdminLibraryRow({ library }: { library: Library }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const label = library.name ?? library.slug ?? library.relPath ?? "";
-  const type = (library.type ?? "other") as LibraryType;
+  const type = library.type;
   const folders = libraryRoots(library);
   const href = library.id ? `/admin/libraries/${library.id}` : undefined;
 

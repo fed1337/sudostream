@@ -519,8 +519,8 @@ func TestAccess_ListReadableLibrariesForUser(t *testing.T) {
 			if listResponse.Libraries[0].RelPath != testSeriesRelPath {
 				t.Fatalf("unexpected library: %+v", listResponse.Libraries[0])
 			}
-			if listResponse.Libraries[0].Type != access.LibraryTypeOther {
-				t.Fatalf("expected default type other, got %q", listResponse.Libraries[0].Type)
+			if listResponse.Libraries[0].Type != access.LibraryTypeFilm {
+				t.Fatalf("expected type film, got %q", listResponse.Libraries[0].Type)
 			}
 		},
 	)
@@ -559,7 +559,7 @@ func registerMediaLibrariesHTTP(
 		if !entry.IsDir() || strings.HasPrefix(entry.Name(), ".") {
 			continue
 		}
-		createLibraryWithRootHTTP(ctx, t, router, entry.Name(), entry.Name(), "other")
+		createLibraryWithRootHTTP(ctx, t, router, entry.Name(), entry.Name(), "film")
 	}
 }
 
@@ -573,7 +573,7 @@ func createLibraryWithRootHTTP(
 
 	token := adminAccessToken(ctx, t, router)
 	if libraryType == "" {
-		libraryType = "other"
+		t.Fatal("library type is required")
 	}
 	body, err := json.Marshal(map[string]string{
 		"name": name,

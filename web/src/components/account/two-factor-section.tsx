@@ -16,6 +16,7 @@ import { Field, FieldError, FieldDescription, FieldGroup, FieldLabel } from "@/c
 import { PasswordInput } from "@/components/password-input";
 import { Spinner } from "@/components/ui/spinner";
 import { useCurrentUser } from "@/hooks/use-auth";
+import { useRetranslateFormErrors } from "@/hooks/use-retranslate-form-errors";
 import { extractApiErrorMessage, translateApiError } from "@/lib/api-error";
 
 export function TwoFactorSection() {
@@ -65,6 +66,8 @@ export function TwoFactorSection() {
     resolver: zodResolver(disableSchema),
     defaultValues: { password: "", code: "" },
   });
+  useRetranslateFormErrors(confirmForm);
+  useRetranslateFormErrors(disableForm);
 
   const invalidateMe = () => queryClient.invalidateQueries({ queryKey: getApiAuthMeQueryKey() });
 

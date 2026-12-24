@@ -12,9 +12,17 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
+import { useRetranslateFormErrors } from "@/hooks/use-retranslate-form-errors";
 import { extractApiErrorMessage, translateApiError } from "@/lib/api-error";
 import { audioLanguageOptions } from "@/lib/audio-languages";
 import { localeCode } from "@/lib/i18n";
@@ -47,6 +55,7 @@ export function PlaybackSettingsSection() {
       autoNextEpisode: false,
     },
   });
+  useRetranslateFormErrors(form);
 
   const serverAudio = prefsQuery.data?.audioLanguages ?? [];
   const serverSubtitles = prefsQuery.data?.subtitleLanguages ?? [];
@@ -197,23 +206,24 @@ export function PlaybackSettingsSection() {
           <FieldGroup>
             <Field>
               <FieldLabel htmlFor="subtitle-mode">{t("account.subtitleMode")}</FieldLabel>
-              <NativeSelect
-                id="subtitle-mode"
-                className="w-full max-w-md"
+              <Select
                 value={subtitleMode}
                 disabled={prefsQuery.isLoading}
-                onChange={(event) => {
-                  setDraftSubtitleMode(normalizeSubtitleMode(event.target.value));
+                onValueChange={(value) => {
+                  setDraftSubtitleMode(normalizeSubtitleMode(value));
                 }}
               >
-                <NativeSelectOption value="off">{t("account.subtitleModeOff")}</NativeSelectOption>
-                <NativeSelectOption value="forceOff">
-                  {t("account.subtitleModeForceOff")}
-                </NativeSelectOption>
-                <NativeSelectOption value="prefer">
-                  {t("account.subtitleModePrefer")}
-                </NativeSelectOption>
-              </NativeSelect>
+                <SelectTrigger id="subtitle-mode" className="w-full md:max-w-md">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    <SelectItem value="off">{t("account.subtitleModeOff")}</SelectItem>
+                    <SelectItem value="forceOff">{t("account.subtitleModeForceOff")}</SelectItem>
+                    <SelectItem value="prefer">{t("account.subtitleModePrefer")}</SelectItem>
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
               <FieldDescription>
                 {subtitleMode === "forceOff"
                   ? t("account.subtitleModeForceOffDescription")

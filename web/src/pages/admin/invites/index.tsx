@@ -25,7 +25,14 @@ import {
 } from "@/components/ui/empty";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import {
@@ -36,6 +43,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { useRetranslateFormErrors } from "@/hooks/use-retranslate-form-errors";
 import { extractApiErrorMessage, translateApiError } from "@/lib/api-error";
 
 function formatDate(value?: string): string {
@@ -56,7 +64,7 @@ export default function AdminInvitesPage() {
     () =>
       z.object({
         email: z.email({ error: t("validation.email") }),
-        role: z.string().min(1),
+        role: z.string().min(1, { error: t("validation.required") }),
         expiresInHours: z.string().optional(),
       }),
     [t],
@@ -68,6 +76,7 @@ export default function AdminInvitesPage() {
     resolver: zodResolver(schema),
     defaultValues: { email: "", role: "user", expiresInHours: "" },
   });
+  useRetranslateFormErrors(form);
   const inviteRole = useWatch({ control: form.control, name: "role" });
 
   const createMutation = useMutation({
@@ -185,18 +194,26 @@ export default function AdminInvitesPage() {
               </Field>
               <Field data-invalid={Boolean(form.formState.errors.role)}>
                 <FieldLabel htmlFor="invite-role">{t("admin.role")}</FieldLabel>
-                <NativeSelect
-                  id="invite-role"
-                  className="w-full"
-                  aria-invalid={Boolean(form.formState.errors.role)}
+                <Select
                   value={inviteRole}
-                  onChange={(event) => {
-                    form.setValue("role", event.target.value);
+                  onValueChange={(role) => {
+                    form.setValue("role", role);
                   }}
                 >
-                  <NativeSelectOption value="user">{t("admin.roleUser")}</NativeSelectOption>
-                  <NativeSelectOption value="admin">{t("admin.roleAdmin")}</NativeSelectOption>
-                </NativeSelect>
+                  <SelectTrigger
+                    id="invite-role"
+                    className="w-full"
+                    aria-invalid={Boolean(form.formState.errors.role)}
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      <SelectItem value="user">{t("admin.roleUser")}</SelectItem>
+                      <SelectItem value="admin">{t("admin.roleAdmin")}</SelectItem>
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
                 <FieldError errors={[form.formState.errors.role]} />
               </Field>
               <Field data-invalid={Boolean(form.formState.errors.expiresInHours)}>

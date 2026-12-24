@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/spinner";
 import { completeLoginSession, useCurrentUser } from "@/hooks/use-auth";
+import { useRetranslateFormErrors } from "@/hooks/use-retranslate-form-errors";
 import {
   ApiErrorMessage,
   extractApiErrorMessage,
@@ -47,6 +48,7 @@ export default function UserChangePasswordPage() {
     resolver: zodResolver(totpSchema),
     defaultValues: { totp: "" },
   });
+  useRetranslateFormErrors(totpForm);
 
   const mutation = useMutation({
     mutationFn: async (input: { password: string; totp?: string }) => {

@@ -9,29 +9,33 @@ dependencies.
     - Host folders for media, cache, and logs
     - Disk for HLS / thumbnail cache under `./cache` (grows with watching)
 
-## 1. Clone and prepare dirs
+## 1. Prepare directories
 
 ```shell
-git clone https://github.com/fed1337/sudostream.git
-cd sudostream
-
-mkdir -p cache logs trash
-# cache and logs binds must be writable by the runtime user
-# Defaults to uid/gid 65532
-sudo chown 65532:65532 cache logs
+mkdir sudostream && cd sudostream
+wget https://raw.githubusercontent.com/fed1337/sudostream/refs/heads/master/compose.yml
 ```
 
-Put library files under `./media` (or change the bind in [`compose.yml`](https://github.com/fed1337/sudostream/blob/master/compose.yml)).
+```shell
+mkdir -p cache logs trash
+sudo chown 65532:65532 cache logs trash
+docker compose up -d
+```
 
 ## 2. Edit compose
 
 Before the first start:
 
-1. Set secrets — at least `SUDOSTREAM_JWT_SECRET` (≥32 bytes hex i.e. `openssl rand -hex 32`) and `SUDOSTREAM_TOTP_ENCRYPTION_KEY` (base64 32-byte AES key i.e. `openssl rand -base64 32`.
-2. Change `SUDOSTREAM_ADMIN_EMAIL` and `SUDOSTREAM_ADMIN_PASSWORD`
-3. Set `SUDOSTREAM_BASE_URL` to the URL browsers will use (important for invites and cookies behind a proxy).
-4. Add media volumes. They must be at least readable.
-5. Decide media mount mode:
+```shell
+# Paste into compose.yml before the first start:
+openssl rand -hex 32      # SUDOSTREAM_JWT_SECRET
+openssl rand -base64 32   # SUDOSTREAM_TOTP_ENCRYPTION_KEY
+```
+
+1. Change `SUDOSTREAM_ADMIN_EMAIL` and `SUDOSTREAM_ADMIN_PASSWORD`
+2. Set `SUDOSTREAM_BASE_URL` to the URL browsers will use (important for invites and cookies behind a proxy).
+3. Add media volumes. They must be at least readable.
+4. Decide media mount mode:
 
     === "Read-only (default)"
         `:ro` — browse / play / metadata DB override work. Prefer this for a watch-only host. Soft-delete and “save tags to file” **will not work** on a read-only libraries.
@@ -108,4 +112,5 @@ volumes:
 | `ghcr.io/fed1337/sudostream:dev`               | Tip of `master` channel            |
 | `sudostream:dev` (local)                       | `make dev-up` / `compose.dev.yml` build |
 
-Runtime is **distroless** — no shell in release versions. Prefer logs bind + `docker compose logs` for debugging.
+Release runtime is **distroless** — no shell in release versions. Dev builds have shell.
+Prefer logs bind + `docker compose logs` for debugging.

@@ -28,7 +28,7 @@ import {
 } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
 import { isPlayableVideo } from "@/lib/media-item";
-import { authenticatedMediaUrl, playerPath } from "@/lib/media-urls";
+import { authenticatedMediaUrl, isAudioFilename, playerPath } from "@/lib/media-urls";
 import { getLibraryViewMode, setLibraryViewMode } from "@/lib/library-view";
 import { FILES_PAGE_SIZE, pageToOffset, parsePageParam } from "@/lib/pagination";
 import { cn } from "@/lib/utils";
@@ -427,6 +427,15 @@ export default function LibraryBrowsePage() {
                 return;
               }
               if (isPlayableVideo(item) || item.kind === "video") {
+                void navigate(
+                  playerPath(item.path, returnTo, {
+                    mimeType: item.mimeType,
+                    name: item.name,
+                  }),
+                );
+                return;
+              }
+              if (item.kind === "audio" || isAudioFilename(item.name ?? item.path)) {
                 void navigate(
                   playerPath(item.path, returnTo, {
                     mimeType: item.mimeType,

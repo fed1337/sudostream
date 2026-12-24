@@ -560,7 +560,7 @@ func (h *handler) streamFile(c *gin.Context, pathParam string) {
 		return
 	}
 
-	_, info, err := h.openVideoFile(pathParam)
+	filePath, info, err := h.openStreamFile(pathParam)
 	if err != nil {
 		h.handlePathError(c, err, "failed to open file", "file not found", "path is not a file")
 
@@ -576,14 +576,7 @@ func (h *handler) streamFile(c *gin.Context, pathParam string) {
 	defer func() { _ = file.Close() }()
 
 	ext := filepath.Ext(openInfo.Name())
-	filePath, pathErr := h.media.FilePath(pathParam)
-	mimeType := "video/mp4"
-	if pathErr == nil {
-		detected := mediafs.DetectMimeType(filePath, ext, false)
-		if detected != "" && detected != "application/octet-stream" {
-			mimeType = detected
-		}
-	}
+	mimeType := streamContentType(filePath, ext)
 
 	mediaPath := strings.TrimPrefix(pathParam, "/")
 	librarySlug, libraryType := h.libraryLabels(c, mediaPath)
@@ -604,6 +597,18 @@ func (h *handler) streamFile(c *gin.Context, pathParam string) {
 	counter := &countingHTTPWriter{ResponseWriter: c.Writer}
 	http.ServeContent(counter, c.Request, info.Name(), info.ModTime(), file)
 	observability.AddPlaybackStreamBytes(string(playback.MethodDirectPlay), "web", counter.n)
+}
+
+func streamContentType(filePath, ext string) string {
+	detected := mediafs.DetectMimeType(filePath, ext, false)
+	if detected != "" && detected != "application/octet-stream" {
+		return detected
+	}
+	if mediafs.IsAudioExtension(ext) {
+		return "application/octet-stream"
+	}
+
+	return "video/mp4"
 }
 
 // Create a thumbnail.

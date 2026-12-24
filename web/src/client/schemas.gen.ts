@@ -1739,6 +1739,9 @@ export const sudoStream_internal_homeshelf_LibraryStatSchema = {
 
 export const sudoStream_internal_homeshelf_ShelfItemSchema = {
   properties: {
+    canDelete: {
+      type: 'boolean'
+    },
     durationSeconds: {
       type: 'number'
     },

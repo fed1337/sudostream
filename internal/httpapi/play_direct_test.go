@@ -47,6 +47,162 @@ func TestStreamHandler_ServesInlineRange(t *testing.T) {
 	})
 }
 
+func TestStreamHandler_ServesAudioInline(t *testing.T) {
+	t.Parallel()
+
+	allure.Test(t, "GET /api/stream serves audio inline with audio Content-Type", func(a *allure.Context) {
+		t := a.T()
+		gin.SetMode(gin.TestMode)
+
+		fixture := newPlayTestFixture(t, "music/track.mp3")
+		recorder := httptest.NewRecorder()
+		ctx, _ := gin.CreateTestContext(recorder)
+		ctx.Request = httptest.NewRequestWithContext(
+			context.Background(),
+			http.MethodGet,
+			"/api/stream/"+fixture.rel,
+			nil,
+		)
+		ctx.Params = gin.Params{{Key: playTestPathParamKey, Value: "/" + fixture.rel}}
+
+		fixture.handler().stream(ctx)
+
+		if recorder.Code != http.StatusOK {
+			t.Fatalf("status: got %d body=%s", recorder.Code, recorder.Body.String())
+		}
+		if got := recorder.Header().Get("Content-Type"); !strings.HasPrefix(got, "audio/") {
+			t.Fatalf("Content-Type: got %q", got)
+		}
+		if recorder.Body.String() != "fake-video" {
+			t.Fatalf("body: got %q", recorder.Body.String())
+		}
+	})
+}
+
+func TestStreamHandler_RejectsNonMedia(t *testing.T) {
+	t.Parallel()
+
+	allure.Test(t, "GET /api/stream rejects a text file", func(a *allure.Context) {
+		t := a.T()
+		gin.SetMode(gin.TestMode)
+
+		fixture := newPlayTestFixture(t, "docs/notes.txt")
+		recorder := httptest.NewRecorder()
+		ctx, _ := gin.CreateTestContext(recorder)
+		ctx.Request = httptest.NewRequestWithContext(
+			context.Background(),
+			http.MethodGet,
+			"/api/stream/"+fixture.rel,
+			nil,
+		)
+		ctx.Params = gin.Params{{Key: playTestPathParamKey, Value: "/" + fixture.rel}}
+
+		fixture.handler().stream(ctx)
+
+		if recorder.Code != http.StatusBadRequest {
+			t.Fatalf("status: got %d body=%s", recorder.Code, recorder.Body.String())
+		}
+	})
+}
+
+func TestPlayback_AudioDirectPlayWithoutTranscode(t *testing.T) {
+	t.Parallel()
+
+	allure.Test(t, "POST /api/playback returns audio directPlay without a transcode service", func(a *allure.Context) {
+		t := a.T()
+		gin.SetMode(gin.TestMode)
+
+		fixture := newPlayTestFixture(t, "music/track.mp3")
+		handler := &handler{media: fixture.media}
+		body, err := json.Marshal(PlaybackNegotiateRequest{Transcode: true})
+		if err != nil {
+			t.Fatalf("marshal: %v", err)
+		}
+
+		recorder := httptest.NewRecorder()
+		ctx, _ := gin.CreateTestContext(recorder)
+		ctx.Request = httptest.NewRequestWithContext(
+			context.Background(),
+			http.MethodPost,
+			"/api/playback/"+fixture.rel,
+			bytes.NewReader(body),
+		)
+		ctx.Request.Header.Set("Content-Type", "application/json")
+		ctx.Params = gin.Params{{Key: playTestPathParamKey, Value: "/" + fixture.rel}}
+
+		handler.playbackNegotiate(ctx)
+
+		if recorder.Code != http.StatusOK {
+			t.Fatalf("status: got %d body=%s", recorder.Code, recorder.Body.String())
+		}
+
+		var payload PlaybackResponse
+		if err := json.Unmarshal(recorder.Body.Bytes(), &payload); err != nil {
+			t.Fatalf("decode: %v", err)
+		}
+		if payload.PlayMethod != playback.MethodDirectPlay {
+			t.Fatalf("playMethod: got %q", payload.PlayMethod)
+		}
+		if payload.StreamURL == "" {
+			t.Fatal("expected streamUrl")
+		}
+		if payload.MasterURL != "" {
+			t.Fatalf("masterUrl should be empty, got %q", payload.MasterURL)
+		}
+		if payload.Status != transcode.StatusReady {
+			t.Fatalf("status: got %q", payload.Status)
+		}
+	})
+}
+
+func TestPlayback_AudioMissingFile(t *testing.T) {
+	t.Parallel()
+
+	allure.Test(t, "POST /api/playback returns 404 for a missing audio file", func(a *allure.Context) {
+		t := a.T()
+		gin.SetMode(gin.TestMode)
+
+		fixture := newPlayTestFixture(t, "music/track.mp3")
+		recorder := httptest.NewRecorder()
+		ctx, _ := gin.CreateTestContext(recorder)
+		ctx.Request = httptest.NewRequestWithContext(
+			context.Background(),
+			http.MethodPost,
+			"/api/playback/music/missing.mp3",
+			nil,
+		)
+		ctx.Params = gin.Params{{Key: playTestPathParamKey, Value: "/music/missing.mp3"}}
+
+		fixture.handler().playbackNegotiate(ctx)
+
+		if recorder.Code != http.StatusNotFound {
+			t.Fatalf("status: got %d body=%s", recorder.Code, recorder.Body.String())
+		}
+	})
+}
+
+func TestStreamContentType_AudioAndVideoFallbacks(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		name string
+		ext  string
+		want string
+	}{
+		{name: "mp3", ext: ".mp3", want: "audio/mpeg"},
+		{name: "aac", ext: ".aac", want: "audio/aac"},
+		{name: "mp4", ext: ".mp4", want: "video/mp4"},
+	} {
+		allure.Test(t, "stream content type — "+tc.name, func(a *allure.Context) {
+			t := a.T()
+			got := streamContentType("unused", tc.ext)
+			if got != tc.want {
+				t.Fatalf("got %q want %q", got, tc.want)
+			}
+		})
+	}
+}
+
 func TestPlaybackNegotiate_DirectPlayWhenProfileMatches(t *testing.T) {
 	t.Parallel()
 

@@ -22,6 +22,7 @@ import { catalogShowEpisodesQueryKey, fetchShowSeasonEpisodes } from "@/lib/cata
 import { patchFavoriteState } from "@/api/favorite";
 import { patchWatchState } from "@/api/watch";
 import { AuthenticatedImage } from "@/components/authenticated-image";
+import { DeleteMediaButton } from "@/components/delete-media-button";
 import { CatalogUpButton } from "@/components/catalog-up-button";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -291,6 +292,20 @@ function SeasonEpisodesList({
                     </a>
                   </Button>
                 </IconTooltip>
+              ) : null}
+              {episode.path ? (
+                <DeleteMediaButton
+                  item={{
+                    path: episode.path,
+                    name: label,
+                    isDir: false,
+                    actions: {
+                      canDelete: episode.actions?.canDelete === true,
+                      download: episode.actions?.download,
+                    },
+                  }}
+                  iconOnly
+                />
               ) : null}
             </div>
           </li>

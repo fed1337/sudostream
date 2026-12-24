@@ -171,6 +171,7 @@ export function ShelfPage({ kind }: ShelfPageProps) {
                 fallbackThumbnailUrl={actions.thumbnail}
                 mediaPath={path}
                 downloadUrl={actions.download}
+                canDelete={item.canDelete === true}
                 watched={item.watched ?? kind === "watched"}
                 favorited={item.favorited ?? kind === "favorites"}
                 progressRatio={

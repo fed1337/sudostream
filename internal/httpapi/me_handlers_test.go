@@ -150,6 +150,58 @@ func TestHomeShelfHandlers_ContinuePaging(t *testing.T) {
 	})
 }
 
+func TestHomeShelfHandlers_ContinueMarksCanDelete(t *testing.T) {
+	t.Parallel()
+
+	allure.Test(t, "GET /api/me/continue marks canDelete for admin", func(a *allure.Context) {
+		t := a.T()
+		gin.SetMode(gin.TestMode)
+		position := 40.0
+		duration := 100.0
+		accessSvc := access.NewService(watchHandlerAccessStore{})
+		svc := homeshelf.NewService(
+			accessSvc,
+			nil,
+			meContinueWatchStore{rows: []watch.Row{
+				{
+					LibraryID:       watchTestLibraryID,
+					RelPath:         "movies/first.mp4",
+					PositionSeconds: &position,
+					DurationSeconds: &duration,
+				},
+			}},
+			meContinueMetaStore{items: []metadata.ShelfRow{
+				{LibraryID: watchTestLibraryID, RelPath: "movies/first.mp4", Title: "First"},
+			}},
+		)
+		hdl := &handler{homeShelf: svc, access: accessSvc}
+		user := auth.PublicUser{ID: watchTestUserID, Role: auth.RoleAdmin}
+
+		recorder := httptest.NewRecorder()
+		ctx, _ := gin.CreateTestContext(recorder)
+		ctx.Request = httptest.NewRequestWithContext(
+			context.Background(),
+			http.MethodGet,
+			"/api/me/continue",
+			nil,
+		)
+		setTestUser(ctx, user)
+		hdl.getHomeContinue(ctx)
+		if recorder.Code != http.StatusOK {
+			t.Fatalf("status: %d %s", recorder.Code, recorder.Body.String())
+		}
+
+		var body HomeItemsResponse
+		err := json.Unmarshal(recorder.Body.Bytes(), &body)
+		if err != nil {
+			t.Fatalf("decode: %v", err)
+		}
+		if len(body.Items) != 1 || !body.Items[0].CanDelete {
+			t.Fatalf("items: %#v", body.Items)
+		}
+	})
+}
+
 type meContinueWatchStore struct {
 	rows []watch.Row
 }

@@ -76,6 +76,46 @@ export function isVideoFilename(name: string): boolean {
   return VIDEO_EXTENSIONS.has(name.slice(dot).toLowerCase());
 }
 
+const AUDIO_EXTENSIONS = new Set([
+  ".mp3",
+  ".flac",
+  ".aac",
+  ".ogg",
+  ".wav",
+  ".m4a",
+  ".opus",
+  ".wma",
+  ".aiff",
+  ".aif",
+  ".aifc",
+  ".oga",
+  ".spx",
+  ".m4b",
+  ".mp2",
+  ".mka",
+  ".ape",
+  ".wv",
+  ".tak",
+  ".tta",
+  ".mpc",
+  ".dsf",
+  ".dff",
+]);
+
+export function isAudioFilename(name: string): boolean {
+  const dot = name.lastIndexOf(".");
+  if (dot < 0) {
+    return false;
+  }
+
+  return AUDIO_EXTENSIONS.has(name.slice(dot).toLowerCase());
+}
+
+export function isAudioMediaPath(mediaPath: string): boolean {
+  const fileName = mediaPath.replace(/^\/+/, "").split("/").pop() ?? mediaPath;
+  return isAudioFilename(fileName);
+}
+
 export function isVideoMime(mimeType: string | null | undefined): boolean {
   return mimeType?.startsWith("video/") ?? false;
 }

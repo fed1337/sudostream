@@ -1640,6 +1640,9 @@
             },
             "sudoStream_internal_homeshelf.ShelfItem": {
                 "properties": {
+                    "canDelete": {
+                        "type": "boolean"
+                    },
                     "durationSeconds": {
                         "type": "number"
                     },
@@ -3110,7 +3113,7 @@
     "info": {
         "description": "HTTP API for browsing and streaming media files.",
         "title": "sudoStream API",
-        "version": "0.10.0"
+        "version": "0.11.0"
     },
     "externalDocs": {
         "description": "",
@@ -8366,7 +8369,7 @@
         },
         "/api/playback/{path}": {
             "get": {
-                "description": "Retrieve job status, qualities, and tracks. Prefer POST + deviceProfile for FI-8.",
+                "description": "Job status, qualities, and tracks. Prefer POST + deviceProfile. Audio returns directPlay.",
                 "parameters": [
                     {
                         "description": "Media file path",
@@ -8452,7 +8455,7 @@
                 ]
             },
             "post": {
-                "description": "Accepts a device profile; returns playMethod (directPlay/remux/transcode) + URLs.",
+                "description": "Device profile in; playMethod and URLs out. Audio files always return original-byte directPlay.",
                 "parameters": [
                     {
                         "description": "Media file path",

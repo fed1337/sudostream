@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"sudoStream/internal/auth"
 	"sudoStream/internal/catalog"
+	"sudoStream/internal/mediafs"
 
 	"github.com/gin-gonic/gin"
 )
@@ -66,7 +67,11 @@ func (h *handler) getLibraryCatalog(c *gin.Context) {
 
 	c.JSON(
 		http.StatusOK,
-		h.enrichCatalogFavorited(c, user, h.enrichCatalogWatched(c, user, response)),
+		h.enrichCatalogCanDelete(
+			c,
+			user,
+			h.enrichCatalogFavorited(c, user, h.enrichCatalogWatched(c, user, response)),
+		),
 	)
 }
 
@@ -162,7 +167,11 @@ func (h *handler) getShowSeasonEpisodes(c *gin.Context) {
 
 	c.JSON(
 		http.StatusOK,
-		h.enrichSeasonEpisodesFavorited(c, user, h.enrichSeasonEpisodesWatched(c, user, response)),
+		h.enrichSeasonEpisodesCanDelete(
+			c,
+			user,
+			h.enrichSeasonEpisodesFavorited(c, user, h.enrichSeasonEpisodesWatched(c, user, response)),
+		),
 	)
 }
 
@@ -305,6 +314,58 @@ func (h *handler) enrichSeasonEpisodesFavorited(
 	for index := range response.Episodes {
 		favorited := flags[response.Episodes[index].Path]
 		response.Episodes[index].Favorited = &favorited
+	}
+
+	return response
+}
+
+func (h *handler) enrichCatalogCanDelete(
+	c *gin.Context,
+	user auth.PublicUser,
+	response catalog.LibraryCatalog,
+) catalog.LibraryCatalog {
+	if h.access == nil || len(response.Movies) == 0 {
+		return response
+	}
+
+	items := make([]mediafs.Item, 0, len(response.Movies))
+	for _, movie := range response.Movies {
+		items = append(items, mediafs.Item{Path: movie.Path, Actions: movie.Actions})
+	}
+
+	marked, err := h.access.MarkCanDelete(c.Request.Context(), user, items)
+	if err != nil {
+		return response
+	}
+
+	for index := range response.Movies {
+		response.Movies[index].Actions.CanDelete = marked[index].Actions.CanDelete
+	}
+
+	return response
+}
+
+func (h *handler) enrichSeasonEpisodesCanDelete(
+	c *gin.Context,
+	user auth.PublicUser,
+	response catalog.SeasonEpisodes,
+) catalog.SeasonEpisodes {
+	if h.access == nil || len(response.Episodes) == 0 {
+		return response
+	}
+
+	items := make([]mediafs.Item, 0, len(response.Episodes))
+	for _, episode := range response.Episodes {
+		items = append(items, mediafs.Item{Path: episode.Path, Actions: episode.Actions})
+	}
+
+	marked, err := h.access.MarkCanDelete(c.Request.Context(), user, items)
+	if err != nil {
+		return response
+	}
+
+	for index := range response.Episodes {
+		response.Episodes[index].Actions.CanDelete = marked[index].Actions.CanDelete
 	}
 
 	return response

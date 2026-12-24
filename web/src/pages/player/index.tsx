@@ -28,16 +28,27 @@ import { buildDeviceProfile } from "@/lib/device-profile";
 import {
   absoluteApiUrl,
   authenticatedMediaUrl,
+  isAudioMediaPath,
   mediaActionsForPath,
   playerPath,
 } from "@/lib/media-urls";
 import { isPlaybackComplete, shouldSaveProgress } from "@/lib/watch-progress";
+import AudioPlayerPage from "@/pages/player/audio";
 
 type PlayerLocationState = {
   autoPlay?: boolean;
 };
 
 export default function PlayerPage() {
+  const { "*": mediaPath } = useParams<{ "*": string | undefined }>();
+  if (mediaPath && isAudioMediaPath(mediaPath)) {
+    return <AudioPlayerPage />;
+  }
+
+  return <VideoPlayerPage />;
+}
+
+function VideoPlayerPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const location = useLocation();

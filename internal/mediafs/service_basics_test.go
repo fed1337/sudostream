@@ -75,3 +75,74 @@ func TestIsVideoExtension_RecognizesKnownContainers(t *testing.T) {
 		}
 	})
 }
+
+func TestIsAudioExtension_RecognizesKnownContainers(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		ext  string
+		want bool
+	}{
+		{ext: ".mp3", want: true},
+		{ext: ".FLAC", want: true},
+		{ext: ".ape", want: true},
+		{ext: ".mka", want: true},
+		{ext: ".aif", want: true},
+		{ext: ".webm", want: false},
+		{ext: ".mkv", want: false},
+		{ext: ".txt", want: false},
+		{ext: ".cue", want: false},
+	} {
+		allure.Test(t, "audio extension — "+tc.ext, func(a *allure.Context) {
+			t := a.T()
+			if got := IsAudioExtension(tc.ext); got != tc.want {
+				t.Fatalf("IsAudioExtension(%q)=%v want %v", tc.ext, got, tc.want)
+			}
+		})
+	}
+}
+
+func TestItemKind_ClassifiesAudioAndKeepsCueOther(t *testing.T) {
+	t.Parallel()
+
+	allure.Test(t, "browse kinds for mixed folder listing", func(a *allure.Context) {
+		t := a.T()
+		cases := []struct {
+			ext  string
+			want string
+		}{
+			{ext: ".mkv", want: ItemKindVideo},
+			{ext: ".mp3", want: ItemKindAudio},
+			{ext: ".flac", want: ItemKindAudio},
+			{ext: ".ape", want: ItemKindAudio},
+			{ext: ".cue", want: ItemKindOther},
+			{ext: ".jpg", want: ItemKindImage},
+		}
+		for _, tc := range cases {
+			if got := ItemKind(false, tc.ext); got != tc.want {
+				t.Fatalf("ItemKind(%q)=%q want %q", tc.ext, got, tc.want)
+			}
+		}
+	})
+}
+
+func TestDetectMimeTypeByExtension_AudioHoles(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		ext  string
+		want string
+	}{
+		{ext: ".aac", want: "audio/aac"},
+		{ext: ".aiff", want: aiffMimeType},
+		{ext: ".aif", want: aiffMimeType},
+		{ext: ".mp3", want: "audio/mpeg"},
+	} {
+		allure.Test(t, "audio MIME — "+tc.ext, func(a *allure.Context) {
+			t := a.T()
+			if got := DetectMimeTypeByExtension(tc.ext, false); got != tc.want {
+				t.Fatalf("MIME %q: got %q want %q", tc.ext, got, tc.want)
+			}
+		})
+	}
+}

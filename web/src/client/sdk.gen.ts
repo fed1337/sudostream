@@ -872,14 +872,14 @@ export const getApiPlayByPath = <ThrowOnError extends boolean = false>(options: 
 /**
  * Get playback status and metadata
  *
- * Retrieve job status, qualities, and tracks. Prefer POST + deviceProfile for FI-8.
+ * Job status, qualities, and tracks. Prefer POST + deviceProfile. Audio returns directPlay.
  */
 export const getApiPlaybackByPath = <ThrowOnError extends boolean = false>(options: Options<GetApiPlaybackByPathData, ThrowOnError>): RequestResult<GetApiPlaybackByPathResponses, GetApiPlaybackByPathErrors, ThrowOnError> => (options.client ?? client).get<GetApiPlaybackByPathResponses, GetApiPlaybackByPathErrors, ThrowOnError>({ url: '/api/playback/{path}', ...options });
 
 /**
  * Negotiate playback method
  *
- * Accepts a device profile; returns playMethod (directPlay/remux/transcode) + URLs.
+ * Device profile in; playMethod and URLs out. Audio files always return original-byte directPlay.
  */
 export const postApiPlaybackByPath = <ThrowOnError extends boolean = false>(options: Options<PostApiPlaybackByPathData, ThrowOnError>): RequestResult<PostApiPlaybackByPathResponses, PostApiPlaybackByPathErrors, ThrowOnError> => (options.client ?? client).post<PostApiPlaybackByPathResponses, PostApiPlaybackByPathErrors, ThrowOnError>({
   url: '/api/playback/{path}',

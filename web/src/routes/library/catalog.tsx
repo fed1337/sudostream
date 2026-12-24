@@ -160,6 +160,7 @@ export default function LibraryCatalogPage() {
                 fallbackThumbnailUrl={movie.actions?.thumbnail}
                 mediaPath={movie.path}
                 downloadUrl={movie.actions?.download}
+                canDelete={movie.actions?.canDelete === true}
                 watched={movie.watched === true}
                 favorited={movie.favorited === true}
                 returnTo={returnTo}

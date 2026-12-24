@@ -2146,7 +2146,7 @@ export const getApiPlaybackByPathQueryKey = (options: Options<GetApiPlaybackByPa
 /**
  * Get playback status and metadata
  *
- * Retrieve job status, qualities, and tracks. Prefer POST + deviceProfile for FI-8.
+ * Job status, qualities, and tracks. Prefer POST + deviceProfile. Audio returns directPlay.
  */
 export const getApiPlaybackByPathOptions = (options: Options<GetApiPlaybackByPathData>) => queryOptions<GetApiPlaybackByPathResponse, GetApiPlaybackByPathError, GetApiPlaybackByPathResponse, ReturnType<typeof getApiPlaybackByPathQueryKey>>({
   queryFn: async ({ queryKey, signal }) => {
@@ -2164,7 +2164,7 @@ export const getApiPlaybackByPathOptions = (options: Options<GetApiPlaybackByPat
 /**
  * Negotiate playback method
  *
- * Accepts a device profile; returns playMethod (directPlay/remux/transcode) + URLs.
+ * Device profile in; playMethod and URLs out. Audio files always return original-byte directPlay.
  */
 export const postApiPlaybackByPathMutation = (options?: Partial<Options<PostApiPlaybackByPathData>>): UseMutationOptions<PostApiPlaybackByPathResponse, PostApiPlaybackByPathError, Options<PostApiPlaybackByPathData>> => {
   const mutationOptions: UseMutationOptions<PostApiPlaybackByPathResponse, PostApiPlaybackByPathError, Options<PostApiPlaybackByPathData>> = {

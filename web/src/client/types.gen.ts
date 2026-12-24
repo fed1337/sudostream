@@ -634,6 +634,7 @@ export type SudoStreamInternalHomeshelfLibraryStat = {
 };
 
 export type SudoStreamInternalHomeshelfShelfItem = {
+  canDelete?: boolean;
   durationSeconds?: number;
   favorited?: boolean;
   libraryName?: string;

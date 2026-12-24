@@ -469,6 +469,7 @@ export const zInternalHttpapiHomeStatsResponse = z.object({
 });
 
 export const zSudoStreamInternalHomeshelfShelfItem = z.object({
+  canDelete: z.boolean().optional(),
   durationSeconds: z.number().optional(),
   favorited: z.boolean().optional(),
   libraryName: z.string().optional(),

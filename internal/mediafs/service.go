@@ -23,6 +23,7 @@ const (
 	octetStreamMimeType   = "application/octet-stream"
 	webmExtension         = ".webm"
 	webmMimeType          = "video/webm"
+	aiffMimeType          = "audio/aiff"
 	mediaRootName         = "media"
 )
 
@@ -466,20 +467,51 @@ func DetectMimeType(filePath, extension string, isDir bool) string {
 	return http.DetectContentType(buf[:n])
 }
 
+var extensionMIMEOverrides = map[string]string{
+	webmExtension: webmMimeType, // Go maps .webm to audio/webm; library webm is video.
+	".aac":        "audio/aac",
+	".aiff":       aiffMimeType,
+	".aif":        aiffMimeType,
+	".aifc":       aiffMimeType,
+	".wma":        "audio/x-ms-wma",
+	".ape":        "audio/x-ape",
+	".wv":         "audio/x-wavpack",
+	".mka":        "audio/x-matroska",
+	".m4b":        "audio/mp4",
+	".mp2":        "audio/mpeg",
+	".spx":        "audio/ogg",
+	".tak":        "audio/x-tak",
+	".tta":        "audio/x-tta",
+	".mpc":        "audio/x-musepack",
+	".dsf":        "audio/x-dsf",
+	".dff":        "audio/x-dff",
+}
+
 func mimeTypeFromExtension(extension string) string {
-	switch strings.ToLower(extension) {
-	case webmExtension:
-		// Go's mime.TypeByExtension maps .webm to audio/webm; treat library webm as video.
-		return webmMimeType
-	default:
-		return mime.TypeByExtension(extension)
+	lower := strings.ToLower(extension)
+	if override, ok := extensionMIMEOverrides[lower]; ok {
+		return override
 	}
+
+	return mime.TypeByExtension(extension)
 }
 
 // IsVideoExtension checks if a file extension corresponds to a known video format.
 func IsVideoExtension(extension string) bool {
 	switch strings.ToLower(extension) {
 	case ".mp4", ".mkv", webmExtension, ".avi", ".mov", ".m4v", ".wmv", ".mpg", ".mpeg":
+		return true
+	default:
+		return false
+	}
+}
+
+// IsAudioExtension reports whether ext is a known audio container (E-57).
+func IsAudioExtension(extension string) bool {
+	switch strings.ToLower(extension) {
+	case ".mp3", ".flac", ".aac", ".ogg", ".wav", ".m4a", ".opus", ".wma", ".aiff",
+		".aif", ".aifc", ".oga", ".spx", ".m4b", ".mp2", ".mka", ".ape", ".wv",
+		".tak", ".tta", ".mpc", ".dsf", ".dff":
 		return true
 	default:
 		return false

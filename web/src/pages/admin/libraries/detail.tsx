@@ -559,7 +559,7 @@ export default function AdminLibraryDetailPage() {
           <CardTitle className={LIBRARY_CARD_TITLE_CLASS}>
             {t("admin.libraryFoldersTitle")}
           </CardTitle>
-          <CardDescription>{t("admin.libraryFoldersDescription")}</CardDescription>
+          <CardDescription>{t("admin.folderTreeHelp")}</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           {roots.length === 0 ? (

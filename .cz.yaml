@@ -2,11 +2,11 @@
 commitizen:
   breaking_change_exclamation_in_title: true
   changelog_file: CHANGELOG.md
+  major_version_zero: true
   name: cz_conventional_commits
   tag_format: v$version
   update_changelog_on_bump: true
-  major_version_zero: true
-  version: 0.10.0
+  version: 0.11.0
   version_files:
   - internal/version/version.go:Version = "
   - cmd/server/main.go:@version

@@ -1,3 +1,26 @@
+## v0.11.0 (2026-12-24)
+
+### BREAKING CHANGE
+
+- create requires an explicit library type.
+photos and other are rejected. Migration 00035 rewrites those
+rows to film and drops the column default.
+
+### Feat
+
+- keep film, series, and music library types only (#36)
+- require explicit library type
+- tooltip helpers in create library modals
+
+### Fix
+
+- modal headers keep space between text and the close button
+- translate Zod form errors with app locale, drop unused zod-i18n-map
+
+### Refactor
+
+- use shadcn select, kbd breadcrumb
+
 ## v0.10.0 (2026-12-16)
 
 ### Feat

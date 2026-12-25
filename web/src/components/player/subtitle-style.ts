@@ -87,7 +87,6 @@ export function readSubtitleStyle(): SubtitleStyle {
       size?: string;
       shadow?: string;
     };
-    // Migrate the old soft-shadow toggle from the first styling pass.
     const outline =
       parsed.outline ??
       (parsed.shadow === "none" ? "off" : parsed.shadow === "outline" ? "on" : undefined);

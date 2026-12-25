@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { ColumnDef, RowSelectionState, VisibilityState } from "@tanstack/react-table";
 import { useTranslation } from "react-i18next";
-import { DownloadIcon, InfoIcon, PencilIcon, Trash2Icon } from "lucide-react";
+import { DownloadIcon, PencilIcon, Trash2Icon } from "lucide-react";
 
 import type { MediaItem } from "@/api/media";
 import { deleteMediaBulk } from "@/api/playback";
@@ -45,7 +45,7 @@ type BrowseFilesTableProps = {
   onSort: (sort: string) => void;
   onDirs: (dirs: string) => void;
   onNameQuery: (query: string) => void;
-  onOpen: (item: MediaItem) => void;
+  onOpen: (item: MediaItem, selectedItems: MediaItem[]) => void;
   onInfo: (item: MediaItem) => void;
   onParent?: () => void;
   onChanged?: () => void;
@@ -271,7 +271,7 @@ export function BrowseFilesTable({
             <button
               type="button"
               className="min-w-0 flex-1 truncate text-left font-medium hover:underline"
-              onClick={() => onOpen(row.original)}
+              onClick={() => onOpen(row.original, selectedItems)}
             >
               {row.original.name}
             </button>
@@ -331,19 +331,19 @@ export function BrowseFilesTable({
                 </IconTooltip>
               ) : null}
               {item.isDir ? null : (
-                <IconTooltip label={t("browse.info")}>
+                <IconTooltip label={t("browse.edit")}>
                   <Button
                     type="button"
                     variant="ghost"
                     size="icon"
                     className={rowActionClass}
-                    aria-label={t("browse.info")}
+                    aria-label={t("browse.edit")}
                     onClick={(event) => {
                       event.stopPropagation();
                       onInfo(item);
                     }}
                   >
-                    <InfoIcon />
+                    <PencilIcon />
                   </Button>
                 </IconTooltip>
               )}
@@ -372,7 +372,7 @@ export function BrowseFilesTable({
     ],
     // sortHeader and kindLabel close over the latest sort labels.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [onInfo, onOpen, order, sort, t],
+    [onInfo, onOpen, order, selectedItems, sort, t],
   );
 
   const moveFocus = (delta: number, extend: boolean) => {
@@ -433,7 +433,7 @@ export function BrowseFilesTable({
     }
     if (event.key === "Enter" && focused) {
       event.preventDefault();
-      onOpen(focused);
+      onOpen(focused, selectedItems);
       return;
     }
     if (event.key === " " && focused && !focused.isDir) {
@@ -609,7 +609,7 @@ export function BrowseFilesTable({
           const index = items.findIndex((row) => rowPath(row) === rowPath(item));
           setFocusIndex(index);
         }}
-        onRowDoubleClick={onOpen}
+        onRowDoubleClick={(item) => onOpen(item, selectedItems)}
       />
       <AlertDialog
         open={deleteOpen}

@@ -1,5 +1,6 @@
 import { createBrowserRouter, Navigate } from "react-router";
 import { AdminRoute, GuestRoute, ProtectedRoute } from "./layouts/AuthGuards";
+import { AuthenticatedLayout } from "./layouts/authenticated-layout";
 import { DashboardLayout } from "./layouts/DashboardLayout";
 import LoginPage from "./routes/login";
 import LoginTwoFactorPage from "./routes/login/2fa";
@@ -49,50 +50,55 @@ export const router = createBrowserRouter([
   {
     element: <ProtectedRoute />,
     children: [
-      { path: "/user/change-password", element: <UserChangePasswordPage /> },
       {
-        path: "/",
-        element: <DashboardLayout />,
+        element: <AuthenticatedLayout />,
         children: [
-          { index: true, element: <RootPage /> },
-          { path: "video", element: <HomePage /> },
-          { path: "video/libraries", element: <LibrariesPage section="video" /> },
-          { path: "video/libraries/:slug", element: <LibraryCatalogPage /> },
-          { path: "video/libraries/:slug/series/:showKey", element: <LibraryShowPage /> },
-          { path: "video/libraries/:slug/browse/*", element: <LibraryBrowsePage /> },
-          { path: "audio", element: <AudioHomePage /> },
-          { path: "audio/libraries", element: <LibrariesPage section="audio" /> },
-          { path: "audio/libraries/:slug", element: <LibraryBrowsePage /> },
-          { path: "audio/libraries/:slug/browse/*", element: <LibraryBrowsePage /> },
-          { path: "continue", element: <ContinuePage /> },
-          { path: "favorites", element: <FavoritesPage /> },
-          { path: "watched", element: <WatchedPage /> },
-          { path: "unwatched", element: <UnwatchedPage /> },
+          { path: "/user/change-password", element: <UserChangePasswordPage /> },
           {
-            path: "user",
-            element: <UserLayout />,
-            children: [{ index: true, element: <UserIndexPage /> }],
-          },
-          { path: "account", element: <Navigate to="/user" replace /> },
-          { path: "account/*", element: <Navigate to="/user" replace /> },
-          { path: "search", element: <SearchPage /> },
-          {
-            element: <AdminRoute />,
+            path: "/",
+            element: <DashboardLayout />,
             children: [
-              { path: "admin/libraries", element: <AdminLibrariesPage /> },
-              { path: "admin/libraries/:id", element: <AdminLibraryDetailPage /> },
-              { path: "admin/schedule", element: <AdminSchedulePage /> },
-              { path: "admin/users", element: <AdminUsersPage /> },
-              { path: "admin/users/:id", element: <AdminUserDetailPage /> },
-              { path: "admin/users/:id/libraries", element: <AdminUserLibrariesPage /> },
-              { path: "admin/trash", element: <AdminTrashPage /> },
-              { path: "admin/invites", element: <Navigate to="/admin/users" replace /> },
-              { path: "admin/settings", element: <AdminSettingsPage /> },
+              { index: true, element: <RootPage /> },
+              { path: "video", element: <HomePage /> },
+              { path: "video/libraries", element: <LibrariesPage section="video" /> },
+              { path: "video/libraries/:slug", element: <LibraryCatalogPage /> },
+              { path: "video/libraries/:slug/series/:showKey", element: <LibraryShowPage /> },
+              { path: "video/libraries/:slug/browse/*", element: <LibraryBrowsePage /> },
+              { path: "audio", element: <AudioHomePage /> },
+              { path: "audio/libraries", element: <LibrariesPage section="audio" /> },
+              { path: "audio/libraries/:slug", element: <LibraryBrowsePage /> },
+              { path: "audio/libraries/:slug/browse/*", element: <LibraryBrowsePage /> },
+              { path: "continue", element: <ContinuePage /> },
+              { path: "favorites", element: <FavoritesPage /> },
+              { path: "watched", element: <WatchedPage /> },
+              { path: "unwatched", element: <UnwatchedPage /> },
+              {
+                path: "user",
+                element: <UserLayout />,
+                children: [{ index: true, element: <UserIndexPage /> }],
+              },
+              { path: "account", element: <Navigate to="/user" replace /> },
+              { path: "account/*", element: <Navigate to="/user" replace /> },
+              { path: "search", element: <SearchPage /> },
+              {
+                element: <AdminRoute />,
+                children: [
+                  { path: "admin/libraries", element: <AdminLibrariesPage /> },
+                  { path: "admin/libraries/:id", element: <AdminLibraryDetailPage /> },
+                  { path: "admin/schedule", element: <AdminSchedulePage /> },
+                  { path: "admin/users", element: <AdminUsersPage /> },
+                  { path: "admin/users/:id", element: <AdminUserDetailPage /> },
+                  { path: "admin/users/:id/libraries", element: <AdminUserLibrariesPage /> },
+                  { path: "admin/trash", element: <AdminTrashPage /> },
+                  { path: "admin/invites", element: <Navigate to="/admin/users" replace /> },
+                  { path: "admin/settings", element: <AdminSettingsPage /> },
+                ],
+              },
             ],
           },
+          { path: "play/*", element: <PlayerPage /> },
         ],
       },
-      { path: "play/*", element: <PlayerPage /> },
     ],
   },
 ]);

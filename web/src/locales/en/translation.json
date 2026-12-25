@@ -143,7 +143,7 @@
     "unwatchedTitle": "Unwatched",
     "unwatchedEmptyTitle": "All caught up",
     "unwatchedEmptyDescription": "No unread indexed media in your libraries.",
-    "statsTitle": "Library stats",
+    "statsTitle": "Stats",
     "statsEmptyTitle": "No libraries",
     "statsEmptyDescription": "Ask an administrator for read access to a library.",
     "statsProgress": "{{watched}} of {{total}} watched ({{percent}}%)",

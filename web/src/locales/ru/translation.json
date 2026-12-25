@@ -143,7 +143,7 @@
     "unwatchedTitle": "Непросмотренное",
     "unwatchedEmptyTitle": "Всё просмотрено",
     "unwatchedEmptyDescription": "В доступных библиотеках нет непросмотренного индексированного медиа.",
-    "statsTitle": "Статистика библиотек",
+    "statsTitle": "Статистика",
     "statsEmptyTitle": "Нет библиотек",
     "statsEmptyDescription": "Попросите администратора выдать доступ к библиотеке.",
     "statsProgress": "{{watched}} из {{total}} просмотрено ({{percent}}%)",

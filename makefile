@@ -24,6 +24,7 @@ help:
 	@echo "  frontend-typegen  Generate type schemas from OpenAPI"
 	@echo "  frontend-check    Run OXC linter"
 	@echo "  frontend-fix      Run OXC formatter"
+	@echo "  deadcode            Report unused Go funcs, frontend files, and i18n keys"
 	@echo "  frontend-dev      Run Vite dev server"
 	@echo "  frontend-build    Build web/dist for Go binary embed"
 	@echo "  docker-build      Build prod image (cc-debian13:nonroot)"
@@ -75,6 +76,11 @@ frontend-check:
 frontend-fix:
 	cd web && pnpm lint:fix && pnpm fmt
 
+deadcode:
+	go run golang.org/x/tools/cmd/deadcode@latest $(GO_PKGS)
+	cd web && pnpm dlx knip --reporter compact --include files
+	cd web && node scripts/unused-i18n.mjs
+
 frontend-dev:
 	cd web && pnpm dev
 
@@ -108,6 +114,5 @@ prod-down:
 docs:
 	uv run mkdocs serve
 
-.PHONY: help check fix test test-db-up test-db-down openapi frontend-install frontend-typegen \
-	frontend-check frontend-fix frontend-dev frontend-build docker-build \
-	dev-up dev-down dev-reset prod-up prod-down docs
+.PHONY: help check fix test test-db-up test-db-down openapi frontend-install frontend-typegen frontend-check \
+	frontend-fix frontend-dev frontend-build deadcode docker-build dev-up dev-down dev-reset prod-up prod-down docs

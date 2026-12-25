@@ -8,6 +8,11 @@ allurerc.js
 coverage.*
 web/node_modules/
 web/dist/
+web/scripts/
+web/knip.json
+web/.oxlintrc.json
+web/.oxfmtrc.json
+web/components.json
 internal/frontend/dist/
 docs/
 plans/
@@ -22,3 +27,8 @@ makefile
 site/
 .cache/
 uv.lock
+**/*_test.go
+**/testdata
+internal/db/test-init.sql
+trash/
+pyproject.toml

@@ -1,6 +1,8 @@
 package httpapi
 
 import (
+	"path/filepath"
+	"sudoStream/internal/mediafs"
 	"testing"
 
 	allure "github.com/allure-framework/allure-go/commons/gotest"
@@ -21,8 +23,8 @@ func TestIsVideoFilename_DetectsCommonExtensions(t *testing.T) {
 	} {
 		allure.Test(t, "video extensions are recognized — "+tc.name, func(a *allure.Context) {
 			t := a.T()
-			if got := isVideoFilename(tc.file); got != tc.want {
-				t.Fatalf("isVideoFilename(%q)=%v want %v", tc.file, got, tc.want)
+			if got := mediafs.IsVideoExtension(filepath.Ext(tc.file)); got != tc.want {
+				t.Fatalf("IsVideoExtension(%q)=%v want %v", tc.file, got, tc.want)
 			}
 		})
 	}

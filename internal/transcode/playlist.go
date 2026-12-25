@@ -82,11 +82,6 @@ func PlaylistCacheControl(body []byte) string {
 	return "no-cache, no-store, must-revalidate"
 }
 
-// IsMasterPlaylist reports whether the body is an HLS master (multivariant) playlist.
-func IsMasterPlaylist(body []byte) bool {
-	return strings.Contains(string(body), "#EXT-X-STREAM-INF:")
-}
-
 // NormalizePlaylistForClient adjusts ffmpeg EVENT playlists for browser VOD playback.
 func NormalizePlaylistForClient(body []byte) []byte {
 	text := string(body)

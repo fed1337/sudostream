@@ -967,15 +967,6 @@ func firstMediaPathSegment(rawPath string) string {
 	return strings.Split(trimmed, "/")[0]
 }
 
-func isVideoFilename(name string) bool {
-	switch strings.ToLower(filepath.Ext(name)) {
-	case ".mp4", ".mkv", ".webm", ".avi", ".mov", ".m4v", ".wmv", ".mpg", ".mpeg":
-		return true
-	default:
-		return false
-	}
-}
-
 func registerInventoryMetrics(
 	transcodeSvc *transcode.Service,
 	accessService *access.Service,

@@ -3,11 +3,6 @@ import { redirectToLogin } from "@/lib/auth-session";
 import { isPlayGrantUrl } from "@/lib/media-urls";
 import { refreshAccessToken } from "@/lib/session-restore";
 
-type HlsAuthConfigOptions = {
-  onAuthFailure?: () => void;
-  onGrantExpired?: (src: string) => void;
-};
-
 let recoverPromise: Promise<boolean> | null = null;
 
 function stripAccessTokenParam(url: string): string {
@@ -92,11 +87,5 @@ export function createHlsAuthXhrSetup(
     );
 
     applyBearerToken(xhr);
-  };
-}
-
-export function createHlsAuthConfig(options: HlsAuthConfigOptions = {}) {
-  return {
-    xhrSetup: createHlsAuthXhrSetup(options.onAuthFailure, options.onGrantExpired),
   };
 }

@@ -45,14 +45,3 @@ func Registry() []FieldDef {
 		{Key: "comment"},
 	}
 }
-
-// FieldWeight returns the search weight letter for a canonical key, or empty.
-func FieldWeight(key string) string {
-	for _, field := range Registry() {
-		if field.Key == key {
-			return field.Weight
-		}
-	}
-
-	return ""
-}

@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
 	"syscall"
 )
 
@@ -69,15 +68,4 @@ func isReadOnlyFSError(err error) bool {
 	return errors.Is(err, os.ErrPermission) ||
 		errors.Is(err, syscall.EROFS) ||
 		errors.Is(err, syscall.EACCES)
-}
-
-// DeletePrefix removes all cached artifacts under relPath prefix (best effort).
-func DeletePrefix(root, relPath string) {
-	if root == "" || relPath == "" {
-		return
-	}
-
-	prefix := filepath.Join(root, relPath)
-
-	_ = os.RemoveAll(prefix)
 }

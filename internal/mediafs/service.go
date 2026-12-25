@@ -153,7 +153,7 @@ func (s *Service) TrashRoot() string {
 }
 
 // Browse returns folder metadata and immediate children (shallow) for a path under the media root.
-// Callers apply ACL filtering then ApplyPage for limit/offset.
+// Callers apply ACL filtering then ApplyBrowseQuery for sort, filter, and paging.
 func (s *Service) Browse(rawPath string) (BrowseResponse, error) {
 	fullPath, relPath, err := s.resolve(rawPath)
 	if err != nil {

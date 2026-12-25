@@ -2,7 +2,7 @@
 
 ### BREAKING CHANGE
 
-- create requires an explicit library type.
+Create library requires an explicit library type.
 photos and other are rejected. Migration 00035 rewrites those
 rows to film and drops the column default.
 

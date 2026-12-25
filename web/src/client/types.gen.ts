@@ -506,6 +506,8 @@ export type SudoStreamInternalAuthInviteView = {
   expiresAt?: string;
   id?: string;
   role?: string;
+  status?: string;
+  used?: boolean;
 };
 
 export type SudoStreamInternalAuthPublicUser = {
@@ -2777,6 +2779,120 @@ export type PostApiAdminUsersById2FaResetResponses = {
 };
 
 export type PostApiAdminUsersById2FaResetResponse = PostApiAdminUsersById2FaResetResponses[keyof PostApiAdminUsersById2FaResetResponses];
+
+export type GetApiAdminUsersByIdInvitesData = {
+  body?: never;
+  path: {
+    /**
+     * User ID
+     */
+    id: string;
+  };
+  query?: never;
+  url: '/api/admin/users/{id}/invites';
+};
+
+export type GetApiAdminUsersByIdInvitesErrors = {
+  /**
+   * Not Found
+   */
+  404: InternalHttpapiErrorResponse;
+  /**
+   * Internal Server Error
+   */
+  500: InternalHttpapiErrorResponse;
+};
+
+export type GetApiAdminUsersByIdInvitesError = GetApiAdminUsersByIdInvitesErrors[keyof GetApiAdminUsersByIdInvitesErrors];
+
+export type GetApiAdminUsersByIdInvitesResponses = {
+  /**
+   * OK
+   */
+  200: InternalHttpapiInvitesResponse;
+};
+
+export type GetApiAdminUsersByIdInvitesResponse = GetApiAdminUsersByIdInvitesResponses[keyof GetApiAdminUsersByIdInvitesResponses];
+
+export type PostApiAdminUsersByIdInvitesData = {
+  body?: never;
+  path: {
+    /**
+     * User ID
+     */
+    id: string;
+  };
+  query?: never;
+  url: '/api/admin/users/{id}/invites';
+};
+
+export type PostApiAdminUsersByIdInvitesErrors = {
+  /**
+   * Bad Request
+   */
+  400: InternalHttpapiErrorResponse;
+  /**
+   * Not Found
+   */
+  404: InternalHttpapiErrorResponse;
+  /**
+   * Conflict
+   */
+  409: InternalHttpapiErrorResponse;
+  /**
+   * Internal Server Error
+   */
+  500: InternalHttpapiErrorResponse;
+};
+
+export type PostApiAdminUsersByIdInvitesError = PostApiAdminUsersByIdInvitesErrors[keyof PostApiAdminUsersByIdInvitesErrors];
+
+export type PostApiAdminUsersByIdInvitesResponses = {
+  /**
+   * No Content
+   */
+  204: void;
+};
+
+export type PostApiAdminUsersByIdInvitesResponse = PostApiAdminUsersByIdInvitesResponses[keyof PostApiAdminUsersByIdInvitesResponses];
+
+export type DeleteApiAdminUsersByIdInvitesByInviteIdData = {
+  body?: never;
+  path: {
+    /**
+     * User ID
+     */
+    id: string;
+    /**
+     * Invite ID
+     */
+    inviteId: string;
+  };
+  query?: never;
+  url: '/api/admin/users/{id}/invites/{inviteId}';
+};
+
+export type DeleteApiAdminUsersByIdInvitesByInviteIdErrors = {
+  /**
+   * Bad Request
+   */
+  400: InternalHttpapiErrorResponse;
+  /**
+   * Internal Server Error
+   */
+  500: InternalHttpapiErrorResponse;
+};
+
+export type DeleteApiAdminUsersByIdInvitesByInviteIdError = DeleteApiAdminUsersByIdInvitesByInviteIdErrors[keyof DeleteApiAdminUsersByIdInvitesByInviteIdErrors];
+
+export type DeleteApiAdminUsersByIdInvitesByInviteIdResponses = {
+  /**
+   * No Content
+   */
+  204: void;
+};
+
+export type DeleteApiAdminUsersByIdInvitesByInviteIdResponse = DeleteApiAdminUsersByIdInvitesByInviteIdResponses[keyof DeleteApiAdminUsersByIdInvitesByInviteIdResponses];
 
 export type GetApiAdminUsersByIdLibrariesData = {
   body?: never;

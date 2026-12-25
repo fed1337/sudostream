@@ -148,7 +148,7 @@ func assertChangePasswordTOTP(
 func TestAuthTokens_ResendConfirmPaths(t *testing.T) {
 	allure.Test(
 		t,
-		"resend confirm covers pending invite then unavailable after accept",
+		"resend confirm is unavailable for invited stubs and after accept",
 		func(a *allure.Context) {
 			t := a.T()
 			ctx := context.Background()
@@ -165,13 +165,9 @@ func TestAuthTokens_ResendConfirmPaths(t *testing.T) {
 				t.Fatalf("create invite: %v", err)
 			}
 			stub := findUserByEmail(ctx, t, service, "needs-confirm@example.com")
-			sender.reset()
 			err = service.ResendConfirmEmail(ctx, stub.ID)
-			if err != nil {
-				t.Fatalf("resend via pending invite: %v", err)
-			}
-			if len(sender.bodies) != 1 {
-				t.Fatalf("expected invite resend email, got %d", len(sender.bodies))
+			if !errors.Is(err, auth.ErrResendConfirmUnavailable) {
+				t.Fatalf("expected ErrResendConfirmUnavailable for invited stub, got %v", err)
 			}
 
 			err = service.AcceptInvite(ctx, sender.lastToken(t), testNewPassword)

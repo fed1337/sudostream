@@ -31,6 +31,7 @@ const (
 	librarySyncUnavailableMessage = "library sync unavailable"
 	libraryNotFoundMessage        = "library not found"
 	loadNetworkSettingsFailed     = "load network settings failed"
+	userNotFoundMessage           = "user not found"
 )
 
 // LibrariesResponse is the JSON body for library list endpoints.
@@ -262,7 +263,7 @@ func (h *adminHandler) deleteUser(c *gin.Context) {
 		case errors.Is(err, auth.ErrForbidden):
 			c.JSON(http.StatusForbidden, ErrorResponse{Error: "cannot delete last admin"})
 		case errors.Is(err, auth.ErrManagedUserNotFound):
-			c.JSON(http.StatusNotFound, ErrorResponse{Error: "user not found"})
+			c.JSON(http.StatusNotFound, ErrorResponse{Error: userNotFoundMessage})
 		default:
 			c.JSON(http.StatusInternalServerError, ErrorResponse{Error: "delete user failed"})
 		}
@@ -1138,7 +1139,7 @@ func (h *adminHandler) putUserLibraries(c *gin.Context) {
 
 	target, err := h.auth.GetUserByID(c.Request.Context(), c.Param("id"))
 	if err != nil {
-		c.JSON(http.StatusNotFound, ErrorResponse{Error: "user not found"})
+		c.JSON(http.StatusNotFound, ErrorResponse{Error: userNotFoundMessage})
 
 		return
 	}
@@ -1218,7 +1219,104 @@ func (h *adminHandler) listInvites(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"invites": invites})
 }
 
-// ResendInvite re-sends an existing invite email.
+// ListUserInvites returns every invite for one user.
+//
+//	@Summary	List user invites
+//	@Tags		admin
+//	@Produce	json
+//	@Param		id	path		string	true	"User ID"
+//	@Success	200	{object}	InvitesResponse
+//	@Failure	404	{object}	ErrorResponse
+//	@Failure	500	{object}	ErrorResponse
+//	@Router		/api/admin/users/{id}/invites [get]
+func (h *adminHandler) listUserInvites(c *gin.Context) {
+	invites, err := h.auth.ListUserInvites(c.Request.Context(), c.Param("id"))
+	if err != nil {
+		if errors.Is(err, auth.ErrManagedUserNotFound) {
+			c.JSON(http.StatusNotFound, ErrorResponse{Error: userNotFoundMessage})
+
+			return
+		}
+
+		c.JSON(http.StatusInternalServerError, ErrorResponse{Error: "list invites failed"})
+
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"invites": invites})
+}
+
+// ResendUserInvite emails a new invite for an invited stub and leaves earlier invites unchanged.
+//
+//	@Summary	Resend user invite
+//	@Tags		admin
+//	@Param		id	path	string	true	"User ID"
+//	@Success	204
+//	@Failure	400	{object}	ErrorResponse
+//	@Failure	404	{object}	ErrorResponse
+//	@Failure	409	{object}	ErrorResponse
+//	@Failure	500	{object}	ErrorResponse
+//	@Router		/api/admin/users/{id}/invites [post]
+func (h *adminHandler) resendUserInvite(c *gin.Context) {
+	adminUser, ok := currentUser(c)
+	if !ok {
+		c.JSON(http.StatusUnauthorized, ErrorResponse{Error: authRequiredMessage})
+
+		return
+	}
+
+	expiresIn := time.Duration(h.auth.DefaultInviteTTL()) * time.Hour
+	err := h.auth.ResendUserInvite(c.Request.Context(), c.Param("id"), adminUser.ID, expiresIn)
+	if err != nil {
+		writeUserInviteError(c, err, "resend invite failed")
+
+		return
+	}
+
+	c.Status(http.StatusNoContent)
+}
+
+// ExpireUserInvite deletes one pending invite that belongs to the user.
+//
+//	@Summary	Expire user invite
+//	@Tags		admin
+//	@Param		id			path	string	true	"User ID"
+//	@Param		inviteId	path	string	true	"Invite ID"
+//	@Success	204
+//	@Failure	400	{object}	ErrorResponse
+//	@Failure	500	{object}	ErrorResponse
+//	@Router		/api/admin/users/{id}/invites/{inviteId} [delete]
+func (h *adminHandler) expireUserInvite(c *gin.Context) {
+	err := h.auth.ExpireUserInvite(c.Request.Context(), c.Param("id"), c.Param("inviteId"))
+	if err != nil {
+		if errors.Is(err, auth.ErrInvalidToken) {
+			c.JSON(http.StatusBadRequest, ErrorResponse{Error: invalidInviteTokenMessage})
+
+			return
+		}
+
+		c.JSON(http.StatusInternalServerError, ErrorResponse{Error: "expire invite failed"})
+
+		return
+	}
+
+	c.Status(http.StatusNoContent)
+}
+
+func writeUserInviteError(c *gin.Context, err error, fallback string) {
+	switch {
+	case errors.Is(err, auth.ErrManagedUserNotFound):
+		c.JSON(http.StatusNotFound, ErrorResponse{Error: userNotFoundMessage})
+	case errors.Is(err, auth.ErrUserExists):
+		c.JSON(http.StatusConflict, ErrorResponse{Error: userExistsMessage})
+	case errors.Is(err, auth.ErrInvalidToken), errors.Is(err, auth.ErrTVInviteForbidden):
+		c.JSON(http.StatusBadRequest, ErrorResponse{Error: invalidInviteTokenMessage})
+	default:
+		c.JSON(http.StatusInternalServerError, ErrorResponse{Error: fallback})
+	}
+}
+
+// ResendInvite emails a new invite and leaves earlier unused invites unchanged.
 //
 //	@Summary	Resend invite
 //	@Tags		admin
@@ -1270,9 +1368,9 @@ func (h *adminHandler) resendInvite(c *gin.Context) {
 	c.Status(http.StatusNoContent)
 }
 
-// RevokeInvite invalidates a pending invite.
+// RevokeInvite deletes a pending invite so its link can no longer be accepted.
 //
-//	@Summary	Revoke invite
+//	@Summary	Expire invite
 //	@Tags		admin
 //	@Param		id	path	string	true	"Invite ID"
 //	@Success	204

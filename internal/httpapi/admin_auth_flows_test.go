@@ -234,17 +234,30 @@ func TestAuth_ConfirmEmailAndAcceptInvite(t *testing.T) {
 			t.Fatal("expected invited stub user")
 		}
 
-		resendRecorder := httptest.NewRecorder()
-		resendRequest := httptest.NewRequestWithContext(
+		resendConfirmRecorder := httptest.NewRecorder()
+		resendConfirmRequest := httptest.NewRequestWithContext(
 			ctx,
 			http.MethodPost,
 			"/api/admin/users/"+invitedUserID+"/resend-confirm",
 			nil,
 		)
+		setBearerAuth(resendConfirmRequest, adminToken)
+		router.ServeHTTP(resendConfirmRecorder, resendConfirmRequest)
+		if resendConfirmRecorder.Code != http.StatusBadRequest {
+			t.Fatalf("resend confirm for invited stub: %d", resendConfirmRecorder.Code)
+		}
+
+		resendRecorder := httptest.NewRecorder()
+		resendRequest := httptest.NewRequestWithContext(
+			ctx,
+			http.MethodPost,
+			"/api/admin/users/"+invitedUserID+"/invites",
+			nil,
+		)
 		setBearerAuth(resendRequest, adminToken)
 		router.ServeHTTP(resendRecorder, resendRequest)
 		if resendRecorder.Code != http.StatusNoContent {
-			t.Fatalf("resend confirm: %d", resendRecorder.Code)
+			t.Fatalf("resend invite: %d %s", resendRecorder.Code, resendRecorder.Body.String())
 		}
 
 		acceptToken := extractTokenFromEmail(mail.lastBody)
@@ -608,9 +621,9 @@ func TestAdmin_InviteResendAndRevoke(t *testing.T) {
 		if err != nil {
 			t.Fatalf("decode invites after resend: %v", err)
 		}
-		if len(invitesAfterResend.Invites) != 1 {
+		if len(invitesAfterResend.Invites) != 2 {
 			t.Fatalf(
-				"expected one pending invite after resend, got %d",
+				"expected two pending invites after resend, got %d",
 				len(invitesAfterResend.Invites),
 			)
 		}
@@ -654,9 +667,9 @@ func TestAdmin_InviteResendAndRevoke(t *testing.T) {
 		if err != nil {
 			t.Fatalf("decode invites after revoke: %v", err)
 		}
-		if len(invitesAfterRevoke.Invites) != 0 {
+		if len(invitesAfterRevoke.Invites) != 1 {
 			t.Fatalf(
-				"expected no pending invites after revoke, got %d",
+				"expected one pending invite after expiring one sibling, got %d",
 				len(invitesAfterRevoke.Invites),
 			)
 		}

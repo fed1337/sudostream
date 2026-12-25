@@ -127,6 +127,7 @@ export const API_ERROR_SLUGS: Record<string, string> = {
   "resend invite failed": "resendInviteFailed",
   "reset two factor failed": "resetTwoFactorFailed",
   "restore destination exists": "restoreDestinationExists",
+  "expire invite failed": "expireInviteFailed",
   "revoke invite failed": "revokeInviteFailed",
   "revoke session failed": "revokeSessionFailed",
   "revoke sessions failed": "revokeSessionsFailed",

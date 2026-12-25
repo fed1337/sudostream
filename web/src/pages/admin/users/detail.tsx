@@ -8,14 +8,17 @@ import { ArrowLeftIcon, KeyRoundIcon, MailIcon, ShieldOffIcon, Trash2Icon } from
 import { z } from "zod";
 
 import {
+  getApiAdminUsersByIdInvitesOptions,
   getApiAdminUsersByIdSessionsOptions,
   getApiAdminUsersOptions,
 } from "@/client/@tanstack/react-query.gen";
 import {
   deleteApiAdminSessionsById,
   deleteApiAdminUsersById,
+  deleteApiAdminUsersByIdInvitesByInviteId,
   patchApiAdminUsersById,
   postApiAdminUsersById2FaReset,
+  postApiAdminUsersByIdInvites,
   postApiAdminUsersByIdResendConfirm,
   postApiAdminUsersByIdSessionsRevokeAll,
 } from "@/client/sdk.gen";
@@ -73,6 +76,28 @@ function statusLabel(
   return t("admin.disabled");
 }
 
+function inviteStatusLabel(status: string | undefined, t: (key: string) => string): string {
+  if (status === "expired") {
+    return t("admin.expired");
+  }
+  if (status === "used") {
+    return t("admin.inviteUsed");
+  }
+
+  return t("admin.pending");
+}
+
+function inviteStatusVariant(status: string | undefined): "secondary" | "destructive" | "outline" {
+  if (status === "expired") {
+    return "destructive";
+  }
+  if (status === "used") {
+    return "outline";
+  }
+
+  return "secondary";
+}
+
 export default function AdminUserDetailPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -83,6 +108,10 @@ export default function AdminUserDetailPage() {
   });
   const sessionsQuery = useQuery({
     ...getApiAdminUsersByIdSessionsOptions({ path: { id } }),
+    enabled: Boolean(id),
+  });
+  const invitesQuery = useQuery({
+    ...getApiAdminUsersByIdInvitesOptions({ path: { id } }),
     enabled: Boolean(id),
   });
 
@@ -118,6 +147,36 @@ export default function AdminUserDetailPage() {
       if (response.error) {
         throw new Error(extractApiErrorMessage(response.error) ?? t("admin.resendConfirmFailed"));
       }
+    },
+  });
+
+  const resendInviteMutation = useMutation({
+    mutationFn: async () => {
+      const response = await postApiAdminUsersByIdInvites({
+        path: { id },
+      });
+
+      if (response.error) {
+        throw new Error(extractApiErrorMessage(response.error) ?? t("admin.resendInviteFailed"));
+      }
+    },
+    onSuccess: () => {
+      void invitesQuery.refetch();
+    },
+  });
+
+  const expireInviteMutation = useMutation({
+    mutationFn: async (inviteId: string) => {
+      const response = await deleteApiAdminUsersByIdInvitesByInviteId({
+        path: { id, inviteId },
+      });
+
+      if (response.error) {
+        throw new Error(extractApiErrorMessage(response.error) ?? t("admin.expireInviteFailed"));
+      }
+    },
+    onSuccess: () => {
+      void invitesQuery.refetch();
     },
   });
 
@@ -197,13 +256,16 @@ export default function AdminUserDetailPage() {
   }
 
   const sessions = sessionsQuery.data?.sessions ?? [];
+  const invites = invitesQuery.data?.invites ?? [];
   const isInvited = user.status === "invited";
   const isUnconfirmed = user.status === "unconfirmed";
-  const canResendConfirm = isInvited || isUnconfirmed;
+  const canResendConfirm = isUnconfirmed;
   const canDelete = user.enabled === false;
   const actionError =
     patchMutation.error ??
     resendConfirmMutation.error ??
+    resendInviteMutation.error ??
+    expireInviteMutation.error ??
     reset2FAMutation.error ??
     deleteUserMutation.error ??
     revokeSessionMutation.error ??
@@ -253,6 +315,8 @@ export default function AdminUserDetailPage() {
       ) : null}
 
       {(resendConfirmMutation.isSuccess ||
+        resendInviteMutation.isSuccess ||
+        expireInviteMutation.isSuccess ||
         reset2FAMutation.isSuccess ||
         revokeAllMutation.isSuccess ||
         patchMutation.isSuccess) && (
@@ -284,6 +348,23 @@ export default function AdminUserDetailPage() {
               {t("admin.manageLibraries")}
             </Link>
           </Button>
+          {isInvited ? (
+            <ConfirmActionButton
+              label={t("admin.resendInvite")}
+              title={t("admin.confirmResendInviteTitle")}
+              description={t("admin.confirmResendInviteDescription")}
+              pending={resendInviteMutation.isPending}
+              onConfirm={() => {
+                resendInviteMutation.mutate();
+              }}
+            >
+              {resendInviteMutation.isPending ? (
+                <Spinner data-icon="inline-start" />
+              ) : (
+                <MailIcon data-icon="inline-start" />
+              )}
+            </ConfirmActionButton>
+          ) : null}
           {canResendConfirm ? (
             <ConfirmActionButton
               label={t("admin.resendConfirm")}
@@ -337,6 +418,75 @@ export default function AdminUserDetailPage() {
           ) : null}
         </div>
       </section>
+
+      {isInvited ? (
+        <section className="flex flex-col gap-4">
+          <h2 className="text-lg font-medium">{t("admin.userInvitesTitle")}</h2>
+          {invitesQuery.isLoading ? (
+            <Skeleton className="h-32 w-full rounded-xl" />
+          ) : invites.length === 0 ? (
+            <p className="text-sm text-muted-foreground">{t("admin.userInvitesEmpty")}</p>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>{t("admin.inviteCreated")}</TableHead>
+                  <TableHead>{t("admin.expiresAt")}</TableHead>
+                  <TableHead>{t("admin.status")}</TableHead>
+                  <TableHead>{t("admin.role")}</TableHead>
+                  <TableHead className="w-24" />
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {invites.map((invite) => (
+                  <TableRow key={invite.id}>
+                    <TableCell className="text-muted-foreground">
+                      {formatDate(invite.createdAt)}
+                    </TableCell>
+                    <TableCell className="text-muted-foreground">
+                      {formatDate(invite.expiresAt)}
+                    </TableCell>
+                    <TableCell>
+                      <Badge variant={inviteStatusVariant(invite.status)}>
+                        {inviteStatusLabel(invite.status, t)}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="capitalize">{invite.role}</TableCell>
+                    <TableCell>
+                      {invite.status === "pending" ? (
+                        <ConfirmActionButton
+                          label={t("admin.expireInvite")}
+                          title={t("admin.confirmExpireInviteTitle")}
+                          description={t("admin.confirmExpireInviteDescription")}
+                          variant="ghost"
+                          size="icon"
+                          pending={
+                            expireInviteMutation.isPending &&
+                            expireInviteMutation.variables === invite.id
+                          }
+                          onConfirm={() => {
+                            if (!invite.id) {
+                              return;
+                            }
+                            expireInviteMutation.mutate(invite.id);
+                          }}
+                        >
+                          {expireInviteMutation.isPending &&
+                          expireInviteMutation.variables === invite.id ? (
+                            <Spinner />
+                          ) : (
+                            <Trash2Icon />
+                          )}
+                        </ConfirmActionButton>
+                      ) : null}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </section>
+      ) : null}
 
       <section className="flex flex-col gap-4">
         <h2 className="text-lg font-medium">{t("admin.role")}</h2>

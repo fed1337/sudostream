@@ -54,7 +54,7 @@ type TimeState = {
 const NEXT_EPISODE_RATIO = 0.95;
 
 /**
- * Native Video.js Menu / Dialog chrome for series playback (Part B).
+ * Native Video.js Menu / Dialog chrome for series playback.
  * Lives inside `<Container>` so it participates in fullscreen and activity.
  */
 export function SeriesPlayerChrome({

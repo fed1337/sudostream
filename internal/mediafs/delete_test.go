@@ -128,34 +128,6 @@ func TestService_DeleteEmptyDirectory(t *testing.T) {
 	)
 }
 
-func TestDeletePrefix_RemovesCachedArtifacts(t *testing.T) {
-	t.Parallel()
-
-	allure.Test(t, "DeletePrefix removes cache subtree best effort", func(a *allure.Context) {
-		t := a.T()
-		root := t.TempDir()
-		target := filepath.Join(root, "movies", "clip.mp4")
-		err := os.MkdirAll(filepath.Dir(target), 0o750)
-		if err != nil {
-			t.Fatalf("mkdir: %v", err)
-		}
-		err = os.WriteFile(target, []byte("cache"), 0o600)
-		if err != nil {
-			t.Fatalf("write cache: %v", err)
-		}
-
-		mediafs.DeletePrefix(root, "movies/clip.mp4")
-
-		_, statErr := os.Stat(target)
-		if !os.IsNotExist(statErr) {
-			t.Fatal("expected cache prefix removed")
-		}
-
-		mediafs.DeletePrefix("", "movies")
-		mediafs.DeletePrefix(root, "")
-	})
-}
-
 func TestService_DeleteReadOnlyDirectory(t *testing.T) {
 	t.Parallel()
 

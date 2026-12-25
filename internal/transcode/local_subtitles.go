@@ -59,25 +59,6 @@ func LocalSubtitleLanguages(ctx context.Context, mediaPath string) (map[string]s
 	return langs, nil
 }
 
-// HasLocalSubtitles reports whether mediaPath has any matching sidecar file or embedded
-// subtitle stream (language-agnostic). Prefer LocalSubtitleLanguages for provider skip logic.
-func HasLocalSubtitles(ctx context.Context, mediaPath string) (bool, error) {
-	sidecars, err := sidecarSubtitleCandidates(mediaPath)
-	if err != nil {
-		return false, err
-	}
-	if len(sidecars) > 0 {
-		return true, nil
-	}
-
-	info, err := ProbeSource(ctx, mediaPath)
-	if err != nil {
-		return false, err
-	}
-
-	return len(info.SubtitleStreams) > 0, nil
-}
-
 func sidecarLanguageCode(mediaPath, candidatePath string) (string, bool) {
 	label := sidecarSubtitleLabel(mediaPath, candidatePath)
 	label = strings.TrimSuffix(label, filepath.Ext(label))

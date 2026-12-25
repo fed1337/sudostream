@@ -16,6 +16,7 @@ import {
   getApiMeWatchedQueryKey,
 } from "@/client/@tanstack/react-query.gen";
 import { AuthenticatedImage } from "@/components/authenticated-image";
+import { DeleteMediaButton } from "@/components/delete-media-button";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { authenticatedMediaUrl, playerPath } from "@/lib/media-urls";
@@ -31,6 +32,7 @@ type MediaPosterCardProps = {
   href?: string;
   mediaPath?: string;
   downloadUrl?: string;
+  canDelete?: boolean;
   watched?: boolean;
   favorited?: boolean;
   progressRatio?: number;
@@ -47,6 +49,7 @@ export function MediaPosterCard({
   href,
   mediaPath,
   downloadUrl,
+  canDelete = false,
   watched = false,
   favorited = false,
   progressRatio,
@@ -195,6 +198,17 @@ export function MediaPosterCard({
               </a>
             </Button>
           </IconTooltip>
+        ) : null}
+        {mediaPath && canDelete ? (
+          <DeleteMediaButton
+            item={{
+              path: mediaPath,
+              name: title,
+              isDir: false,
+              actions: { canDelete: true, download: downloadUrl },
+            }}
+            iconOnly
+          />
         ) : null}
         {footer}
       </div>

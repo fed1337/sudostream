@@ -225,6 +225,9 @@ func TestCatalogHandlers_FilmAndErrors(t *testing.T) {
 			!*body.Movies[0].Favorited {
 			t.Fatalf("movies=%+v", body.Movies)
 		}
+		if !body.Movies[0].Actions.CanDelete {
+			t.Fatal("admin catalog movie should allow delete")
+		}
 	})
 
 	allure.Test(t, "catalog unavailable and unauthorized", func(a *allure.Context) {
@@ -402,6 +405,9 @@ func TestCatalogHandlers_SeriesShow(t *testing.T) {
 				episodes.Episodes[0].Favorited == nil ||
 				!*episodes.Episodes[0].Favorited {
 				t.Fatalf("episodes=%+v", episodes)
+			}
+			if !episodes.Episodes[0].Actions.CanDelete {
+				t.Fatal("admin episode should allow delete")
 			}
 		},
 	)

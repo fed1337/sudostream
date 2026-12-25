@@ -1382,6 +1382,12 @@ export const sudoStream_internal_auth_InviteViewSchema = {
     },
     role: {
       type: 'string'
+    },
+    status: {
+      type: 'string'
+    },
+    used: {
+      type: 'boolean'
     }
   },
   type: 'object'
@@ -1739,6 +1745,9 @@ export const sudoStream_internal_homeshelf_LibraryStatSchema = {
 
 export const sudoStream_internal_homeshelf_ShelfItemSchema = {
   properties: {
+    canDelete: {
+      type: 'boolean'
+    },
     durationSeconds: {
       type: 'number'
     },

@@ -95,23 +95,6 @@ func SplitSegmentResource(resource string) (Variant, int, bool) {
 	return variant, index, true
 }
 
-// VariantHeightFromResource parses v{height}/... style resources.
-func VariantHeightFromResource(resource string) (int, bool) {
-	clean := filepath.ToSlash(strings.TrimPrefix(resource, "/"))
-
-	parts := strings.Split(clean, "/")
-	if len(parts) < minVariantResourceLen {
-		return 0, false
-	}
-
-	variant, ok := ParseVariantDir(parts[0])
-	if !ok || variant.Kind != VariantVideo {
-		return 0, false
-	}
-
-	return variant.Value, true
-}
-
 // validVariant reports whether a rendition exists for the cached source.
 func validVariant(meta SourceMeta, variant Variant) bool {
 	if variant.Kind == VariantAudio {

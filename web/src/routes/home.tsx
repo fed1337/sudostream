@@ -27,6 +27,8 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
+import { fetchLibraries } from "@/api/media";
+import { libraryEntryPath } from "@/lib/library-types";
 
 const homeShelfLimit = 10;
 
@@ -47,13 +49,18 @@ export default function HomePage() {
   const statsQuery = useQuery({
     ...getApiMeStatsOptions(),
   });
+  const librariesQuery = useQuery({
+    queryKey: ["libraries"],
+    queryFn: fetchLibraries,
+  });
 
   const loading =
     continueQuery.isLoading ||
     favoritesQuery.isLoading ||
     watchedQuery.isLoading ||
     unwatchedQuery.isLoading ||
-    statsQuery.isLoading;
+    statsQuery.isLoading ||
+    librariesQuery.isLoading;
 
   if (loading) {
     return (
@@ -81,7 +88,8 @@ export default function HomePage() {
     favoritesQuery.isError ||
     watchedQuery.isError ||
     unwatchedQuery.isError ||
-    statsQuery.isError
+    statsQuery.isError ||
+    librariesQuery.isError
   ) {
     return (
       <Alert variant="destructive">
@@ -95,7 +103,17 @@ export default function HomePage() {
   const favorites = favoritesQuery.data?.items ?? [];
   const watched = watchedQuery.data?.items ?? [];
   const unwatched = unwatchedQuery.data?.items ?? [];
-  const libraries = statsQuery.data?.libraries ?? [];
+  const videoSlugs = new Set(
+    (librariesQuery.data ?? [])
+      .filter((library) => library.type === "film" || library.type === "series")
+      .map((library) => library.slug ?? library.relPath ?? ""),
+  );
+  const libraries = (statsQuery.data?.libraries ?? []).filter((library) =>
+    videoSlugs.has(library.slug ?? ""),
+  );
+  const libraryBySlug = new Map(
+    (librariesQuery.data ?? []).map((library) => [library.slug ?? library.relPath ?? "", library]),
+  );
 
   return (
     <div className="flex flex-col gap-8 md:gap-10">
@@ -161,7 +179,11 @@ export default function HomePage() {
               >
                 <div className="flex flex-col gap-2">
                   <Link
-                    to={`/libraries/${library.slug ?? ""}`}
+                    to={
+                      libraryBySlug.get(library.slug ?? "")
+                        ? libraryEntryPath(libraryBySlug.get(library.slug ?? "")!)
+                        : `/video/libraries/${library.slug ?? ""}`
+                    }
                     className="font-medium hover:underline"
                   >
                     {library.name || library.slug}

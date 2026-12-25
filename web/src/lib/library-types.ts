@@ -1,4 +1,5 @@
 import type { Library, LibraryType } from "@/api/media";
+import { libraryBasePath, libraryBrowseHref, sectionForLibraryType } from "@/lib/media-section";
 
 export const LIBRARY_TYPES: LibraryType[] = ["film", "series", "music"];
 
@@ -11,10 +12,10 @@ export function libraryTypeLabelKey(type: LibraryType): string {
 }
 
 export function libraryEntryPath(library: Library): string {
-  const slug = library.slug ?? library.relPath ?? "";
   if (library.type === "film" || library.type === "series") {
-    return `/libraries/${slug}`;
+    return libraryBasePath(library);
   }
 
-  return `/libraries/${slug}/browse`;
+  const slug = library.slug ?? library.relPath ?? "";
+  return libraryBrowseHref(sectionForLibraryType(library.type), slug);
 }

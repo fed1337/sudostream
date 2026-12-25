@@ -26,6 +26,7 @@
     "logout": "Выйти",
     "mainMenu": "Обзор",
     "videoMenu": "Видео",
+    "musicMenu": "Музыка",
     "adminMenu": "Администрирование",
     "adminLibraries": "Библиотеки",
     "adminSchedule": "Расписание задач",
@@ -142,7 +143,7 @@
     "unwatchedTitle": "Непросмотренное",
     "unwatchedEmptyTitle": "Всё просмотрено",
     "unwatchedEmptyDescription": "В доступных библиотеках нет непросмотренного индексированного медиа.",
-    "statsTitle": "Статистика библиотек",
+    "statsTitle": "Статистика",
     "statsEmptyTitle": "Нет библиотек",
     "statsEmptyDescription": "Попросите администратора выдать доступ к библиотеке.",
     "statsProgress": "{{watched}} из {{total}} просмотрено ({{percent}}%)",
@@ -153,11 +154,21 @@
     "emptyDescription": "Попросите администратора выдать доступ к библиотеке.",
     "comingSoon": "Скоро"
   },
+  "root": {
+    "emptyDescription": "Выберите Видео или Музыка в боковой панели."
+  },
+  "audioHome": {
+    "title": "Музыка",
+    "description": "Главная страница музыки пока пустая.",
+    "emptyDescription": "Откройте Библиотеки, чтобы смотреть музыкальные папки."
+  },
   "libraries": {
     "title": "Ваши библиотеки",
     "description": "Медиаколлекции, к которым у вас есть доступ.",
     "emptyTitle": "Библиотек пока нет",
-    "emptyDescription": "Попросите администратора выдать доступ к библиотеке."
+    "emptyDescription": "Попросите администратора выдать доступ к библиотеке.",
+    "musicTitle": "Музыкальные библиотеки",
+    "musicDescription": "Музыкальные коллекции, к которым у вас есть доступ."
   },
   "library": {
     "types": {
@@ -180,7 +191,6 @@
     "thumbnail": "Превью",
     "play": "Play",
     "download": "Скачать",
-    "duration": "Длительность",
     "size": "Размер",
     "actions": "Действия",
     "layoutList": "Проводник",
@@ -466,7 +476,7 @@
     "confirmEnableTitle": "Включить пользователя?",
     "confirmEnableDescription": "Пользователь снова сможет войти.",
     "confirmResendTitle": "Отправить подтверждение снова?",
-    "confirmResendDescription": "На этот адрес будет отправлено новое письмо подтверждения или приглашения.",
+    "confirmResendDescription": "На этот адрес будет отправлено новое письмо подтверждения.",
     "confirmReset2FATitle": "Сбросить двухфакторную аутентификацию?",
     "confirmReset2FADescription": "Пользователю нужно будет настроить 2FA заново. Все сессии будут завершены.",
     "confirmRevokeAllTitle": "Завершить все сессии?",
@@ -655,10 +665,20 @@
     "createInviteDescription": "Получатель получит email со ссылкой для установки пароля.",
     "createInviteSuccess": "Приглашение отправлено",
     "sendingInvite": "Отправка…",
-    "resendInvite": "Отправить снова",
+    "resendInvite": "Отправить приглашение снова",
     "resendInviteFailed": "Не удалось отправить приглашение повторно",
     "revokeInvite": "Отозвать",
     "revokeInviteFailed": "Не удалось отозвать приглашение",
+    "userInvitesTitle": "Приглашения",
+    "userInvitesEmpty": "У этого пользователя нет приглашений.",
+    "inviteCreated": "Создано",
+    "inviteUsed": "Использовано",
+    "expireInvite": "Истечь",
+    "expireInviteFailed": "Не удалось завершить приглашение",
+    "confirmResendInviteTitle": "Отправить приглашение снова?",
+    "confirmResendInviteDescription": "Будет отправлено новое письмо. Предыдущие приглашения остаются действительными до истечения срока.",
+    "confirmExpireInviteTitle": "Завершить это приглашение?",
+    "confirmExpireInviteDescription": "Приглашение будет удалено. Ссылка перестанет работать.",
     "inviteExpiresHours": "Срок действия (часы)",
     "inviteExpiresPlaceholder": "По умолчанию сервера",
     "expiresAt": "Истекает",
@@ -1070,6 +1090,7 @@
     "readFolderFailed": "не удалось прочитать папку",
     "requestFailed": "запрос не выполнен",
     "resendConfirmationFailed": "не удалось повторно отправить подтверждение",
+    "expireInviteFailed": "не удалось завершить приглашение",
     "resendInviteFailed": "не удалось повторно отправить приглашение",
     "resetTwoFactorFailed": "не удалось сбросить двухфакторную аутентификацию",
     "restoreDestinationExists": "путь восстановления уже существует",

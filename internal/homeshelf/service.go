@@ -38,6 +38,7 @@ type ShelfItem struct {
 	PosterURL       string   `json:"posterUrl,omitempty"`
 	PositionSeconds *float64 `json:"positionSeconds,omitempty"`
 	DurationSeconds *float64 `json:"durationSeconds,omitempty"`
+	CanDelete       bool     `json:"canDelete,omitempty"`
 }
 
 // ItemPage is a paginated home shelf.

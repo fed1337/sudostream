@@ -148,6 +148,8 @@ type Store interface {
 	GetSessionByID(ctx context.Context, sessionID string) (*SessionRecord, error)
 	DeleteSessionByID(ctx context.Context, sessionID string) error
 	ListPendingInvites(ctx context.Context, email string) ([]Token, error)
+	ListInviteTokensByUserID(ctx context.Context, userID string) ([]Token, error)
+	DeleteAuthToken(ctx context.Context, tokenID string) error
 	GetAuthTokenByID(ctx context.Context, id string) (*Token, error)
 	UserHasTOTP(ctx context.Context, userID string) (bool, error)
 	GetUserTOTP(ctx context.Context, userID string) (*TOTPRecord, error)
@@ -303,8 +305,7 @@ func (s *Service) rejectIfInvitePending(ctx context.Context, user *User) error {
 		return nil
 	}
 
-	invite := pending[0]
-	if time.Now().UTC().After(invite.ExpiresAt) {
+	if invite := expiredInviteForResend(pending); invite != nil {
 		_ = s.ResendInvite(ctx, invite.ID, invite.InvitedBy, 0)
 	}
 
@@ -336,7 +337,9 @@ func (s *Service) ensureConfirmEmailSent(ctx context.Context, user *User) {
 
 	pending, err := s.store.ListPendingInvites(ctx, user.Email)
 	if err == nil && len(pending) > 0 {
-		_ = s.ResendInvite(ctx, pending[0].ID, pending[0].InvitedBy, 0)
+		if invite := expiredInviteForResend(pending); invite != nil {
+			_ = s.ResendInvite(ctx, invite.ID, invite.InvitedBy, 0)
+		}
 
 		return
 	}

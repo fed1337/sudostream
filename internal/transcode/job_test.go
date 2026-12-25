@@ -39,20 +39,20 @@ func TestJobFail_SetsErrorMessage(t *testing.T) {
 	})
 }
 
-func TestHasLocalSubtitles(t *testing.T) {
+func TestLocalSubtitleLanguages_SidecarAndProbeError(t *testing.T) {
 	t.Parallel()
 
 	for _, tc := range []struct {
 		name         string
 		mediaContent string
 		withSidecar  bool
-		wantLocal    bool
+		wantLang     bool
 		wantErr      bool
 	}{
-		{name: "matching sidecar exists", mediaContent: "fake", withSidecar: true, wantLocal: true},
+		{name: "matching sidecar exists", mediaContent: "fake", withSidecar: true, wantLang: true},
 		{name: "probe error without sidecar", mediaContent: "not a real media file", wantErr: true},
 	} {
-		allure.Test(t, "HasLocalSubtitles — "+tc.name, func(a *allure.Context) {
+		allure.Test(t, "LocalSubtitleLanguages — "+tc.name, func(a *allure.Context) {
 			t := a.T()
 			root := t.TempDir()
 			mediaPath := filepath.Join(root, "movie.mp4")
@@ -68,9 +68,16 @@ func TestHasLocalSubtitles(t *testing.T) {
 				}
 			}
 
-			hasLocal, err := HasLocalSubtitles(context.Background(), mediaPath)
-			if (err != nil) != tc.wantErr || hasLocal != tc.wantLocal {
-				t.Fatalf("want local=%v err=%v, got %v %v", tc.wantLocal, tc.wantErr, hasLocal, err)
+			langs, err := LocalSubtitleLanguages(context.Background(), mediaPath)
+			if (err != nil) != tc.wantErr {
+				t.Fatalf("want err=%v, got %v langs=%v", tc.wantErr, err, langs)
+			}
+			if tc.wantLang {
+				if _, ok := langs["en"]; !ok {
+					t.Fatalf("want en sidecar lang, got %v", langs)
+				}
+			} else if len(langs) != 0 {
+				t.Fatalf("want no langs, got %v", langs)
 			}
 		})
 	}

@@ -16,6 +16,7 @@ import {
   getApiMeWatchedQueryKey,
 } from "@/client/@tanstack/react-query.gen";
 import { AuthenticatedImage } from "@/components/authenticated-image";
+import { DeleteMediaButton } from "@/components/delete-media-button";
 import type { HomeShelfItem } from "@/components/home-shelf-carousel";
 import { Button } from "@/components/ui/button";
 import {
@@ -199,6 +200,15 @@ function ShelfItemRow({
               </Button>
             </IconTooltip>
           ) : null}
+          <DeleteMediaButton
+            item={{
+              path,
+              name: item.title || path,
+              isDir: false,
+              actions: { canDelete: item.canDelete === true, download: actions.download },
+            }}
+            iconOnly
+          />
         </div>
       </TableCell>
     </TableRow>

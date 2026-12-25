@@ -49,10 +49,11 @@ func ItemKind(isDir bool, dottedExt string) string {
 	if IsVideoExtension(lower) {
 		return ItemKindVideo
 	}
+	if IsAudioExtension(lower) {
+		return ItemKindAudio
+	}
 
 	switch lower {
-	case ".mp3", ".flac", ".aac", ".ogg", ".wav", ".m4a", ".opus", ".wma", ".aiff":
-		return ItemKindAudio
 	case ".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp", ".avif", ".heic", ".tif", ".tiff":
 		return ItemKindImage
 	case ".srt", ".ass", ".ssa", ".vtt", ".sub", ".idx":

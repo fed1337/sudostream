@@ -333,7 +333,7 @@ func (h *handler) serveHLSPlaylist(c *gin.Context, diskPath string) {
 // playback returns transcode status and track metadata (HLS job poll / legacy GET).
 //
 //	@Summary		Get playback status and metadata
-//	@Description	Retrieve job status, qualities, and tracks. Prefer POST + deviceProfile for FI-8.
+//	@Description	Job status, qualities, and tracks. Prefer POST + deviceProfile. Audio returns directPlay.
 //	@Tags			media
 //	@Produce		json
 //	@Param			path		path		string	true	"Media file path"
@@ -355,7 +355,7 @@ func (h *handler) playback(c *gin.Context) {
 // playbackNegotiate decides Direct Play vs HLS from a device profile (FI-8).
 //
 //	@Summary		Negotiate playback method
-//	@Description	Accepts a device profile; returns playMethod (directPlay/remux/transcode) + URLs.
+//	@Description	Device profile in; playMethod and URLs out. Audio files always return original-byte directPlay.
 //	@Tags			media
 //	@Accept			json
 //	@Produce		json
@@ -384,6 +384,12 @@ func (h *handler) playbackNegotiate(c *gin.Context) {
 func (h *handler) respondPlayback(c *gin.Context, req PlaybackNegotiateRequest) {
 	mediaPath := strings.TrimPrefix(c.Param("path"), "/")
 	if !h.ensureReadAccess(c, mediaPath) {
+		return
+	}
+
+	if mediafs.IsAudioExtension(filepath.Ext(mediaPath)) {
+		h.respondAudioPlayback(c, mediaPath)
+
 		return
 	}
 
@@ -526,6 +532,34 @@ func resolvePlayMethod(
 	default:
 		return decision.Method
 	}
+}
+
+func (h *handler) respondAudioPlayback(c *gin.Context, mediaPath string) {
+	_, _, err := h.openAudioFile(mediaPath)
+	if err != nil {
+		h.handlePathError(c, err, "failed to open file", "file not found", "path is not a file")
+
+		return
+	}
+
+	streamURL := h.playbackStreamURL(c, mediaPath)
+	librarySlug, _ := h.libraryLabels(c, mediaPath)
+	observability.RecordPlaybackDecision(string(playback.MethodDirectPlay), "web")
+	observability.LogAction(
+		c,
+		"media.playback",
+		slog.String("path", mediaPath),
+		slog.String("status", string(transcode.StatusReady)),
+		slog.String("play_method", string(playback.MethodDirectPlay)),
+		slog.String("library_slug", librarySlug),
+	)
+
+	c.JSON(http.StatusOK, PlaybackResponse{
+		Status:     transcode.StatusReady,
+		StreamURL:  streamURL,
+		PlayMethod: playback.MethodDirectPlay,
+		Qualities:  []transcode.QualityInfo{},
+	})
 }
 
 func (h *handler) respondDirectPlay(
@@ -860,17 +894,56 @@ func (h *handler) moveMediaToTrash(c *gin.Context, pathParam string) {
 }
 
 func (h *handler) openVideoFile(pathParam string) (string, os.FileInfo, error) {
+	filePath, info, err := h.openRegularMediaFile(pathParam)
+	if err != nil {
+		return "", nil, err
+	}
+
+	if !isVideoMediaFile(filePath) {
+		return "", nil, fs.ErrInvalid
+	}
+
+	return filePath, info, nil
+}
+
+func (h *handler) openAudioFile(pathParam string) (string, os.FileInfo, error) {
+	filePath, info, err := h.openRegularMediaFile(pathParam)
+	if err != nil {
+		return "", nil, err
+	}
+
+	if !mediafs.IsAudioExtension(filepath.Ext(filePath)) {
+		return "", nil, fs.ErrInvalid
+	}
+
+	return filePath, info, nil
+}
+
+func (h *handler) openStreamFile(pathParam string) (string, os.FileInfo, error) {
+	filePath, info, err := h.openRegularMediaFile(pathParam)
+	if err != nil {
+		return "", nil, err
+	}
+
+	if !isVideoMediaFile(filePath) && !mediafs.IsAudioExtension(filepath.Ext(filePath)) {
+		return "", nil, fs.ErrInvalid
+	}
+
+	return filePath, info, nil
+}
+
+func (h *handler) openRegularMediaFile(pathParam string) (string, os.FileInfo, error) {
 	filePath, err := h.media.FilePath(pathParam)
 	if err != nil {
-		return "", nil, fmt.Errorf("resolve video path: %w", err)
+		return "", nil, fmt.Errorf("resolve media path: %w", err)
 	}
 
 	info, err := os.Stat(filePath)
 	if err != nil {
-		return "", nil, fmt.Errorf("stat video path: %w", err)
+		return "", nil, fmt.Errorf("stat media path: %w", err)
 	}
 
-	if !isVideoMediaFile(filePath) {
+	if info.IsDir() {
 		return "", nil, fs.ErrInvalid
 	}
 

@@ -26,6 +26,7 @@
     "logout": "Log out",
     "mainMenu": "Browse",
     "videoMenu": "Video",
+    "musicMenu": "Music",
     "adminMenu": "Administration",
     "adminLibraries": "Libraries",
     "adminSchedule": "Schedule tasks",
@@ -142,7 +143,7 @@
     "unwatchedTitle": "Unwatched",
     "unwatchedEmptyTitle": "All caught up",
     "unwatchedEmptyDescription": "No unread indexed media in your libraries.",
-    "statsTitle": "Library stats",
+    "statsTitle": "Stats",
     "statsEmptyTitle": "No libraries",
     "statsEmptyDescription": "Ask an administrator for read access to a library.",
     "statsProgress": "{{watched}} of {{total}} watched ({{percent}}%)",
@@ -153,11 +154,21 @@
     "emptyDescription": "Ask an administrator to grant read access to a library.",
     "comingSoon": "Coming soon"
   },
+  "root": {
+    "emptyDescription": "Choose Video or Music in the sidebar."
+  },
+  "audioHome": {
+    "title": "Music",
+    "description": "Music home is empty for now.",
+    "emptyDescription": "Open Libraries to browse music folders."
+  },
   "libraries": {
     "title": "Your libraries",
     "description": "Browse media collections you have access to.",
     "emptyTitle": "No libraries yet",
-    "emptyDescription": "Ask an administrator to grant read access to a library."
+    "emptyDescription": "Ask an administrator to grant read access to a library.",
+    "musicTitle": "Music libraries",
+    "musicDescription": "Browse music collections you have access to."
   },
   "library": {
     "types": {
@@ -180,7 +191,6 @@
     "thumbnail": "Thumb",
     "play": "Play",
     "download": "Download",
-    "duration": "Duration",
     "size": "Size",
     "actions": "Actions",
     "layoutList": "Explorer",
@@ -466,7 +476,7 @@
     "confirmEnableTitle": "Enable this user?",
     "confirmEnableDescription": "The user will be able to sign in again.",
     "confirmResendTitle": "Resend confirmation?",
-    "confirmResendDescription": "A new confirmation or invite email will be sent to this address.",
+    "confirmResendDescription": "A new confirmation email will be sent to this address.",
     "confirmReset2FATitle": "Reset two-factor authentication?",
     "confirmReset2FADescription": "The user will need to set up 2FA again. All sessions will be revoked.",
     "confirmRevokeAllTitle": "Revoke all sessions?",
@@ -655,10 +665,20 @@
     "createInviteDescription": "The recipient will receive an email with a link to set their password.",
     "createInviteSuccess": "Invite sent",
     "sendingInvite": "Sending…",
-    "resendInvite": "Resend",
+    "resendInvite": "Resend invite",
     "resendInviteFailed": "Could not resend invite",
     "revokeInvite": "Revoke",
     "revokeInviteFailed": "Could not revoke invite",
+    "userInvitesTitle": "Invitations",
+    "userInvitesEmpty": "No invitations for this user.",
+    "inviteCreated": "Created",
+    "inviteUsed": "Used",
+    "expireInvite": "Expire",
+    "expireInviteFailed": "Could not expire invite",
+    "confirmResendInviteTitle": "Resend invite?",
+    "confirmResendInviteDescription": "A new invitation email will be sent. Earlier invitations stay valid until they expire.",
+    "confirmExpireInviteTitle": "Expire this invitation?",
+    "confirmExpireInviteDescription": "This deletes the invitation. Its link will stop working.",
     "inviteExpiresHours": "Expires in (hours)",
     "inviteExpiresPlaceholder": "Use server default",
     "expiresAt": "Expires",
@@ -1070,6 +1090,7 @@
     "readFolderFailed": "read folder failed",
     "requestFailed": "request failed",
     "resendConfirmationFailed": "resend confirmation failed",
+    "expireInviteFailed": "expire invite failed",
     "resendInviteFailed": "resend invite failed",
     "resetTwoFactorFailed": "reset two factor failed",
     "restoreDestinationExists": "restore destination exists",

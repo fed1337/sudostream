@@ -143,16 +143,26 @@ func TestAuthInvites_Lifecycle(t *testing.T) {
 			t.Fatalf("expected 1 pending invite, got %d (err=%v)", len(invites), err)
 		}
 
+		firstToken := sender.lastToken(t)
 		sender.reset()
 		err = service.ResendInvite(ctx, invites[0].ID, "", 0)
 		if err != nil {
 			t.Fatalf("resend invite: %v", err)
 		}
 
+		pendingAfterResend, err := service.ListPendingInvites(ctx, "invitee@example.com")
+		if err != nil || len(pendingAfterResend) != 2 {
+			t.Fatalf("expected 2 pending invites after resend, got %d (err=%v)", len(pendingAfterResend), err)
+		}
+
 		acceptToken := sender.lastToken(t)
-		err = service.AcceptInvite(ctx, acceptToken, testNewPassword)
+		err = service.AcceptInvite(ctx, firstToken, testNewPassword)
 		if err != nil {
-			t.Fatalf("accept invite: %v", err)
+			t.Fatalf("accept earlier invite after resend: %v", err)
+		}
+		err = service.AcceptInvite(ctx, acceptToken, testNewPassword)
+		if !errors.Is(err, auth.ErrTokenUsed) && !errors.Is(err, auth.ErrInvalidToken) {
+			t.Fatalf("sibling invite should be consumed after accept, got %v", err)
 		}
 
 		outcome, err := service.Login(

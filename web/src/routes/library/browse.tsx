@@ -28,15 +28,28 @@ import {
 } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
 import { isPlayableVideo } from "@/lib/media-item";
-import { authenticatedMediaUrl, playerPath } from "@/lib/media-urls";
+import { authenticatedMediaUrl, isAudioFilename, playerPath } from "@/lib/media-urls";
 import { getLibraryViewMode, setLibraryViewMode } from "@/lib/library-view";
+import {
+  libraryBrowseHref,
+  libraryCatalogPath,
+  sectionForLibraryType,
+  sectionHomePath,
+  sectionLibrariesPath,
+  type MediaSection,
+} from "@/lib/media-section";
 import { FILES_PAGE_SIZE, pageToOffset, parsePageParam } from "@/lib/pagination";
 import { cn } from "@/lib/utils";
 import { ApiErrorMessage, isApiErrorMessage, translateApiError } from "@/lib/api-error";
 
-function folderHref(slug: string, roots: string[], itemPath: string | undefined): string {
+function folderHref(
+  section: MediaSection,
+  slug: string,
+  roots: string[],
+  itemPath: string | undefined,
+): string {
   if (!itemPath) {
-    return `/libraries/${slug}/browse`;
+    return libraryBrowseHref(section, slug);
   }
 
   if (roots.length <= 1) {
@@ -48,10 +61,10 @@ function folderHref(slug: string, roots: string[], itemPath: string | undefined)
         ? ""
         : itemPath;
 
-    return subPath ? `/libraries/${slug}/browse/${subPath}` : `/libraries/${slug}/browse`;
+    return libraryBrowseHref(section, slug, subPath || undefined);
   }
 
-  return `/libraries/${slug}/browse/${itemPath}`;
+  return libraryBrowseHref(section, slug, itemPath);
 }
 
 function libraryRelativeCrumbs(
@@ -95,6 +108,8 @@ function BrowsePageHeader({
   layout,
   onLayoutChange,
   gridEnabled,
+  homeHref,
+  browseBase,
 }: {
   libraryName: string;
   crumbs: Array<{ name?: string; path?: string }>;
@@ -103,12 +118,20 @@ function BrowsePageHeader({
   layout: BrowseLayout;
   onLayoutChange: (layout: BrowseLayout) => void;
   gridEnabled: boolean;
+  homeHref: string;
+  browseBase: string;
 }) {
   return (
     <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
       <div className="flex flex-col gap-1.5">
         <h1 className="text-3xl font-semibold tracking-tight">{libraryName}</h1>
-        <BrowseBreadcrumbs crumbs={crumbs} librarySlug={librarySlug} roots={roots} />
+        <BrowseBreadcrumbs
+          crumbs={crumbs}
+          librarySlug={librarySlug}
+          roots={roots}
+          homeHref={homeHref}
+          browseBase={browseBase}
+        />
       </div>
       <BrowseLayoutToggle
         layout={layout}
@@ -143,12 +166,14 @@ export default function LibraryBrowsePage() {
 
   const library = librariesQuery.data?.find((entry) => entry.slug === slug);
   const catalogCapable = library?.type === "film" || library?.type === "series";
+  const section = sectionForLibraryType(library?.type);
+  const browseBase = slug ? libraryBrowseHref(section, slug) : sectionLibrariesPath(section);
   const roots = library ? libraryRoots(library) : [];
   const isVirtualRoot = roots.length > 1 && isLibraryRoot;
 
   useEffect(() => {
     if (catalogCapable && slug && isLibraryRoot && getLibraryViewMode(slug) === "catalog") {
-      void navigate(`/libraries/${slug}`, { replace: true });
+      void navigate(libraryCatalogPath(slug), { replace: true });
     }
   }, [catalogCapable, slug, isLibraryRoot, navigate]);
 
@@ -205,10 +230,10 @@ export default function LibraryBrowsePage() {
     }
 
     const parent = splatPath.split("/").filter(Boolean).slice(0, -1).join("/");
-    void navigate(parent ? `/libraries/${slug}/browse/${parent}` : `/libraries/${slug}/browse`, {
+    void navigate(libraryBrowseHref(section, slug, parent || undefined), {
       replace: true,
     });
-  }, [browsingFile, navigate, slug, splatPath]);
+  }, [browsingFile, navigate, section, slug, splatPath]);
 
   const replaceBrowseParams = (mutate: (params: URLSearchParams) => void) => {
     setSearchParams(
@@ -240,7 +265,7 @@ export default function LibraryBrowsePage() {
   const handleLayoutChange = (next: BrowseLayout) => {
     if (next === "grid" && catalogCapable && slug) {
       setLibraryViewMode(slug, "catalog");
-      void navigate(`/libraries/${slug}`);
+      void navigate(libraryCatalogPath(slug));
       return;
     }
 
@@ -334,7 +359,7 @@ export default function LibraryBrowsePage() {
     ? []
     : libraryRelativeCrumbs(roots, browseQuery.data?.breadcrumbs ?? []);
   const openFolder = (item: MediaItem) => {
-    void navigate(folderHref(librarySlug, roots, item.path));
+    void navigate(folderHref(section, librarySlug, roots, item.path));
   };
 
   if (total === 0) {
@@ -348,6 +373,8 @@ export default function LibraryBrowsePage() {
           layout={layout}
           onLayoutChange={handleLayoutChange}
           gridEnabled={catalogCapable}
+          homeHref={sectionHomePath(section)}
+          browseBase={browseBase}
         />
         {isLibraryRoot ? (
           <MediaEmptyState
@@ -379,6 +406,8 @@ export default function LibraryBrowsePage() {
         layout={layout}
         onLayoutChange={handleLayoutChange}
         gridEnabled={catalogCapable}
+        homeHref={sectionHomePath(section)}
+        browseBase={browseBase}
       />
 
       <section className="flex flex-col gap-3">
@@ -435,6 +464,15 @@ export default function LibraryBrowsePage() {
                 );
                 return;
               }
+              if (item.kind === "audio" || isAudioFilename(item.name ?? item.path)) {
+                void navigate(
+                  playerPath(item.path, returnTo, {
+                    mimeType: item.mimeType,
+                    name: item.name,
+                  }),
+                );
+                return;
+              }
               if (item.actions?.download) {
                 window.location.assign(authenticatedMediaUrl(item.actions.download));
               }
@@ -453,14 +491,16 @@ export default function LibraryBrowsePage() {
             }
             onParent={() => {
               if (!crumbs.length) {
-                void navigate("/libraries");
+                void navigate(sectionLibrariesPath(section));
                 return;
               }
               if (crumbs.length === 1) {
-                void navigate(`/libraries/${librarySlug}/browse`);
+                void navigate(libraryBrowseHref(section, librarySlug));
                 return;
               }
-              void navigate(folderHref(librarySlug, roots, crumbs[crumbs.length - 2]?.path));
+              void navigate(
+                folderHref(section, librarySlug, roots, crumbs[crumbs.length - 2]?.path),
+              );
             }}
             onChanged={() => {
               void queryClient.invalidateQueries({ queryKey: ["browse"] });

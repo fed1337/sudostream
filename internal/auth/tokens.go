@@ -122,7 +122,7 @@ func (s *Service) ResendConfirmEmail(ctx context.Context, userID string) error {
 		return fmt.Errorf("list pending invites: %w", err)
 	}
 	if len(pending) > 0 {
-		return s.ResendInvite(ctx, pending[0].ID, pending[0].InvitedBy, 0)
+		return ErrResendConfirmUnavailable
 	}
 
 	changeToken, changeErr := s.store.GetUnusedAuthTokenByUser(
@@ -395,11 +395,6 @@ func (s *Service) issueInviteToken(
 	rawToken, tokenHash, err := newSessionToken()
 	if err != nil {
 		return fmt.Errorf("create invite token: %w", err)
-	}
-
-	err = s.store.InvalidateUnusedTokens(ctx, email, TokenPurposeInvite)
-	if err != nil {
-		return fmt.Errorf("invalidate invite tokens: %w", err)
 	}
 
 	err = s.store.CreateAuthToken(ctx, Token{

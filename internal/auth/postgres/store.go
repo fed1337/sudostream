@@ -726,6 +726,39 @@ func (s *Store) ListPendingInvites(ctx context.Context, email string) ([]auth.To
 	return tokens, nil
 }
 
+// ListInviteTokensByUserID returns every invite token for a user, newest first.
+func (s *Store) ListInviteTokensByUserID(ctx context.Context, userID string) ([]auth.Token, error) {
+	var models []authTokenModel
+
+	err := s.db.WithContext(ctx).
+		Where("purpose = ? AND user_id = ?", auth.TokenPurposeInvite, userID).
+		Order("created_at DESC").
+		Find(&models).Error
+	if err != nil {
+		return nil, fmt.Errorf("list user invites: %w", err)
+	}
+
+	tokens := make([]auth.Token, 0, len(models))
+	for _, model := range models {
+		tokens = append(tokens, *tokenFromModel(model))
+	}
+
+	return tokens, nil
+}
+
+// DeleteAuthToken removes a token row by primary key.
+func (s *Store) DeleteAuthToken(ctx context.Context, tokenID string) error {
+	result := s.db.WithContext(ctx).Delete(&authTokenModel{}, "id = ?", tokenID)
+	if result.Error != nil {
+		return fmt.Errorf("delete auth token: %w", result.Error)
+	}
+	if result.RowsAffected == 0 {
+		return fmt.Errorf("auth token not found: %w", errAuthTokenNotFound)
+	}
+
+	return nil
+}
+
 // GetAuthTokenByID loads a token by primary key.
 func (s *Store) GetAuthTokenByID(ctx context.Context, id string) (*auth.Token, error) {
 	var model authTokenModel

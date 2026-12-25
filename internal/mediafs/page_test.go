@@ -37,40 +37,10 @@ func TestNormalizePageOpts(t *testing.T) {
 	}
 }
 
-func TestSlicePage(t *testing.T) {
-	t.Parallel()
-
-	items := []int{1, 2, 3, 4, 5}
-	for _, tc := range []struct {
-		name      string
-		opts      PageOpts
-		wantLen   int
-		wantFirst int
-		wantTotal int
-	}{
-		{name: "mid page", opts: PageOpts{Limit: 2, Offset: 2}, wantLen: 2, wantFirst: 3, wantTotal: 5},
-		{name: "offset past end", opts: PageOpts{Limit: 2, Offset: 99}, wantLen: 0, wantTotal: 5},
-	} {
-		allure.Test(t, "slice page — "+tc.name, func(a *allure.Context) {
-			t := a.T()
-			page, meta := SlicePage(items, tc.opts)
-			if meta.Total != tc.wantTotal || meta.Limit != tc.opts.Limit || meta.Offset != tc.opts.Offset {
-				t.Fatalf("meta=%+v", meta)
-			}
-			if len(page) != tc.wantLen {
-				t.Fatalf("page=%v", page)
-			}
-			if tc.wantLen > 0 && page[0] != tc.wantFirst {
-				t.Fatalf("first=%d want %d", page[0], tc.wantFirst)
-			}
-		})
-	}
-}
-
 func TestBrowse_ShallowAndPaged(t *testing.T) {
 	t.Parallel()
 
-	allure.Test(t, "browse is shallow dirs-first and ApplyPage slices", func(a *allure.Context) {
+	allure.Test(t, "browse is shallow dirs-first and ApplyBrowseQuery slices", func(a *allure.Context) {
 		t := a.T()
 		root := t.TempDir()
 		lib := filepath.Join(root, "lib")
@@ -111,7 +81,7 @@ func TestBrowse_ShallowAndPaged(t *testing.T) {
 			t.Fatal("expected shallow dir with no nested children")
 		}
 
-		ApplyPage(&response, PageOpts{Limit: 2, Offset: 0})
+		ApplyBrowseQuery(&response, BrowseQuery{Limit: 2, Offset: 0})
 		if response.Total != 3 || response.Limit != 2 || len(response.Folder.Children) != 2 {
 			t.Fatalf("paged=%+v children=%d", response, len(response.Folder.Children))
 		}

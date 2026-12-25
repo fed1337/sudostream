@@ -232,15 +232,19 @@ func TestService_RemapLibrary(t *testing.T) {
 	})
 }
 
-func TestFieldWeight_KnownAndMissing(t *testing.T) {
+func TestRegistry_SearchWeightKnownAndMissing(t *testing.T) {
 	t.Parallel()
 
 	allure.Test(t, "registry search weight — title is A and comment is absent", func(a *allure.Context) {
 		t := a.T()
-		if FieldWeight("title") != "A" {
-			t.Fatalf("title weight=%q", FieldWeight("title"))
+		weights := map[string]string{}
+		for _, field := range Registry() {
+			weights[field.Key] = field.Weight
 		}
-		if FieldWeight("comment") != "" || FieldWeight("missing") != "" {
+		if weights["title"] != "A" {
+			t.Fatalf("title weight=%q", weights["title"])
+		}
+		if weights["comment"] != "" || weights["missing"] != "" {
 			t.Fatal("comment and unknown keys have no search weight")
 		}
 	})

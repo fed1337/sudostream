@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"sudoStream/internal/auth"
 	"sudoStream/internal/homeshelf"
+	"sudoStream/internal/mediafs"
 
 	"github.com/gin-gonic/gin"
 )
@@ -141,9 +142,35 @@ func (h *handler) homeItems(
 	}
 
 	c.JSON(http.StatusOK, HomeItemsResponse{
-		Items:  page.Items,
+		Items:  h.enrichShelfCanDelete(c, user, page.Items),
 		Total:  page.Total,
 		Limit:  page.Limit,
 		Offset: page.Offset,
 	})
+}
+
+func (h *handler) enrichShelfCanDelete(
+	c *gin.Context,
+	user auth.PublicUser,
+	items []homeshelf.ShelfItem,
+) []homeshelf.ShelfItem {
+	if h.access == nil || len(items) == 0 {
+		return items
+	}
+
+	markedItems := make([]mediafs.Item, 0, len(items))
+	for _, item := range items {
+		markedItems = append(markedItems, mediafs.Item{Path: item.Path})
+	}
+
+	marked, err := h.access.MarkCanDelete(c.Request.Context(), user, markedItems)
+	if err != nil {
+		return items
+	}
+
+	for index := range items {
+		items[index].CanDelete = marked[index].Actions.CanDelete
+	}
+
+	return items
 }

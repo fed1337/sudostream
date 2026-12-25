@@ -6,6 +6,13 @@ import { useTranslation } from "react-i18next";
 import { DeleteMediaError, deleteMedia } from "@/api/playback";
 import type { MediaItem } from "@/api/media";
 import {
+  getApiMeContinueQueryKey,
+  getApiMeFavoritesQueryKey,
+  getApiMeStatsQueryKey,
+  getApiMeUnwatchedQueryKey,
+  getApiMeWatchedQueryKey,
+} from "@/client/@tanstack/react-query.gen";
+import {
   AlertDialog,
   AlertDialogContent,
   AlertDialogDescription,
@@ -73,6 +80,13 @@ export function DeleteMediaButton({
       setOpen(false);
       await queryClient.invalidateQueries({ queryKey: ["browse"] });
       await queryClient.invalidateQueries({ queryKey: ["metadata"] });
+      await queryClient.invalidateQueries({ queryKey: ["catalog"] });
+      await queryClient.invalidateQueries({ queryKey: ["catalog-show"] });
+      await queryClient.invalidateQueries({ queryKey: getApiMeContinueQueryKey() });
+      await queryClient.invalidateQueries({ queryKey: getApiMeFavoritesQueryKey() });
+      await queryClient.invalidateQueries({ queryKey: getApiMeWatchedQueryKey() });
+      await queryClient.invalidateQueries({ queryKey: getApiMeUnwatchedQueryKey() });
+      await queryClient.invalidateQueries({ queryKey: getApiMeStatsQueryKey() });
       onDeleted?.();
     },
   });

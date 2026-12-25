@@ -345,7 +345,9 @@ export const zSudoStreamInternalAuthInviteView = z.object({
   expired: z.boolean().optional(),
   expiresAt: z.string().optional(),
   id: z.string().optional(),
-  role: z.string().optional()
+  role: z.string().optional(),
+  status: z.string().optional(),
+  used: z.boolean().optional()
 });
 
 export const zInternalHttpapiInvitesResponse = z.object({
@@ -469,6 +471,7 @@ export const zInternalHttpapiHomeStatsResponse = z.object({
 });
 
 export const zSudoStreamInternalHomeshelfShelfItem = z.object({
+  canDelete: z.boolean().optional(),
   durationSeconds: z.number().optional(),
   favorited: z.boolean().optional(),
   libraryName: z.string().optional(),
@@ -1569,6 +1572,34 @@ export const zPostApiAdminUsersById2FaResetPath = z.object({
  * No Content
  */
 export const zPostApiAdminUsersById2FaResetResponse = z.void();
+
+export const zGetApiAdminUsersByIdInvitesPath = z.object({
+  id: z.string()
+});
+
+/**
+ * OK
+ */
+export const zGetApiAdminUsersByIdInvitesResponse = zInternalHttpapiInvitesResponse;
+
+export const zPostApiAdminUsersByIdInvitesPath = z.object({
+  id: z.string()
+});
+
+/**
+ * No Content
+ */
+export const zPostApiAdminUsersByIdInvitesResponse = z.void();
+
+export const zDeleteApiAdminUsersByIdInvitesByInviteIdPath = z.object({
+  id: z.string(),
+  inviteId: z.string()
+});
+
+/**
+ * No Content
+ */
+export const zDeleteApiAdminUsersByIdInvitesByInviteIdResponse = z.void();
 
 export const zGetApiAdminUsersByIdLibrariesPath = z.object({
   id: z.string()

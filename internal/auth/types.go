@@ -76,7 +76,16 @@ type Token struct {
 	CreatedAt time.Time
 }
 
-// InviteView is a pending invite exposed to administrators.
+const (
+	// InviteStatusPending is an unused invite whose expiry is still in the future.
+	InviteStatusPending = "pending"
+	// InviteStatusExpired is an unused invite whose expiry is in the past.
+	InviteStatusExpired = "expired"
+	// InviteStatusUsed is an invite that was accepted or otherwise consumed.
+	InviteStatusUsed = "used"
+)
+
+// InviteView is an invite exposed to administrators.
 type InviteView struct {
 	ID        string    `json:"id"`
 	Email     string    `json:"email"`
@@ -84,6 +93,8 @@ type InviteView struct {
 	ExpiresAt time.Time `json:"expiresAt"`
 	CreatedAt time.Time `json:"createdAt"`
 	Expired   bool      `json:"expired"`
+	Used      bool      `json:"used"`
+	Status    string    `json:"status"`
 }
 
 // SessionView is a session row exposed to users and admins.

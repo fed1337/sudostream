@@ -31,6 +31,7 @@ export type HomeShelfItem = {
   posterUrl?: string;
   positionSeconds?: number;
   durationSeconds?: number;
+  canDelete?: boolean;
 };
 
 type HomeShelfCarouselProps = {
@@ -97,6 +98,7 @@ export function HomeShelfCarousel({
                     fallbackThumbnailUrl={actions.thumbnail}
                     mediaPath={path}
                     downloadUrl={actions.download}
+                    canDelete={item.canDelete === true}
                     watched={item.watched ?? watched}
                     favorited={item.favorited ?? favorited}
                     progressRatio={

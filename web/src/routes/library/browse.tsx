@@ -27,6 +27,8 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useAudioPlayer } from "@/components/player/audio-player-context";
+import { buildAudioQueue } from "@/lib/audio-queue";
 import { isPlayableVideo } from "@/lib/media-item";
 import { authenticatedMediaUrl, isAudioFilename, playerPath } from "@/lib/media-urls";
 import { getLibraryViewMode, setLibraryViewMode } from "@/lib/library-view";
@@ -145,6 +147,7 @@ function BrowsePageHeader({
 export default function LibraryBrowsePage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const audioPlayer = useAudioPlayer();
   const location = useLocation();
   const queryClient = useQueryClient();
   const returnTo = `${location.pathname}${location.search}`;
@@ -447,7 +450,7 @@ export default function LibraryBrowsePage() {
                 }
               })
             }
-            onOpen={(item) => {
+            onOpen={(item, selectedItems) => {
               if (item.isDir || item.kind === "folder") {
                 openFolder(item);
                 return;
@@ -465,12 +468,7 @@ export default function LibraryBrowsePage() {
                 return;
               }
               if (item.kind === "audio" || isAudioFilename(item.name ?? item.path)) {
-                void navigate(
-                  playerPath(item.path, returnTo, {
-                    mimeType: item.mimeType,
-                    name: item.name,
-                  }),
-                );
+                audioPlayer.playQueue(buildAudioQueue(item, children, selectedItems), item.path);
                 return;
               }
               if (item.actions?.download) {

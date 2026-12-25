@@ -33,6 +33,7 @@ import {
   playerPath,
 } from "@/lib/media-urls";
 import { isPlaybackComplete, shouldSaveProgress } from "@/lib/watch-progress";
+import { useAudioPlayer } from "@/components/player/audio-player-context";
 import AudioPlayerPage from "@/pages/player/audio";
 
 type PlayerLocationState = {
@@ -51,6 +52,10 @@ export default function PlayerPage() {
 function VideoPlayerPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const { pause: pauseAudio } = useAudioPlayer();
+  useEffect(() => {
+    pauseAudio();
+  }, [pauseAudio]);
   const location = useLocation();
   const queryClient = useQueryClient();
   const [searchParams] = useSearchParams();
